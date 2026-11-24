@@ -3,10 +3,12 @@
 #{set 'subtitle'}
 #{pluralize size:category.postsCount, word:'post' /} in #{pluralize size:category.topicsCount, word:'topic' /}
 #{/set}
-<ol class="breadcrumb">
-    <li><a href="@{forum.Forums.index}">Forums</a></li>
-    <li class="active">${category.name}</li>
-</ol>
+<nav class="breadcrumb">
+    <ul>
+        <li><a href="@{forum.Forums.index}">Forums</a></li>
+        <li class="is-active">${category.name}</li>
+    </ul>
+</nav>
 
 #{pagination page:page ?: 1, size:category.forumsCount /}
 

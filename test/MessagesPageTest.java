@@ -132,7 +132,7 @@ public class MessagesPageTest extends BaseForumViewTest {
 			assertContains("<tbody> </tbody>", secondPage);
 			Assert.assertEquals(0, tableRows(secondPage).size());
 			// The welcome flash was consumed by the first request
-			assertNotContains("alert alert-success", secondPage);
+			assertNotContains("notification is-success", secondPage);
 			Assert.assertNull(paginationBlock(secondPage));
 		} finally {
 			restorePageSize();
@@ -221,7 +221,7 @@ public class MessagesPageTest extends BaseForumViewTest {
 			Assert.assertEquals("<td class=\"main\">Anonymous</td> <td class=\"main\">Message admin to anonymous</td>"
 					+ " <td class=\"infos\">2 days ago</td>", rows.get(0));
 			// The welcome flash was consumed by the first request
-			assertNotContains("alert alert-success", secondPage);
+			assertNotContains("notification is-success", secondPage);
 			Assert.assertNull(paginationBlock(secondPage));
 		} finally {
 			restorePageSize();
@@ -296,19 +296,21 @@ public class MessagesPageTest extends BaseForumViewTest {
 			return null;
 		});
 		login("bob@domain.com", "secret");
-		// Bob has two unread messages -> the badge branch
-		String badgeBody = markup(GET("/forums"));
-		assertContains("<a href=\"/messages/inbox\"><span class=\"badge pull-right\">2</span>Messages</a>", badgeBody);
-		assertContains("<a href=\"/messages/outbox\">Sent messages</a>", badgeBody);
-		// The old dead link, href="#" on the badge, is gone
-		assertNotContains("<a href=\"#\"><span class=\"badge pull-right\">", badgeBody);
+		// Bob has two unread messages -> the tag branch
+		String tagBody = markup(GET("/forums"));
+		assertContains("<a class=\"navbar-item\" href=\"/messages/inbox\">Messages<span class=\"tag is-primary\">2</span></a>",
+				tagBody);
+		assertContains("<a class=\"navbar-item\" href=\"/messages/outbox\">Sent messages</a>", tagBody);
+		// The old dead link, href="#" beside the unread tag, is gone
+		assertNotContains("<a href=\"#\">Messages", tagBody);
 
-		// Admin receives "Message from Bob", unread -> badge branch again, with 1
+		// Admin receives "Message from Bob", unread -> tag branch again, with 1
 		clearCookies();
 		login("admin@domain.com", "secret");
 		String oneBadge = markup(GET("/forums"));
-		assertContains("<a href=\"/messages/inbox\"><span class=\"badge pull-right\">1</span>Messages</a>", oneBadge);
-		assertContains("<a href=\"/messages/outbox\">Sent messages</a>", oneBadge);
+		assertContains("<a class=\"navbar-item\" href=\"/messages/inbox\">Messages<span class=\"tag is-primary\">1</span></a>",
+				oneBadge);
+		assertContains("<a class=\"navbar-item\" href=\"/messages/outbox\">Sent messages</a>", oneBadge);
 
 		// With nothing left in its inbox the plain branch is taken: Moderator keeps one message in
 		// seedMessages(), so it is removed first
@@ -319,9 +321,9 @@ public class MessagesPageTest extends BaseForumViewTest {
 		});
 		login("modo@domain.com", "secret");
 		String plainBody = markup(GET("/forums"));
-		assertContains("<a href=\"/messages/inbox\">Messages</a>", plainBody);
-		assertContains("<a href=\"/messages/outbox\">Sent messages</a>", plainBody);
-		assertNotContains("badge pull-right", plainBody);
+		assertContains("<a class=\"navbar-item\" href=\"/messages/inbox\">Messages</a>", plainBody);
+		assertContains("<a class=\"navbar-item\" href=\"/messages/outbox\">Sent messages</a>", plainBody);
+		assertNotContains("tag is-primary", plainBody);
 	}
 
 	/**

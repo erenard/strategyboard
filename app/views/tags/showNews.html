@@ -1,9 +1,9 @@
-<div class="panel panel-default">
-    <div class="panel-heading">
-        <span class="pull-right">${_arg.postedAt.format('MM/dd, yyyy hh:mma')}</span>
-        ${_arg.subject}
+<div class="message">
+    <div class="message-header">
+        <p class="date">${_arg.postedAt.format('MM/dd, yyyy hh:mma')}</p>
+        <p>${_arg.subject}</p>
     </div>
-    <div class="panel-body">
+    <div class="message-body">
         ${_arg.content.nl2br().raw()}
         #{attachments _arg.attachments /}
     </div>

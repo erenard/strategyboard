@@ -1,19 +1,24 @@
 #{extends 'main.html' /}
 #{set title: 'Reply to «'+topic.firstPost.subject+'»' /}
 #{set subtitle: 'by '+connectedUser.name/}
-<ol class="breadcrumb">
-    <li><a href="@{forum.Forums.index}">Forums</a></li>
-    <li><a href="@{forum.Forums.show(topic.forum.id)}">${topic.forum.name}</a></li>
-    <li><a href="@{forum.Topics.show(topic.forum.id, topic.id)}">${topic.firstPost.subject}</a></li>
-    <li class="active">#{get 'title' /}</li>
-</ol>
-<form role="form" action="@{forum.Topics.createReply(topic.forum.id, topic.id)}" method="POST" accept-charset="${_response_encoding}">
-    <div class="form-group #{ifError 'content'}has-error#{/ifError}">
-        <label class="control-label" for="content">Content #{error 'content' /}</label>
-        <textarea name="content" rows="8" class="form-control" id="contentText">${flash.content}</textarea>
+<nav class="breadcrumb">
+    <ul>
+        <li><a href="@{forum.Forums.index}">Forums</a></li>
+        <li><a href="@{forum.Forums.show(topic.forum.id)}">${topic.forum.name}</a></li>
+        <li><a href="@{forum.Topics.show(topic.forum.id, topic.id)}">${topic.firstPost.subject}</a></li>
+        <li class="is-active">#{get 'title' /}</li>
+    </ul>
+</nav>
+<form action="@{forum.Topics.createReply(topic.forum.id, topic.id)}" method="POST" accept-charset="${_response_encoding}">
+    <div class="field">
+        <label class="label" for="content">Content </label>
+        <div class="control">
+            <textarea name="content" rows="8" class="textarea" id="contentText">${flash.content}</textarea>
+        </div>
+        #{ifError 'content'}<p class="help is-danger">#{error 'content' /}</p>#{/ifError}
     </div>
-    <div class="btn-group">
-        <button type="submit" class="btn btn-info">Post the reply</button>
-        <a class="btn btn-primary" href="@{forum.Topics.show(topic.forum.id, topic.id)}">Cancel</a>
+    <div class="buttons">
+        <button type="submit" class="button is-info">Post the reply</button>
+        <a class="button is-primary" href="@{forum.Topics.show(topic.forum.id, topic.id)}">Cancel</a>
     </div>
 </form>

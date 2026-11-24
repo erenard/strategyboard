@@ -22,7 +22,7 @@ import play.mvc.results.NotFound;
  */
 public class Html5PagesTest extends BaseForumViewTest {
 
-	private static final String ANONYMOUS_NAV = "<li class=\"\"><a href=\"/login\">Login</a></li> <li><a href=\"/signup\">Signup</a></li>";
+	private static final String ANONYMOUS_NAV = "<a class=\"navbar-item\" href=\"/login\">Login</a> <a class=\"navbar-item\" href=\"/signup\">Signup</a>";
 
 	private String page(String path) throws Throwable {
 		clearCookies();
@@ -36,18 +36,20 @@ public class Html5PagesTest extends BaseForumViewTest {
 		String body = page("/html5");
 
 		assertHeader(body, "HTML5 and WebGL", "Demos of these two amazing technologies");
-		assertContains("<li class=\"active\"><a href=\"/html5\">HTML5</a></li>", body);
+		assertContains("<a class=\"navbar-item is-active\" href=\"/html5\">HTML5</a>", body);
 		// The other items are inactive: request.controller is Html5, not Application or forum.Users
-		assertContains("<li class=\"\"><a href=\"/\">News</a></li>", body);
-		assertContains("<li class=\"\"><a href=\"/users\">Members</a></li>", body);
+		assertContains("<a class=\"navbar-item\" href=\"/\">News</a>", body);
+		assertContains("<a class=\"navbar-item\" href=\"/users\">Members</a>", body);
 		assertContains(ANONYMOUS_NAV, body);
 		assertNotContains("Administration", body);
 
-		assertContains("<div class=\"well well-sm\">", body);
-		assertContains("<a class=\"pull-left\" href=\"/html5/life\"> <img class=\"media-object\" src=\"/public/html5/life.png\" alt=\"canvas\" width=\"133\" height=\"100\"> </a>", body);
-		assertContains("<h3 class=\"media-heading\">Game of life</h3>", body);
-		assertContains("<a class=\"pull-left\" href=\"/html5/mandelbrot\"> <img class=\"media-object\" src=\"/public/html5/mandelbrot.png\" alt=\"webgl\" width=\"133\" height=\"100\"> </a>", body);
-		assertContains("<h3 class=\"media-heading\">Mandelbrot fractal</h3>", body);
+		assertContains("<div class=\"notification is-info\">", body);
+		assertContains("<div class=\"media-left\"> <a href=\"/html5/life\"> <img src=\"/public/html5/life.png\" alt=\"canvas\" width=\"133\" height=\"100\"> </a> </div>",
+				body);
+		assertContains("<h3>Game of life</h3>", body);
+		assertContains("<div class=\"media-left\"> <a href=\"/html5/mandelbrot\"> <img src=\"/public/html5/mandelbrot.png\" alt=\"webgl\" width=\"133\" height=\"100\"> </a> </div>",
+				body);
+		assertContains("<h3>Mandelbrot fractal</h3>", body);
 	}
 
 	@Test
@@ -55,7 +57,7 @@ public class Html5PagesTest extends BaseForumViewTest {
 		String body = page("/html5/life");
 
 		assertHeader(body, "Conway's game of life", "Rendered with HTML5 canvas");
-		assertContains("<li class=\"active\"><a href=\"/html5\">HTML5</a></li>", body);
+		assertContains("<a class=\"navbar-item is-active\" href=\"/html5\">HTML5</a>", body);
 		assertContains("<iframe id=\"lifeJs\" src=\"https://erenard.github.io/life.js\"></iframe>", body);
 		assertContains(ANONYMOUS_NAV, body);
 		// mandelbrot.html is not rendered here, so its iframe is absent
@@ -67,7 +69,7 @@ public class Html5PagesTest extends BaseForumViewTest {
 		String body = page("/html5/mandelbrot");
 
 		assertHeader(body, "Mandelbrot fractal", "Rendered with WebGL shaders");
-		assertContains("<li class=\"active\"><a href=\"/html5\">HTML5</a></li>", body);
+		assertContains("<a class=\"navbar-item is-active\" href=\"/html5\">HTML5</a>", body);
 		assertContains("<iframe id=\"mandelbrot\" src=\"https://erenard.github.io/mandelbrot\"></iframe>", body);
 		assertContains(ANONYMOUS_NAV, body);
 		assertNotContains("<iframe id=\"lifeJs\"", body);
@@ -89,7 +91,7 @@ public class Html5PagesTest extends BaseForumViewTest {
 	public void theHtml5StaticFilesAreServedFromThePublicDir() throws Throwable {
 		// main.html and the demo pages link /public/..., served by staticDir:public
 		clearCookies();
-		assertStatus(200, GET("/public/stylesheets/bootstrap.min.css"));
+		assertStatus(200, GET("/public/stylesheets/app.css"));
 		assertStatus(200, GET("/public/html5/life.png"));
 		// A file that is not there is answered the same way: staticDir does not 404, it redirects to the
 		// static file handler, which leaves an empty body

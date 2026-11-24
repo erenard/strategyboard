@@ -35,24 +35,24 @@ import models.forum.User;
  */
 public class LoginPageTest extends BaseForumViewTest {
 
-	private static final String LOGIN_HEADER = "<div class=\"page-header\"> <h1>Login</h1> "
-			+ "<p>Please enter you email address and password.</p> </div>";
+	private static final String LOGIN_HEADER = "<div class=\"block\"> <h1 class=\"title is-3\">Login</h1> "
+			+ "<p class=\"subtitle is-6\">Please enter you email address and password.</p> </div>";
 
 	private static final String OPEN_FORM = "<form action=\"/login\" method=\"post\" accept-charset=\"utf-8\" enctype=\"application/x-www-form-urlencoded\" >";
 
-	private static final String EMAIL_GROUP = "<div class=\"form-group\"> <label for=\"username\">Email</label> <input type=\"email\" name=\"username\" value=\"\" id=\"email\" class=\"form-control\" placeholder=\"Email\" /> </div>";
+	private static final String EMAIL_FIELD = "<div class=\"field\"> <label class=\"label\" for=\"username\">Email</label> <div class=\"control\"> <input type=\"email\" name=\"username\" value=\"\" id=\"email\" class=\"input\" placeholder=\"Email\" /> </div> </div>";
 
-	private static final String PASSWORD_GROUP = "<div class=\"form-group\"> <label for=\"password\">Password</label> <input type=\"password\" name=\"password\" value=\"\" id=\"password\" class=\"form-control\" placeholder=\"Password\"/> </div>";
+	private static final String PASSWORD_FIELD = "<div class=\"field\"> <label class=\"label\" for=\"password\">Password</label> <div class=\"control\"> <input type=\"password\" name=\"password\" value=\"\" id=\"password\" class=\"input\" placeholder=\"Password\"/> </div> </div>";
 
-	private static final String SIGN_IN_BUTTON = "<button type=\"submit\" id=\"signin\" class=\"btn btn-primary\">Sign in</button>";
+	private static final String SIGN_IN_BUTTON = "<button type=\"submit\" id=\"signin\" class=\"button is-primary\">Sign in</button>";
 
-	private static final String FORGOTTEN_DROPDOWN = "<div class=\"btn-group\"> <button type=\"button\" class=\"btn btn-info dropdown-toggle\" data-toggle=\"dropdown\"> I have forgotten ! <span class=\"caret\"></span> </button> <ul class=\"dropdown-menu\" role=\"menu\"> <li><a href=\"/forgottenEmail\">my email</a></li> <li><a href=\"/forgottenPassword\">my password</a></li> </ul> </div>";
+	private static final String FORGOTTEN_DROPDOWN = "<div class=\"dropdown is-hoverable\"> <button type=\"button\" class=\"button is-info\"> I have forgotten ! </button> <div class=\"dropdown-menu\"> <div class=\"dropdown-content\"> <a class=\"dropdown-item\" href=\"/forgottenEmail\">my email</a> <a class=\"dropdown-item\" href=\"/forgottenPassword\">my password</a> </div> </div> </div>";
 
 	private static final String CHECKED_BOX = "<input type=\"checkbox\" name=\"remember\" id=\"remember\" value=\"true\" checked=&quot;true&quot;> Remember me </label>";
 
 	private static final String UNCHECKED_BOX = "<input type=\"checkbox\" name=\"remember\" id=\"remember\" value=\"true\" > Remember me </label>";
 
-	private static final String RESEND_LINK = "<a class=\"btn btn-warning\" href=\"/confirmation/";
+	private static final String RESEND_LINK = "<a class=\"button is-warning\" href=\"/confirmation/";
 
 	/**
 	 * POST /login, which fails and redirects to /login. The flash of the response is what the page the
@@ -74,15 +74,15 @@ public class LoginPageTest extends BaseForumViewTest {
 	}
 
 	private static void assertDetail(String detail, String body) {
-		assertContains("<div class=\"alert alert-danger\"> " + detail + " </div>", body);
+		assertContains("<div class=\"notification is-danger\"> " + detail + " </div>", body);
 		assertErrorAlert("Oops, unknown email or password.", body);
 	}
 
 	private static void assertWholeForm(String body) {
 		assertContains(OPEN_FORM, body);
 		assertMatches("<input type=\"hidden\" name=\"authenticityToken\" value=\"[0-9a-f]+\"/>", body);
-		assertContains(EMAIL_GROUP, body);
-		assertContains(PASSWORD_GROUP, body);
+		assertContains(EMAIL_FIELD, body);
+		assertContains(PASSWORD_FIELD, body);
 		assertContains(SIGN_IN_BUTTON, body);
 		assertContains(FORGOTTEN_DROPDOWN, body);
 	}
@@ -103,8 +103,9 @@ public class LoginPageTest extends BaseForumViewTest {
 		assertNotContains("checked=", body);
 		assertContains("</form>", body);
 		// Secure is the controller, so Login is the active nav item and Signup sits next to it
-		assertContains("<li class=\"active\"><a href=\"/login\">Login</a></li> <li><a href=\"/signup\">Signup</a></li>", body);
-		assertNotContains("alert-danger", body);
+		assertContains("<a class=\"navbar-item is-active\" href=\"/login\">Login</a> <a class=\"navbar-item\" href=\"/signup\">Signup</a>",
+				body);
+		assertNotContains("notification is-danger", body);
 		assertNotContains("Resend me a confirmation email", body);
 	}
 

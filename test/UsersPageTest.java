@@ -70,26 +70,29 @@ public class UsersPageTest extends BaseForumViewTest {
 		try {
 			String firstPage = markup(GET("/users"));
 			assertHeader(firstPage, "Members", "3 users");
-			assertContains("<ul class=\"pagination\"> <li class=\"active\"><a href=\"#\">1</a></li>"
-					+ " <li><a href=\"/users?page=2\">2</a></li> </ul>", paginationBlock(firstPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/users?page=2\">2</a></li> </ul> </nav>", paginationBlock(firstPage));
 			Assert.assertEquals(2, tableRows(firstPage).size());
 			assertContains(">Admin</a>", firstPage);
 			assertContains(">Bob</a>", firstPage);
 			assertNotContains(">Moderator</a>", firstPage);
 
 			String secondPage = markup(GET("/users?page=2"));
-			assertContains("<ul class=\"pagination\"> <li><a href=\"/users?page=1\">1</a></li>"
-					+ " <li class=\"active\"><a href=\"#\">2</a></li> </ul>", paginationBlock(secondPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link\" href=\"/users?page=1\">1</a></li>"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">2</a></li> </ul> </nav>", paginationBlock(secondPage));
 			List<String> rows = tableRows(secondPage);
 			Assert.assertEquals(1, rows.size());
 			assertContains(">Moderator</a>", rows.get(0));
 
 			// Past the last page: #{if _page == i} is false for every page number, and #{list} is empty
 			String thirdPage = markup(GET("/users?page=3"));
-			assertContains("<ul class=\"pagination\"> <li><a href=\"/users?page=1\">1</a></li>"
-					+ " <li><a href=\"/users?page=2\">2</a></li> </ul>", paginationBlock(thirdPage));
-			// main.html marks its own nav item with class="active", so only the pagination is checked
-			assertNotContains("<li class=\"active\">", paginationBlock(thirdPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link\" href=\"/users?page=1\">1</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/users?page=2\">2</a></li> </ul> </nav>", paginationBlock(thirdPage));
+			// main.html marks its own nav item, so only the pagination is checked
+			assertNotContains("is-current", paginationBlock(thirdPage));
 			Assert.assertEquals(0, tableRows(thirdPage).size());
 		} finally {
 			restorePageSize();
@@ -145,12 +148,12 @@ public class UsersPageTest extends BaseForumViewTest {
 		String body = markup(GET("/users/4"));
 
 		assertHeader(body, "Anonymous", "0 games, 0 posts in 0 topics");
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/users\">Members</a></li>"
-				+ " <li class=\"active\">Anonymous</li> </ol>", body);
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/users\">Members</a></li>"
+				+ " <li class=\"is-active\">Anonymous</li> </ul> </nav>", body);
 		// #{if user.recentsGames} and #{if user.recentsPosts} are both empty lists
 		assertNotContains("<h3>Recents games ...</h3>", body);
 		assertNotContains("<h3>Recents posts ...</h3>", body);
-		assertNotContains("panel-body", body);
+		assertNotContains("message-body", body);
 		assertNotContains("<th>Won by</th>", body);
 	}
 
@@ -243,8 +246,8 @@ public class UsersPageTest extends BaseForumViewTest {
 		assertHeader(body, "Email retrieval", "Please enter your pseudo and password.");
 		assertField(body, "pseudo", "Username ", null);
 		assertField(body, "password", "Password ", null);
-		assertNotContains("form-group has-error", body);
-		assertContains("<button type=\"submit\" class=\"btn btn-info\" >Show my email</button>", body);
+		assertNotContains("help is-danger", body);
+		assertContains("<button type=\"submit\" class=\"button is-info\" >Show my email</button>", body);
 		assertContains("<form id=\"userform\" action=\"/forgottenEmail\" method=\"POST\"", body);
 	}
 
@@ -274,7 +277,7 @@ public class UsersPageTest extends BaseForumViewTest {
 		assertLocation(response, "/forgottenEmail");
 		Assert.assertEquals("Incorrect pseudo or password !", flashOf(response).get("error"));
 
-		// No validation error, so every form-group keeps the false branch of #{ifError}
+		// No validation error, so every field keeps the false branch of #{ifError}
 		String body = markup(GET("/forgottenEmail"));
 		assertErrorAlert("Incorrect pseudo or password !", body);
 		assertField(body, "pseudo", "Username ", null);
@@ -292,7 +295,7 @@ public class UsersPageTest extends BaseForumViewTest {
 
 		String body = markup(GET("/forgottenEmail"));
 		assertErrorAlert("Incorrect pseudo or password !", body);
-		assertNotContains("form-group has-error", body);
+		assertNotContains("help is-danger", body);
 	}
 
 	@Test
@@ -318,9 +321,9 @@ public class UsersPageTest extends BaseForumViewTest {
 
 		assertHeader(body, "Password retrieval", "Please enter your email address.");
 		assertField(body, "email", "Email ", null);
-		assertContains("<input type=\"email\" name=\"email\" value=\"\" class=\"form-control\" placeholder=\"Email\"/>",
+		assertContains("<input type=\"email\" name=\"email\" value=\"\" class=\"input\" placeholder=\"Email\"/>",
 				body);
-		assertContains("<button class=\"btn btn-info\" type=\"submit\">Reset my password</button>", body);
+		assertContains("<button class=\"button is-info\" type=\"submit\">Reset my password</button>", body);
 	}
 
 	@Test
@@ -373,7 +376,7 @@ public class UsersPageTest extends BaseForumViewTest {
 		assertSuccessAlert("A new password has been sent to you !", markup(GET("/login")));
 
 		// The form comes back clean: the kept errors were consumed by the redirect
-		assertNotContains("form-group has-error", markup(GET("/forgottenPassword")));
+		assertNotContains("help is-danger", markup(GET("/forgottenPassword")));
 	}
 
 	// ~~~~~~~~~~~~ signup.html
@@ -389,7 +392,7 @@ public class UsersPageTest extends BaseForumViewTest {
 		assertLabellessField(body, "Password, it must be at least 5 character long. ", null);
 		assertLabellessField(body, "Password confirmation. ", null);
 		assertField(body, "code", "Please type this: ", null);
-		assertNotContains("form-group has-error", body);
+		assertNotContains("help is-danger", body);
 
 		String uuid = captchaUuid(body);
 		assertContains("<img src=\"/captcha?id=" + uuid + "\" />", body);
@@ -453,7 +456,7 @@ public class UsersPageTest extends BaseForumViewTest {
 		assertField(body, "email", "Email, we will send you an email for confirmation. ", null);
 		assertField(body, "code", "Please type this: ", "Invalid code. Please type it again");
 		assertNotContains("This email is already registered", body);
-		Assert.assertEquals(1, count("form-group has-error", body));
+		Assert.assertEquals(1, count("help is-danger", body));
 	}
 
 	@Test
@@ -497,7 +500,7 @@ public class UsersPageTest extends BaseForumViewTest {
 		assertField(body, "email2", "Email confirmation ", null);
 		assertField(body, "newPassword", "New password, it must be at least 5 character long. ", null);
 		assertField(body, "newPassword2", "New password confirmation ", null);
-		assertNotContains("form-group has-error", body);
+		assertNotContains("help is-danger", body);
 
 		// ${user.email} for both email inputs, ${flash.newPassword} empty for the password inputs
 		assertContains("<input type=\"email\" name=\"email\" value=\"bob@domain.com\"", body);
@@ -606,7 +609,7 @@ public class UsersPageTest extends BaseForumViewTest {
 		assertErrorAlert("Please correct these errors !", body);
 		assertField(body, "password", "Current password ", "Wrong password");
 		// profile.html has no value attribute on the current-password input, so it is never repopulated
-		assertContains("<input type=\"password\" name=\"password\" class=\"form-control\""
+		assertContains("<input type=\"password\" name=\"password\" class=\"input\""
 				+ " placeholder=\"Please enter your password.\"/>", body);
 	}
 

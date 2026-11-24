@@ -80,16 +80,16 @@ public class IndexPageTest extends BaseFunctionalTest {
 
 		// #{extends 'main.html' /} and #{set title:'News' /}
 		assertContains("<title>Strategyboard - News</title>", body);
-		assertContains("<h1>News</h1>", body);
+		assertContains("<h1 class=\"title is-3\">News</h1>", body);
 		// main.html nav: the News item is active for controller Application
-		assertContains("<li class=\"active\"><a href=\"/\">News</a></li>", body);
+		assertContains("<a class=\"navbar-item is-active\" href=\"/\">News</a>", body);
 		// main.html #{else} branch, and secure.check('administrator') denying an anonymous
 		assertContains(">Login</a>", body);
 		assertContains(">Signup</a>", body);
 		assertNotContains("href=\"/admin\"", body);
 		// main.html flash branches, neither set on this request
-		assertNotContains("alert alert-success", body);
-		assertNotContains("alert alert-danger", body);
+		assertNotContains("notification is-success", body);
+		assertNotContains("notification is-danger", body);
 	}
 
 	@Test
@@ -107,8 +107,8 @@ public class IndexPageTest extends BaseFunctionalTest {
 		// The narrow column holds the leaderboard, and the page still has its two columns
 		assertContains("This month scores", leftColumn);
 		assertEquals(1, count("This month scores", leftColumn));
-		assertContains("<div class=\"row\">", body);
-		assertContains("<div class=\"col-xs-12 col-sm-8 col-md-9\">", body);
+		assertContains("<div class=\"columns\">", body);
+		assertContains("<div class=\"column is-full-mobile is-two-thirds-tablet is-three-quarters-desktop\">", body);
 	}
 
 	@Test
@@ -152,7 +152,7 @@ public class IndexPageTest extends BaseFunctionalTest {
 		String body = getContent(GET("/"));
 
 		String panel = newsPanel(body, "News with attachments");
-		assertEquals(3, count("glyphicon glyphicon-file", panel));
+		assertEquals(3, count("fa-solid fa-file", panel));
 		// description + downloads both truthy -> plural form
 		assertMatches("<a href=\"[^\"]*\">report\\.txt</a>:\\s*Attachment report,\\s*2 downloads\\.", panel);
 		// description absent and downloads 0 -> both inner ifs take their false path
@@ -162,7 +162,7 @@ public class IndexPageTest extends BaseFunctionalTest {
 		assertNotContains("0 downloads", panel);
 
 		// a news post with no attachment takes attachments' empty branch
-		assertNotContains("glyphicon glyphicon-file", newsPanel(body, "Plain news"));
+		assertNotContains("fa-solid fa-file", newsPanel(body, "Plain news"));
 	}
 
 	@Test
@@ -190,7 +190,7 @@ public class IndexPageTest extends BaseFunctionalTest {
 	public void paginationIsAbsentWhenThereIsASinglePage() throws Throwable {
 		// forum.pageSize is 10 and index.html passes size:10 -> nbPages == 1 -> #{if nbPages > 1} false
 		String body = getContent(GET("/"));
-		assertNotContains("<ul class=\"pagination\">", body);
+		assertNotContains("<nav class=\"pagination\">", body);
 	}
 
 	@Test
@@ -200,14 +200,14 @@ public class IndexPageTest extends BaseFunctionalTest {
 		assertIsOk(response);
 		String block = paginationBlock(getContent(response));
 
-		assertContains("<li class=\"active\"><a href=\"#\">1</a></li>", block);
-		assertEquals(1, count("class=\"active\"", block));
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>", block);
+		assertEquals(1, count("is-current", block));
 		assertContains("?page=2", block);
 		assertContains("?page=3", block);
 		assertContains("?page=4", block);
 		assertContains("?page=5", block);
 		// nbPages <= 5 -> every page is listed
-		assertEquals(5, count("<li>", block) + count("<li class=\"active\">", block));
+		assertEquals(5, count("<li>", block));
 	}
 
 	@Test
@@ -218,12 +218,12 @@ public class IndexPageTest extends BaseFunctionalTest {
 		String body = getContent(response);
 		String block = paginationBlock(body);
 
-		assertContains("<li class=\"active\"><a href=\"#\">3</a></li>", block);
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">3</a></li>", block);
 		assertContains("?page=1", block);
 		assertContains("?page=2", block);
 		assertContains("?page=4", block);
 		assertContains("?page=5", block);
-		assertEquals(1, count("class=\"active\"", block));
+		assertEquals(1, count("is-current", block));
 		// page 3 is past the four topics -> #{list items:news} iterates zero times
 		assertNotContains("First news", body);
 		assertNotContains("Second news", body);
@@ -243,7 +243,7 @@ public class IndexPageTest extends BaseFunctionalTest {
 		assertNotContains("?page=7", block);
 		assertNotContains("?page=8", block);
 		assertNotContains("?page=9", block);
-		assertContains("<li class=\"active\"><a href=\"#\">1</a></li>", block);
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>", block);
 	}
 
 	@Test
@@ -251,7 +251,7 @@ public class IndexPageTest extends BaseFunctionalTest {
 		setPageSize(1); // nbPages = 10
 		String block = paginationBlock(getContent(GET("/?page=5")));
 
-		assertContains("<li class=\"active\"><a href=\"#\">5</a></li>", block);
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">5</a></li>", block);
 		assertContains("?page=1", block); // i == 1
 		assertContains("?page=3", block);
 		assertContains("?page=4", block);
@@ -269,7 +269,7 @@ public class IndexPageTest extends BaseFunctionalTest {
 		Response response = GET("/");
 		assertIsOk(response);
 		String body = getContent(response);
-		assertNotContains("panel-body", body);
+		assertNotContains("message-body", body);
 		assertNotContains("First news", body);
 		assertNotContains("Plain news", body);
 		assertContains("This month scores", body);
@@ -314,7 +314,7 @@ public class IndexPageTest extends BaseFunctionalTest {
 
 		// index.html #{if connectedUser} true path -> ingameLogin with a truthy arg
 		assertContains("In game login", body);
-		assertContains(">In game login</h3>", body);
+		assertContains(">In game login</p>", body);
 		final String email = "index@domain.com";
 		String uuid = inTransaction(() -> User.findByEmail(email).uuid);
 		assertTrue("no in game uuid after login", uuid != null && uuid.length() > 0);
@@ -322,16 +322,16 @@ public class IndexPageTest extends BaseFunctionalTest {
 		assertNotContains(">Signup</a>", body);
 		assertNotContains(">Login</a>", body);
 		// main.html dropdown, newMessagesCount > 0 branch, flash.success branch
-		assertContains("Index User <b class=\"caret\"></b>", body);
-		assertContains("<span class=\"badge pull-right\">1</span>Messages", body);
+		assertContains("<a class=\"navbar-link\">Index User</a>", body);
+		assertContains("Messages<span class=\"tag is-primary\">1</span>", body);
 		assertContains(">My profile</a>", body);
 		assertContains(">Logout</a>", body);
-		assertContains("alert alert-success", body);
+		assertContains("notification is-success", body);
 		assertContains("Welcome back Index User !", body);
 	}
 
 	@Test
-	public void adminHomeShowsAdministrationLinkWithoutMessagesBadge() throws Throwable {
+	public void adminHomeShowsAdministrationLinkWithoutUnreadTag() throws Throwable {
 		login("admin@domain.com", "secret");
 		Response response = GET("/");
 		assertIsOk(response);
@@ -341,11 +341,11 @@ public class IndexPageTest extends BaseFunctionalTest {
 		assertContains("href=\"/admin/\"", body);
 		assertContains(">Administration</a>", body);
 		// newMessagesCount == 0 -> false branch
-		assertNotContains("badge pull-right", body);
+		assertNotContains("tag is-primary", body);
 		assertContains("!login " + inTransaction(() -> User.findByEmail("admin@domain.com").uuid), body);
 		// flash.success branch, no flash.error anywhere on this page
-		assertContains("alert alert-success", body);
-		assertNotContains("alert alert-danger", body);
+		assertContains("notification is-success", body);
+		assertNotContains("notification is-danger", body);
 	}
 
 	// ~~~~~~~~~~~~ fixtures helpers
@@ -431,9 +431,9 @@ public class IndexPageTest extends BaseFunctionalTest {
 
 	/** The left column of index.html, from the narrow column div to the news column div. */
 	private static String leftColumn(String body) {
-		int start = body.indexOf("<div class=\"col-xs-12 col-sm-4 col-md-3\">");
+		int start = body.indexOf("<div class=\"column is-full-mobile is-one-third-tablet is-one-quarter-desktop\">");
 		assertTrue("left column not found", start >= 0);
-		int end = body.indexOf("<div class=\"col-xs-12 col-sm-8 col-md-9\">", start);
+		int end = body.indexOf("<div class=\"column is-full-mobile is-two-thirds-tablet is-three-quarters-desktop\">", start);
 		assertTrue("news column not found", end >= 0);
 		return body.substring(start, end);
 	}
@@ -443,13 +443,13 @@ public class IndexPageTest extends BaseFunctionalTest {
 		return JPA.withTransaction(JPA.DEFAULT, false, block);
 	}
 
-	/** The showNews panel body that follows the given news subject. */
+	/** The showNews message body that follows the given news subject. */
 	private static String newsPanel(String body, String subject) {
 		int start = body.indexOf(subject);
 		assertTrue("news panel for '" + subject + "' not found", start >= 0);
-		int panelBody = body.indexOf("panel-body", start);
-		assertTrue("panel-body not found for '" + subject + "'", panelBody >= 0);
-		return body.substring(panelBody, body.indexOf("</div>", panelBody));
+		int messageBody = body.indexOf("message-body", start);
+		assertTrue("message-body not found for '" + subject + "'", messageBody >= 0);
+		return body.substring(messageBody, body.indexOf("</div>", messageBody));
 	}
 
 	/** The miniLeaderBoard table, from its opening tag to its closing one. */
@@ -461,11 +461,11 @@ public class IndexPageTest extends BaseFunctionalTest {
 		return body.substring(start, body.indexOf("</table>", start));
 	}
 
-	/** The pagination list, from its opening tag to its closing one. */
+	/** The pagination nav, from its opening tag to its closing one. */
 	private static String paginationBlock(String body) {
-		int start = body.indexOf("<ul class=\"pagination\">");
+		int start = body.indexOf("<nav class=\"pagination\">");
 		assertTrue("pagination block not found", start >= 0);
-		return body.substring(start, body.indexOf("</ul>", start));
+		return body.substring(start, body.indexOf("</nav>", start));
 	}
 
 	private static int count(String needle, String body) {

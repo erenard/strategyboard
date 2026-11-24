@@ -177,7 +177,7 @@ public class TopicsLockTest extends BaseForumViewTest {
 		clearCookies();
 		login("bob@domain.com", "secret");
 		String body = markup(GET("/forums/2/topics/1"));
-		assertContains("<li><a href=\"/forums/2\">mainForum2</a></li> <li class=\"active\">Topic Normal</li>", body);
+		assertContains("<li><a href=\"/forums/2\">mainForum2</a></li> <li class=\"is-active\">Topic Normal</li>", body);
 
 		clearCookies();
 		login("admin@domain.com", "secret");

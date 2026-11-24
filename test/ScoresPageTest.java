@@ -21,17 +21,17 @@ import models.leaderboard.PlayedGameScore;
  *
  * Branches covered here:
  *   - #{set title} / #{extends 'main.html'}: the page header, and main.html's nav item for
- *     controller openttd.Scores being active while News and OpenTTD are not.
+ *     controller openttd.Scores being is-active while News and OpenTTD are not.
  *   - #{set 'subtitle'} + #{pluralize size:nbScores, word:'score'}: singular (nbScores == 1,
  *     pluralize returns "") and plural (0 and >1).
- *   - the two period buttons: #{if period == 'last_month'}active#{/if} and the forever one, in
+ *   - the two period buttons: #{if period == 'last_month'} is-active#{/if} and the forever one, in
  *     both directions. Scores.show() normalizes any unknown period to last_month, so
  *     /scores/whatever also covers the normalization path.
  *   - #{secure.check 'moderator'}: the export button for the moderator group (Permission.moderate
  *     on the default category) and for an admin group, hidden for the users group and anonymous.
  *   - #{pagination page:page ?: 1, size:nbScores}: nbPages > 1 false, nbPages <= 5 (every page
  *     listed), nbPages > 5 (only i == 1, i == nbPages, i % 5 == 0 and Math.abs(i - _page) <= 2),
- *     _page == i (active) vs #{else}, and page ?: 1 taking both its sides.
+ *     _page == i (is-current) vs #{else}, and page ?: 1 taking both its sides.
  *   - #{list items:playerScores}: the empty list path, and the four row cells index / player link
  *     / points / gameCount.
  *
@@ -90,35 +90,35 @@ public class ScoresPageTest extends BaseFunctionalTest {
 
 		// #{extends 'main.html' /} and #{set title: 'Scores'/}
 		assertContains("<title>Strategyboard - Scores</title>", body);
-		assertContains("<h1>Scores</h1>", body);
-		// main.html nav: Scores active for controller openttd.Scores, News and OpenTTD not
-		assertContains("<li class=\"active\"><a href=\"/scores\">Scores</a></li>", body);
-		assertNotContains("<li class=\"active\"><a href=\"/\">News</a></li>", body);
-		assertNotContains("<li class=\"active\"><a href=\"/openttd\">OpenTTD</a></li>", body);
+		assertContains("<h1 class=\"title is-3\">Scores</h1>", body);
+		// main.html nav: Scores is-active for controller openttd.Scores, News and OpenTTD not
+		assertContains("<a class=\"navbar-item is-active\" href=\"/scores\">Scores</a>", body);
+		assertNotContains("<a class=\"navbar-item is-active\" href=\"/\">News</a>", body);
+		assertNotContains("<a class=\"navbar-item is-active\" href=\"/openttd\">OpenTTD</a>", body);
 		// main.html #{else} branch, and secure.check('administrator') denying an anonymous
 		assertContains(">Login</a>", body);
 		assertContains(">Signup</a>", body);
 		assertNotContains("href=\"/admin\"", body);
-		assertNotContains("alert alert-success", body);
-		assertNotContains("alert alert-danger", body);
+		assertNotContains("notification is-success", body);
+		assertNotContains("notification is-danger", body);
 
 		// #{pluralize} with nbScores == 0: plural form
-		assertContains("<p>0 scores</p>", body);
+		assertContains("<p class=\"subtitle is-6\">0 scores</p>", body);
 
 		// #{secure.check 'moderator'} false path
 		assertNotContains("Export as CSV", body);
 		assertNotContains("/scores/exportCSV", body);
 
-		// the panel wrapper of the table, and the empty <p> that holds the pagination tag
-		assertContains("<div class=\"panel panel-default\">", body);
-		assertEquals(1, count("<div class=\"panel panel-default\">", body));
+		// the message wrapper of the table, and the empty <p> that holds the pagination tag
+		assertContains("<div class=\"message\">", body);
+		assertEquals(1, count("<div class=\"message\">", body));
 
 		// #{pagination} with nbPages == 1: no block at all
-		assertNotContains("<ul class=\"pagination\">", body);
+		assertNotContains("<nav class=\"pagination\">", body);
 
 		// #{list items:playerScores} over an empty list: headers only, no rows
 		String table = usersTable(body);
-		assertContains("<table id=\"users-list\" class=\"table table-striped\">", table);
+		assertContains("<table id=\"users-list\" class=\"table is-striped is-fullwidth is-bordered\">", table);
 		assertContains("<th>#</th>", table);
 		assertContains("<th>Name</th>", table);
 		assertContains("<th>Points</th>", table);
@@ -130,12 +130,12 @@ public class ScoresPageTest extends BaseFunctionalTest {
 	@Test
 	public void subtitlePluralizesOneAndManyScores() throws Throwable {
 		seedScore("player01@domain.com", 10, 1, 2);
-		assertContains("<p>1 score</p>", getContent(show(LAST_MONTH)));
-		assertNotContains("<p>1 scores</p>", getContent(show(LAST_MONTH)));
+		assertContains("<p class=\"subtitle is-6\">1 score</p>", getContent(show(LAST_MONTH)));
+		assertNotContains("<p class=\"subtitle is-6\">1 scores</p>", getContent(show(LAST_MONTH)));
 
 		seedScore("player02@domain.com", 20, 2, 2); // ratio 10, so two players now
-		assertContains("<p>2 scores</p>", getContent(show(LAST_MONTH)));
-		assertNotContains("<p>2 score</p>", getContent(show(LAST_MONTH)));
+		assertContains("<p class=\"subtitle is-6\">2 scores</p>", getContent(show(LAST_MONTH)));
+		assertNotContains("<p class=\"subtitle is-6\">2 score</p>", getContent(show(LAST_MONTH)));
 	}
 
 	// ~~~~~~~~~~~~ period buttons
@@ -143,14 +143,14 @@ public class ScoresPageTest extends BaseFunctionalTest {
 	@Test
 	public void periodButtonsMarkTheCurrentPeriodAsActive() throws Throwable {
 		String lastMonth = buttonGroup(getContent(show(LAST_MONTH)));
-		assertContains("<div class=\"btn-group\">", lastMonth);
-		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"btn btn-default\\s*active\">last month</a>", lastMonth);
-		assertMatches("<a href=\"/scores/forever\\?page=1\" class=\"btn btn-default\\s*\">forever</a>", lastMonth);
+		assertContains("<div class=\"buttons\">", lastMonth);
+		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"button\\s*is-active\">last month</a>", lastMonth);
+		assertMatches("<a href=\"/scores/forever\\?page=1\" class=\"button\\s*\">forever</a>", lastMonth);
 		assertEquals(1, count("active", lastMonth));
 
 		String forever = buttonGroup(getContent(show(FOREVER)));
-		assertMatches("<a href=\"/scores/forever\\?page=1\" class=\"btn btn-default\\s*active\">forever</a>", forever);
-		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"btn btn-default\\s*\">last month</a>", forever);
+		assertMatches("<a href=\"/scores/forever\\?page=1\" class=\"button\\s*is-active\">forever</a>", forever);
+		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"button\\s*\">last month</a>", forever);
 		assertEquals(1, count("active", forever));
 	}
 
@@ -160,8 +160,8 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		String body = getContent(show("/scores/whatever"));
 		assertContains("<title>Strategyboard - Scores</title>", body);
 		// Scores.show() reassigns period to period_last_month when it is not 'forever'
-		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"btn btn-default\\s*active\">last month</a>", buttonGroup(body));
-		assertContains("<p>1 score</p>", body);
+		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"button\\s*is-active\">last month</a>", buttonGroup(body));
+		assertContains("<p class=\"subtitle is-6\">1 score</p>", body);
 		assertContains("Score Player 01", usersTable(body));
 	}
 
@@ -171,12 +171,12 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		seedScore("player02@domain.com", 30, 1, 40); // outside it
 
 		String lastMonth = getContent(show(LAST_MONTH));
-		assertContains("<p>1 score</p>", lastMonth);
+		assertContains("<p class=\"subtitle is-6\">1 score</p>", lastMonth);
 		assertContains("Score Player 01", usersTable(lastMonth));
 		assertNotContains("Score Player 02", usersTable(lastMonth));
 
 		String forever = getContent(show(FOREVER));
-		assertContains("<p>2 scores</p>", forever);
+		assertContains("<p class=\"subtitle is-6\">2 scores</p>", forever);
 		String tbody = tbodyOf(usersTable(forever));
 		// 30 points outranks 12, and the older player is listed first with index 1
 		assertMatches("<td>\\s*1\\s*</td>\\s*<td>\\s*<a href=\"/users/\\d+\">Score Player 02</a>\\s*</td>\\s*<td>\\s*30</td>", tbody);
@@ -200,7 +200,7 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		assertMatches("<td>\\s*3\\s*</td>\\s*<td>\\s*<a href=\"/users/\\d+\">Score Player 03</a>\\s*</td>\\s*<td>\\s*12</td>\\s*<td>\\s*1</td>", tbody);
 		assertEquals(3, count("<tr>", tbody));
 		// PlayedGameScore.count() counts distinct players, so three players -> "3 scores"
-		assertContains("<p>3 scores</p>", getContent(show(LAST_MONTH)));
+		assertContains("<p class=\"subtitle is-6\">3 scores</p>", getContent(show(LAST_MONTH)));
 	}
 
 	// ~~~~~~~~~~~~ pagination
@@ -210,8 +210,8 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		// forum.pageSize is 10, so five players give nbPages == 1 -> #{if nbPages > 1} false
 		seedPlayers(5);
 		String body = getContent(show(LAST_MONTH));
-		assertContains("<p>5 scores</p>", body);
-		assertNotContains("<ul class=\"pagination\">", body);
+		assertContains("<p class=\"subtitle is-6\">5 scores</p>", body);
+		assertNotContains("<nav class=\"pagination\">", body);
 		// the pagination tag renders nothing, so its <p> wrapper is empty (the tag emits a
 		// newline, hence the \s*)
 		assertMatches("<p>\\s*</p>", body);
@@ -225,15 +225,15 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		String body = getContent(show(LAST_MONTH));
 		String block = paginationBlock(body);
 		// the block sits inside the <p> wrapper of #{pagination ...}
-		assertMatches("<p>\\s*<ul class=\"pagination\">", body);
+		assertMatches("<p>\\s*<nav class=\"pagination\">", body);
 
-		assertContains("<li class=\"active\"><a href=\"#\">1</a></li>", block);
-		assertEquals(1, count("class=\"active\"", block));
-		assertContains("<li><a href=\"/scores/last_month?page=2\">2</a></li>", block);
-		assertContains("<li><a href=\"/scores/last_month?page=3\">3</a></li>", block);
-		assertContains("<li><a href=\"/scores/last_month?page=4\">4</a></li>", block);
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>", block);
+		assertEquals(1, count("is-current", block));
+		assertContains("<li><a class=\"pagination-link\" href=\"/scores/last_month?page=2\">2</a></li>", block);
+		assertContains("<li><a class=\"pagination-link\" href=\"/scores/last_month?page=3\">3</a></li>", block);
+		assertContains("<li><a class=\"pagination-link\" href=\"/scores/last_month?page=4\">4</a></li>", block);
 		assertNotContains("?page=5", block);
-		assertEquals(4, count("<li>", block) + count("<li class=\"active\">", block));
+		assertEquals(4, count("<li>", block));
 		// page 1 holds the first three players
 		String tbody = tbodyOf(usersTable(body));
 		assertEquals(3, count("<tr>", tbody));
@@ -248,11 +248,11 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		String body = getContent(show("/scores/last_month?page=3"));
 		String block = paginationBlock(body);
 
-		assertContains("<li class=\"active\"><a href=\"#\">3</a></li>", block);
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">3</a></li>", block);
 		assertContains("?page=1", block);
 		assertContains("?page=2", block);
 		assertContains("?page=4", block);
-		assertEquals(1, count("class=\"active\"", block));
+		assertEquals(1, count("is-current", block));
 		// PlayerScore.index starts at 1 + (page - 1) * pageSize -> 7..9
 		String tbody = tbodyOf(usersTable(body));
 		assertEquals(3, count("<tr>", tbody));
@@ -268,7 +268,7 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		seedPlayers(12);
 		String block = paginationBlock(getContent(show("/scores/last_month?page=6")));
 
-		assertContains("<li class=\"active\"><a href=\"#\">6</a></li>", block);
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">6</a></li>", block);
 		assertContains("?page=1", block); // i == 1
 		assertContains("?page=4", block); // Math.abs(i - _page) <= 2
 		assertContains("?page=5", block); // Math.abs(i - _page) <= 2 and i % 5 == 0
@@ -292,8 +292,8 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		setPageSize(1); // nbPages = 12
 		seedPlayers(12);
 		String block = paginationBlock(getContent(show("/scores/forever?page=6")));
-		assertContains("<li><a href=\"/scores/forever?page=4\">4</a></li>", block);
-		assertContains("<li><a href=\"/scores/forever?page=12\">12</a></li>", block);
+		assertContains("<li><a class=\"pagination-link\" href=\"/scores/forever?page=4\">4</a></li>", block);
+		assertContains("<li><a class=\"pagination-link\" href=\"/scores/forever?page=12\">12</a></li>", block);
 		assertNotContains("/scores/last_month?page=", block);
 	}
 
@@ -315,8 +315,8 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		assertIsOk(followed);
 		String body = getContent(followed);
 		assertContains("<title>Strategyboard - Scores</title>", body);
-		assertContains("<p>1 score</p>", body);
-		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"btn btn-default\\s*active\">last month</a>", buttonGroup(body));
+		assertContains("<p class=\"subtitle is-6\">1 score</p>", body);
+		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"button\\s*is-active\">last month</a>", buttonGroup(body));
 	}
 
 	// ~~~~~~~~~~~~ moderator and admin
@@ -325,12 +325,12 @@ public class ScoresPageTest extends BaseFunctionalTest {
 	public void moderatorSeesTheExportButtonAndExportCsvIsShadowedByThePeriodRoute() throws Throwable {
 		login("modo@domain.com", "secret");
 		String body = getContent(show(LAST_MONTH));
-		assertContains("<a class=\"btn btn-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body);
+		assertContains("<a class=\"button is-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body);
 		assertEquals(1, count("/scores/exportCSV", body));
 		// logged in: main.html #{if connectedUser} true path, flash.success branch
-		assertContains("Moderator <b class=\"caret\"></b>", body);
+		assertContains("<a class=\"navbar-link\">Moderator</a>", body);
 		assertContains("Welcome back Moderator !", body);
-		assertContains("alert alert-success", body);
+		assertContains("notification is-success", body);
 		assertNotContains(">Signup</a>", body);
 
 		// conf/routes declares GET /scores/{period} before GET /scores/exportCSV, so the export
@@ -339,9 +339,9 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		Response export = show("/scores/exportCSV");
 		assertStatus(200, export);
 		assertContentType("text/html", export);
-		assertContains("<p>0 scores</p>", getContent(export));
-		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"btn btn-default\\s*active\">last month</a>", buttonGroup(getContent(export)));
-		assertContains("<a class=\"btn btn-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", getContent(export));
+		assertContains("<p class=\"subtitle is-6\">0 scores</p>", getContent(export));
+		assertMatches("<a href=\"/scores/last_month\\?page=1\" class=\"button\\s*is-active\">last month</a>", buttonGroup(getContent(export)));
+		assertContains("<a class=\"button is-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", getContent(export));
 	}
 
 	@Test
@@ -351,7 +351,7 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		// secure.check 'moderator' false path for the users group (accessLevel 3 < moderate 4)
 		assertNotContains("Export as CSV", body);
 		assertNotContains("/scores/exportCSV", body);
-		assertContains("Bob <b class=\"caret\"></b>", body);
+		assertContains("<a class=\"navbar-link\">Bob</a>", body);
 
 		// the shadowed route reaches show(), not exportAsCSV(), so @Check(MODERATOR) never runs
 		Response export = show("/scores/exportCSV");
@@ -365,11 +365,11 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		login("admin@domain.com", "secret");
 		String body = getContent(show(LAST_MONTH));
 		// Profile.Security.check() short-circuits on group.admin
-		assertContains("<a class=\"btn btn-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body);
+		assertContains("<a class=\"button is-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body);
 		assertContains("href=\"/admin/\"", body);
 		assertContains(">Administration</a>", body);
-		assertNotContains("badge pull-right", body);
-		assertNotContains("alert alert-danger", body);
+		assertNotContains("tag is-primary", body);
+		assertNotContains("notification is-danger", body);
 	}
 
 	// ~~~~~~~~~~~~ fixtures helpers
@@ -426,7 +426,7 @@ public class ScoresPageTest extends BaseFunctionalTest {
 
 	/** The period buttons group of show.html, from its opening div to its closing one. */
 	private static String buttonGroup(String body) {
-		int start = body.indexOf("<div class=\"btn-group\">");
+		int start = body.indexOf("<div class=\"buttons\">");
 		assertTrue("period buttons group not found", start >= 0);
 		return body.substring(start, body.indexOf("</div>", start));
 	}
@@ -447,11 +447,11 @@ public class ScoresPageTest extends BaseFunctionalTest {
 		return table.substring(start, table.indexOf("</tbody>", start));
 	}
 
-	/** The pagination list, from its opening tag to its closing one. */
+	/** The pagination list, from its opening nav element to its closing one. */
 	private static String paginationBlock(String body) {
-		int start = body.indexOf("<ul class=\"pagination\">");
+		int start = body.indexOf("<nav class=\"pagination\">");
 		assertTrue("pagination block not found", start >= 0);
-		return body.substring(start, body.indexOf("</ul>", start));
+		return body.substring(start, body.indexOf("</nav>", start));
 	}
 
 	private static int count(String needle, String body) {

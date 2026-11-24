@@ -43,13 +43,13 @@ public class LogoutFlowTest extends BaseForumViewTest {
 
 	private static final String LOGGED_OUT_FLASH = "You've been logged out";
 
-	private static final String LOGIN_PAGE_HEADER = "<div class=\"page-header\"> <h1>Login</h1> "
-			+ "<p>Please enter you email address and password.</p> </div>";
+	private static final String LOGIN_PAGE_HEADER = "<div class=\"block\"> <h1 class=\"title is-3\">Login</h1> "
+			+ "<p class=\"subtitle is-6\">Please enter you email address and password.</p> </div>";
 
 	private static final String LOGIN_FORM = "<form action=\"/login\" method=\"post\" accept-charset=\"utf-8\" "
 			+ "enctype=\"application/x-www-form-urlencoded\" >";
 
-	private static final String NEWS_PAGE_HEADER = "<div class=\"page-header\"> <h1>News</h1> <p></p> </div>";
+	private static final String NEWS_PAGE_HEADER = "<div class=\"block\"> <h1 class=\"title is-3\">News</h1> <p class=\"subtitle is-6\"></p> </div>";
 
 	/** A request carrying one rememberme cookie, as a browser would send it. */
 	private static Http.Request requestWithCookie(String remembermeValue) {
@@ -214,7 +214,7 @@ public class LogoutFlowTest extends BaseForumViewTest {
 		String body = markup(GET("/"));
 		assertContains(NEWS_PAGE_HEADER, body);
 		// Profile.Security.authenticate() never runs, so no welcome flash reaches this page
-		assertNotContains("<div class=\"alert", body);
+		assertNotContains("<div class=\"notification", body);
 	}
 
 	/** onAuthenticated() runs on the remember-me path too, so the uuid is replaced without a password. */
@@ -258,7 +258,7 @@ public class LogoutFlowTest extends BaseForumViewTest {
 		String body = markup(response);
 		assertContains(LOGIN_PAGE_HEADER, body);
 		assertContains(LOGIN_FORM, body);
-		assertNotContains("<div class=\"alert", body);
+		assertNotContains("<div class=\"notification", body);
 	}
 
 	/** A cookie without two dashes never enters the parsing block: lastIndex > firstIndex is false. */

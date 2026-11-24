@@ -26,7 +26,7 @@ import models.forum.Forum;
  * suites assert the 302 and its flash, and use the show page when a rendered target is needed.
  *
  * app/views/errors/403.html and errors/404.html are the app's own templates, so a forbidden CRUD page
- * shows the login flash as <div class="alert alert-success">...</div> rather than the module's
+ * shows the login flash as <div class="notification is-success">...</div> rather than the module's
  * crudFlash box.
  */
 public class CrudAdminCategoriesTest extends BaseCrudTest {
@@ -172,7 +172,7 @@ public class CrudAdminCategoriesTest extends BaseCrudTest {
 		assertStatus(403, moderator);
 		String body = markup(moderator);
 		assertForbiddenBody(body);
-		// errors/403.html is the app's template, so the kept login flash is an alert, not a crudFlash
+		// errors/403.html is the app's template, so the kept login flash is a notification, not a crudFlash
 		assertSuccessAlert("Welcome back Moderator !", body);
 		assertNotContains("<div id=\"crudHeader\"", body);
 		assertEquals(2, inTransaction(() -> Category.count()).longValue());

@@ -158,7 +158,7 @@ public class CategoriesViewsTest extends BaseForumViewTest {
 
 		// pluralize of the posts and topics counts of mainCategory
 		assertHeader(body, "Main Category", "6 posts in 5 topics");
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/forums\">Forums</a></li> <li class=\"active\">Main Category</li> </ol>", body);
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/forums\">Forums</a></li> <li class=\"is-active\">Main Category</li> </ul> </nav>", body);
 		assertContains("<table id=\"topics-list\">", body);
 		// 3 forums with pageSize 10 -> one page -> #{pagination} writes no block
 		Assert.assertNull(paginationBlock(body));
@@ -180,7 +180,9 @@ public class CategoriesViewsTest extends BaseForumViewTest {
 		// pageSize 1 -> category.forumsCount == 3 -> the pagination block appears
 		String firstPage = renderView("Categories/show.html", showArgs("anonymous@domain.com", null, 1, null));
 		// page is absent -> page ?: 1 -> the first page is the active one
-		assertContains("<ul class=\"pagination\"> <li class=\"active\"><a href=\"#\">1</a></li> <li><a href=\"/categories/2?page=2\">2</a></li> <li><a href=\"/categories/2?page=3\">3</a></li> </ul>",
+		assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\"> <li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>"
+				+ " <li><a class=\"pagination-link\" href=\"/categories/2?page=2\">2</a></li>"
+				+ " <li><a class=\"pagination-link\" href=\"/categories/2?page=3\">3</a></li> </ul> </nav>",
 				paginationBlock(firstPage));
 		Assert.assertEquals(1, tableRows(firstPage).size());
 		assertContains("mainForum1", firstPage);
@@ -188,7 +190,9 @@ public class CategoriesViewsTest extends BaseForumViewTest {
 
 		// page 2 -> page ?: 1 resolves to the caller's page -> getForums(2, 1) lists mainForum2
 		String secondPage = renderView("Categories/show.html", showArgs("anonymous@domain.com", 2, 1, null));
-		assertContains("<ul class=\"pagination\"> <li><a href=\"/categories/2?page=1\">1</a></li> <li class=\"active\"><a href=\"#\">2</a></li> <li><a href=\"/categories/2?page=3\">3</a></li> </ul>",
+		assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\"> <li><a class=\"pagination-link\" href=\"/categories/2?page=1\">1</a></li>"
+				+ " <li><a class=\"pagination-link is-current\" href=\"#\">2</a></li>"
+				+ " <li><a class=\"pagination-link\" href=\"/categories/2?page=3\">3</a></li> </ul> </nav>",
 				paginationBlock(secondPage));
 		Assert.assertEquals(1, tableRows(secondPage).size());
 		assertContains("mainForum2", secondPage);
@@ -206,7 +210,7 @@ public class CategoriesViewsTest extends BaseForumViewTest {
 		String body = renderView("Categories/show.html", args);
 
 		assertHeader(body, "Empty Category", "0 posts in 0 topics");
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/forums\">Forums</a></li> <li class=\"active\">Empty Category</li> </ol>", body);
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/forums\">Forums</a></li> <li class=\"is-active\">Empty Category</li> </ul> </nav>", body);
 		Assert.assertNull(paginationBlock(body));
 		Assert.assertEquals(1, tableRows(body).size());
 		assertMatches("<td class=\"main\"> <a href=\"/forums/[^\"]+\">emptyForum</a> </td> <td class=\"infos count\"> 0 </td> <td class=\"infos count\"> 0 </td> <td class=\"infos\"> </td>", body);

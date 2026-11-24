@@ -42,7 +42,7 @@ public class ForumsPageTest extends BaseForumViewTest {
 		// Below Permission.moderate the counts come from Category.getVisibleTopicsCount() and
 		// getVisiblePostsCount(), so the hidden topic t3 and its post 4 are not advertised
 		assertHeader(body, "Forums", "5 posts in 4 topics");
-		Assert.assertEquals("[Main Category]", panelTitles(body).toString());
+		Assert.assertEquals("[Main Category]", categoryTitles(body).toString());
 		List<String> rows = tableRows(body);
 		Assert.assertEquals(3, rows.size());
 		assertContains("<a href=\"/forums/1\">mainForum1</a> <p class=\"light\"> 3 posts in 2 topics </p>"
@@ -68,7 +68,7 @@ public class ForumsPageTest extends BaseForumViewTest {
 		// gives Moderators Category level 3 -> the visible ones, which are 0/0 anyway
 		assertHeader(body, "Forums", "6 posts in 5 topics");
 		assertSuccessAlert("Welcome back Moderator !", body);
-		Assert.assertEquals("[Moderators Category, Main Category]", panelTitles(body).toString());
+		Assert.assertEquals("[Moderators Category, Main Category]", categoryTitles(body).toString());
 		List<String> rows = tableRows(body);
 		Assert.assertEquals(5, rows.size());
 		assertContains("<a href=\"/forums/3\">modoForum1</a> <p class=\"light\"> 0 posts in 0 topics </p>", rows.get(0));
@@ -86,7 +86,7 @@ public class ForumsPageTest extends BaseForumViewTest {
 
 		// Forum.getPostsCount()/getTopicsCount() are not filtered by hidden, so mainForum1 counts topic 3
 		assertHeader(body, "Forums", "6 posts in 5 topics");
-		Assert.assertEquals("[Moderators Category, Main Category]", panelTitles(body).toString());
+		Assert.assertEquals("[Moderators Category, Main Category]", categoryTitles(body).toString());
 		assertContains("4 posts in 3 topics", body);
 	}
 
@@ -102,7 +102,7 @@ public class ForumsPageTest extends BaseForumViewTest {
 
 		assertHeader(body, "Forums", "11 posts in 7 topics");
 		Assert.assertEquals("[Moderators Category, Main Category, Empty Category]",
-				panelTitles(body).toString());
+				categoryTitles(body).toString());
 
 		// #{pluralize} singular branches for post and topic
 		assertContains("<a href=\"/forums/6\">Solo Forum</a> <p class=\"light\"> 1 post in 1 topic </p>"
@@ -110,7 +110,7 @@ public class ForumsPageTest extends BaseForumViewTest {
 		assertContains("by <strong>Bob</strong> (<a href=\"/forums/6/topics/6?page=1\">view</a>)", body);
 
 		// A category without forums still renders its panel, with an empty tbody
-		assertContains("<h3 class=\"panel-title\">Empty Category</h3>", body);
+		assertContains("<p>Empty Category</p>", body);
 		assertContains("<tbody> </tbody>", body);
 	}
 
@@ -122,8 +122,8 @@ public class ForumsPageTest extends BaseForumViewTest {
 		String body = markup(GET("/forums/1"));
 
 		assertHeader(body, "mainForum1", "3 posts in 2 topics");
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/forums\">Forums</a></li>"
-				+ " <li class=\"active\">mainForum1</li> </ol>", body);
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/forums\">Forums</a></li>"
+				+ " <li class=\"is-active\">mainForum1</li> </ul> </nav>", body);
 		List<String> rows = tableRows(body);
 		Assert.assertEquals(2, rows.size());
 		assertContains("<a href=\"/forums/1/topics/2\">Topic Locked</a> </td> <td class=\"infos count\"> 1 </td>"
@@ -230,8 +230,9 @@ public class ForumsPageTest extends BaseForumViewTest {
 		try {
 			String firstPage = markup(GET("/forums/1"));
 			assertHeader(firstPage, "mainForum1", "7 posts in 3 topics");
-			assertContains("<ul class=\"pagination\"> <li class=\"active\"><a href=\"#\">1</a></li>"
-					+ " <li><a href=\"/forums/1?page=2\">2</a></li> </ul>", paginationBlock(firstPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1?page=2\">2</a></li> </ul> </nav>", paginationBlock(firstPage));
 			List<String> rows = tableRows(firstPage);
 			Assert.assertEquals(2, rows.size());
 
@@ -240,8 +241,9 @@ public class ForumsPageTest extends BaseForumViewTest {
 			Assert.assertEquals(1, count("last page", firstPage));
 
 			String secondPage = markup(GET("/forums/1?page=2"));
-			assertContains("<ul class=\"pagination\"> <li><a href=\"/forums/1?page=1\">1</a></li>"
-					+ " <li class=\"active\"><a href=\"#\">2</a></li> </ul>", paginationBlock(secondPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1?page=1\">1</a></li>"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">2</a></li> </ul> </nav>", paginationBlock(secondPage));
 			// Forum.getTopics() joins on Post, so the postless topic is counted in topicsCount but never listed
 			Assert.assertEquals(0, tableRows(secondPage).size());
 		} finally {
@@ -261,8 +263,9 @@ public class ForumsPageTest extends BaseForumViewTest {
 		try {
 			String body = markup(GET("/forums/1"));
 			assertHeader(body, "mainForum1", "8 posts in 4 topics");
-			assertContains("<ul class=\"pagination\"> <li class=\"active\"><a href=\"#\">1</a></li>"
-					+ " <li><a href=\"/forums/1?page=2\">2</a></li> </ul>", paginationBlock(body));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1?page=2\">2</a></li> </ul> </nav>", paginationBlock(body));
 			Assert.assertEquals(2, tableRows(body).size());
 		} finally {
 			restorePageSize();
@@ -423,9 +426,9 @@ public class ForumsPageTest extends BaseForumViewTest {
 		forum.save();
 	}
 
-	private static List<String> panelTitles(String body) {
+	private static List<String> categoryTitles(String body) {
 		List<String> titles = new ArrayList<String>();
-		Matcher m = Pattern.compile("<h3 class=\"panel-title\">([^<]*)</h3>").matcher(body);
+		Matcher m = Pattern.compile("<p>([^<]*)</p>").matcher(body);
 		while (m.find()) {
 			titles.add(m.group(1));
 		}

@@ -42,11 +42,11 @@ public class TagsCallersTest extends BaseFunctionalTest {
 		// pluralize of the poster's post count: bob has one post, modo has three
 		assertContains("1 post", body);
 		assertContains("3 posts", body);
-		assertContains("<span class=\"pull-right\">01/01, 2024 ", body);
-		assertContains("<span class=\"pull-right\">01/02, 2024 ", body);
+		assertContains("<p class=\"date\">01/01, 2024 ", body);
+		assertContains("<p class=\"date\">01/02, 2024 ", body);
 		// no attachment on any of the fixture posts -> attachments' empty branch
-		assertNotContains("<div class=\"well\">", body);
-		assertNotContains("glyphicon glyphicon-file", body);
+		assertNotContains("<div class=\"box\">", body);
+		assertNotContains("fa-solid fa-file", body);
 	}
 
 	@Test
@@ -54,8 +54,8 @@ public class TagsCallersTest extends BaseFunctionalTest {
 		inTransaction(() -> seedReplyWithAttachment("modo@domain.com"));
 		String body = getContent(getPage("/forums/1/topics/1"));
 
-		assertContains("<div class=\"well\">", body);
-		assertContains("<span class=\"glyphicon glyphicon-file\"></span>", body);
+		assertContains("<div class=\"box\">", body);
+		assertContains("<span class=\"icon\"><i class=\"fa-solid fa-file\"></i></span>", body);
 		assertContains(">report.txt</a>", body);
 		assertContains("2 downloads", body);
 		assertContains("&lt;em&gt;x&lt;/em&gt;", body); // nl2br escapes it, raw() keeps the break real
@@ -73,13 +73,13 @@ public class TagsCallersTest extends BaseFunctionalTest {
 		// the #{if} side: forum/Users/show.html passes showTopic:true, and _caller.post is the loop
 		// variable of #{list items:user.recentsPosts, as:'post'}
 		assertContains("Posted in <a href=\"/forums/1/topics/1\">mainForum1 - Reply with attachments</a>", body);
-		assertContains("<div class=\"well\">", body);
+		assertContains("<div class=\"box\">", body);
 		assertContains(">report.txt</a>", body);
 		assertContains(">Recents posts ...</h3>", body);
 		// #{if user.recentsGames} false side: bob has no PlayedGameScore in this suite
 		assertNotContains(">Recents games ...</h3>", body);
 		// pluralize on the subtitle: 0 games, 2 posts, 1 topic
-		assertContains("<p>0 games, 2 posts in 1 topic</p>", body);
+		assertContains("<p class=\"subtitle is-6\">0 games, 2 posts in 1 topic</p>", body);
 	}
 
 	@Test
@@ -91,10 +91,10 @@ public class TagsCallersTest extends BaseFunctionalTest {
 
 		assertNotContains(">Recents posts ...</h3>", body);
 		assertNotContains(">Recents games ...</h3>", body);
-		assertNotContains("<div class=\"panel-body\">", body);
+		assertNotContains("<div class=\"message-body\">", body);
 		assertNotContains("Posted in", body);
 		// all three pluralize calls take the plural form of a zero count
-		assertContains("<p>0 games, 0 posts in 0 topics</p>", body);
+		assertContains("<p class=\"subtitle is-6\">0 games, 0 posts in 0 topics</p>", body);
 	}
 
 	@Test
@@ -111,15 +111,15 @@ public class TagsCallersTest extends BaseFunctionalTest {
 	public void membersIndexSkipsPagesOutsideTheWindowOfTheCurrentOne() throws Throwable {
 		inTransaction(() -> seedMembers(1000));
 		String body = getContent(getPage("/users?page=60"));
-		assertContains("<li class=\"active\"><a href=\"#\">60</a></li>", body);
-		assertContains("<li><a href=\"/users?page=1\">1</a></li>", body); // i == 1
-		assertContains("<li><a href=\"/users?page=58\">58</a></li>", body); // Math.abs(i - _page) <= 2
-		assertContains("<li><a href=\"/users?page=62\">62</a></li>", body); // Math.abs(i - _page) <= 2
-		assertContains("<li><a href=\"/users?page=65\">65</a></li>", body); // i % 5 == 0
-		assertContains("<li><a href=\"/users?page=101\">101</a></li>", body); // i == nbPages
-		assertNotContains("<li><a href=\"/users?page=57\">57</a></li>", body);
-		assertNotContains("<li><a href=\"/users?page=63\">63</a></li>", body);
-		assertNotContains("<li><a href=\"/users?page=3\">3</a></li>", body);
+		assertContains("<li><a class=\"pagination-link is-current\" href=\"#\">60</a></li>", body);
+		assertContains("<li><a class=\"pagination-link\" href=\"/users?page=1\">1</a></li>", body); // i == 1
+		assertContains("<li><a class=\"pagination-link\" href=\"/users?page=58\">58</a></li>", body); // Math.abs(i - _page) <= 2
+		assertContains("<li><a class=\"pagination-link\" href=\"/users?page=62\">62</a></li>", body); // Math.abs(i - _page) <= 2
+		assertContains("<li><a class=\"pagination-link\" href=\"/users?page=65\">65</a></li>", body); // i % 5 == 0
+		assertContains("<li><a class=\"pagination-link\" href=\"/users?page=101\">101</a></li>", body); // i == nbPages
+		assertNotContains("<li><a class=\"pagination-link\" href=\"/users?page=57\">57</a></li>", body);
+		assertNotContains("<li><a class=\"pagination-link\" href=\"/users?page=63\">63</a></li>", body);
+		assertNotContains("<li><a class=\"pagination-link\" href=\"/users?page=3\">3</a></li>", body);
 	}
 
 	// ~~~~~~~~~~~~ fixtures helpers

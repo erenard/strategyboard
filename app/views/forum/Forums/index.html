@@ -4,45 +4,47 @@
 #{pluralize size:postsCount, word:'post' /} in #{pluralize size:topicsCount, word:'topic' /}
 #{/set}
 #{list items:categories, as:'category'}
-<div class="panel panel-default">
-    <div class="panel-heading">
-        <h3 class="panel-title">${category.name}</h3>
+<div class="message">
+    <div class="message-header">
+        <p>${category.name}</p>
     </div>
-	<table class="table table-striped">
-	    <thead>
-	        <tr>
-	            <th>Forum</th>
-	            <th>Last post</th>
-	        </tr>
-	    </thead>
-		<tbody>
-	    #{list items:category.forums, as:'forum'}
-		    <tr>
-		        <td class="main">
-		            <a href="@{forum.Forums.show(forum.id)}">${forum.name}</a>
-		            <p class="light">
-		                #{if fullCountsByCategory[category]}
-		                #{pluralize size:forum.postsCount, word:'post' /} in #{pluralize size:forum.topicsCount, word:'topic' /}
-		                #{/if}
-		                #{else}
-		                #{pluralize size:forum.visiblePostsCount, word:'post' /} in #{pluralize size:forum.visibleTopicsCount, word:'topic' /}
-		                #{/else}
-		            </p>
-		            ${forum.description}
-		        </td>
-		        <td class="infos">
-		            #{if forum.lastPost}
-		            ${forum.lastPost.postedAt.since()} <br /> 
-		            by <strong>${forum.lastPost.postedBy.name}</strong> 
-		            (<a href="@{forum.Topics.show(forum.id, forum.lastPost.topic.id, forum.lastPost.topic.postsCount.page(pageSize))}">view</a>)
-		            #{/if}
-		            #{else}
-		            No post
-		            #{/else}
-		        </td>
-		    </tr>
-	    #{/list}
-	    </tbody>
-	</table>
+	<div class="table-container">
+		<table class="table is-striped is-fullwidth is-bordered">
+		    <thead>
+		        <tr>
+		            <th>Forum</th>
+		            <th>Last post</th>
+		        </tr>
+		    </thead>
+			<tbody>
+		    #{list items:category.forums, as:'forum'}
+			    <tr>
+			        <td class="main">
+			            <a href="@{forum.Forums.show(forum.id)}">${forum.name}</a>
+			            <p class="light">
+			                #{if fullCountsByCategory[category]}
+			                #{pluralize size:forum.postsCount, word:'post' /} in #{pluralize size:forum.topicsCount, word:'topic' /}
+			                #{/if}
+			                #{else}
+			                #{pluralize size:forum.visiblePostsCount, word:'post' /} in #{pluralize size:forum.visibleTopicsCount, word:'topic' /}
+			                #{/else}
+			            </p>
+			            ${forum.description}
+			        </td>
+			        <td class="infos">
+			            #{if forum.lastPost}
+			            ${forum.lastPost.postedAt.since()} <br /> 
+			            by <strong>${forum.lastPost.postedBy.name}</strong> 
+			            (<a href="@{forum.Topics.show(forum.id, forum.lastPost.topic.id, forum.lastPost.topic.postsCount.page(pageSize))}">view</a>)
+			            #{/if}
+			            #{else}
+			            No post
+			            #{/else}
+			        </td>
+			    </tr>
+		    #{/list}
+		    </tbody>
+		</table>
+	</div>
 </div>
 #{/list}

@@ -3,10 +3,12 @@
 #{set 'subtitle'}
 #{pluralize size:user.gamesCount, word:'game' /}, #{pluralize size:user.postsCount, word:'post' /} in #{pluralize size:user.topicsCount, word:'topic' /}
 #{/set}
-<ol class="breadcrumb">
-    <li><a href="@{forum.Users.index}">Members</a></li>
-    <li class="active">#{get 'title'/}</li>
-</ol>
+<nav class="breadcrumb">
+    <ul>
+        <li><a href="@{forum.Users.index}">Members</a></li>
+        <li class="is-active">#{get 'title'/}</li>
+    </ul>
+</nav>
 #{if user.recentsGames}
     <h3>Recents games ...</h3>
     #{showRecentGames user.recentsGames/}

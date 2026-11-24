@@ -3,35 +3,40 @@
 #{set subtitle:'Please enter you email address and password.'/}
 #{form @authenticate()}
     #{if flash.errorDetail}
-    <div class="alert alert-danger">
+    <div class="notification is-danger">
         &{flash.errorDetail}
     </div>
     #{/if}
-    <div class="form-group">
-        <label for="username">Email</label>
-        <input type="email" name="username" value="${flash.email}" id="email" class="form-control" placeholder="Email" />
+    <div class="field">
+        <label class="label" for="username">Email</label>
+        <div class="control">
+            <input type="email" name="username" value="${flash.email}" id="email" class="input" placeholder="Email" />
+        </div>
     </div>
-    <div class="form-group">
-        <label for="password">Password</label>
-        <input type="password" name="password" value="" id="password" class="form-control" placeholder="Password"/>
+    <div class="field">
+        <label class="label" for="password">Password</label>
+        <div class="control">
+            <input type="password" name="password" value="" id="password" class="input" placeholder="Password"/>
+        </div>
     </div>
-    <div class="checkbox">
-        <label>
+    <div class="field">
+        <label class="checkbox">
             <input type="checkbox" name="remember" id="remember" value="true" ${flash.remember ? 'checked="true"' : ''}> &{'secure.remember'}
         </label>
     </div>
-    <button type="submit" id="signin" class="btn btn-primary">&{'secure.signin'}</button>
-    <div class="btn-group">
-        <button type="button" class="btn btn-info dropdown-toggle" data-toggle="dropdown">
-        I have forgotten ! <span class="caret"></span>
+    <button type="submit" id="signin" class="button is-primary">&{'secure.signin'}</button>
+    <div class="dropdown is-hoverable">
+        <button type="button" class="button is-info">
+        I have forgotten !
         </button>
-        <ul class="dropdown-menu" role="menu">
-            <li><a href="@{forum.Users.forgottenEmail}">my email</a></li>
-            <li><a href="@{forum.Users.forgottenPassword}">my password</a></li>
-        </ul>
+        <div class="dropdown-menu">
+            <div class="dropdown-content">
+                <a class="dropdown-item" href="@{forum.Users.forgottenEmail}">my email</a>
+                <a class="dropdown-item" href="@{forum.Users.forgottenPassword}">my password</a>
+            </div>
+        </div>
     </div>
 #{/form}
 #{if flash.notconfirmed}
-<a class="btn btn-warning" href="@{forum.Users.resendConfirmation(flash.notconfirmed)}">Resend me a confirmation email</a>
+<a class="button is-warning" href="@{forum.Users.resendConfirmation(flash.notconfirmed)}">Resend me a confirmation email</a>
 #{/if}
-

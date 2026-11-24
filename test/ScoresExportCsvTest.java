@@ -113,9 +113,9 @@ public class ScoresExportCsvTest extends BaseForumViewTest {
 
 		String body = markup(response);
 		assertContains("<title>Strategyboard - Scores</title>", body);
-		assertContains("<div class=\"page-header\"> <h1>Scores</h1> <p>0 scores</p> </div>", body);
+		assertContains("<div class=\"block\"> <h1 class=\"title is-3\">Scores</h1> <p class=\"subtitle is-6\">0 scores</p> </div>", body);
 		// the button the template offers to moderators points at the route that never reaches the action
-		assertContains("<a class=\"btn btn-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body);
+		assertContains("<a class=\"button is-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body);
 		assertNotContains("Content-Disposition", body);
 	}
 
@@ -126,7 +126,7 @@ public class ScoresExportCsvTest extends BaseForumViewTest {
 		assertStatus(200, response);
 
 		String body = markup(response);
-		assertContains("<div class=\"page-header\"> <h1>Scores</h1> <p>0 scores</p> </div>", body);
+		assertContains("<div class=\"block\"> <h1 class=\"title is-3\">Scores</h1> <p class=\"subtitle is-6\">0 scores</p> </div>", body);
 		// #{secure check 'moderator'} is the false branch, as the anonymous session of scores-nonsense.txt shows
 		assertNotContains("Export as CSV", body);
 	}

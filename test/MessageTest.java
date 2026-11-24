@@ -103,7 +103,7 @@ public class MessageTest extends BaseForumViewTest {
 
 	@Test
 	public void readedByTheAddresseeKeepsTheMessageInTheInbox() throws Throwable {
-		// The flag is what the badge counts, not what the page lists: inbox() never filters on it.
+		// The flag is what the navbar's unread tag counts, not what the page lists: inbox() never filters on it.
 		inTransactionVoid(() -> {
 			seedMessages();
 
@@ -128,7 +128,7 @@ public class MessageTest extends BaseForumViewTest {
 			Assert.assertEquals("[1:Message to Bob one:readed=false, 2:Message to Bob two:readed=true]",
 					readedLines(Message.inbox(bob(), 1, 10)));
 
-			// Reading the mailbox of one user never touches the badge of another.
+			// Reading the mailbox of one user never touches the unread tag of another.
 			Assert.assertEquals("1", countString(Message.count("to = ?1 and readed = false", admin())));
 			return null;
 		});

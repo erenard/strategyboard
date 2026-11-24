@@ -30,19 +30,19 @@ public class TopicsPageTest extends BaseForumViewTest {
 		String body = markup(response);
 
 		assertHeader(body, "Topic Normal", "2 posts by 2 users");
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/forums\">Forums</a></li>"
-				+ " <li><a href=\"/forums/1\">mainForum1</a></li> <li class=\"active\">Topic Normal</li> </ol>", body);
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/forums\">Forums</a></li>"
+				+ " <li><a href=\"/forums/1\">mainForum1</a></li> <li class=\"is-active\">Topic Normal</li> </ul> </nav>", body);
 
 		// #{pagination}: topic.postsCount (2) fits in the configured pageSize, so the tag renders nothing
 		Assert.assertNull(paginationBlock(body));
 
 		// #{showPost post /} without showTopic -> the tag's #{if _showTopic} false branch
-		assertContains("<div class=\"panel panel-default\"> <div class=\"panel-heading\">"
-				+ " <span class=\"pull-right\">01/01, 2024 01:00AM</span> <a href=\"/users/3\">Bob</a> 1 post </div>"
-				+ " <div class=\"panel-body\"> First post of the normal topic. </div> </div>", body);
+		assertContains("<div class=\"message\"> <div class=\"message-header\">"
+				+ " <p class=\"date\">01/01, 2024 01:00AM</p> <a href=\"/users/3\">Bob</a> 1 post </div>"
+				+ " <div class=\"message-body\"> First post of the normal topic. </div> </div>", body);
 		assertContains("<a href=\"/users/2\">Moderator</a> 3 posts </div>", body);
 		assertNotContains("Posted in", body);
-		Assert.assertEquals(2, count("panel panel-default", body));
+		Assert.assertEquals(2, count("message", body));
 	}
 
 	@Test
@@ -91,22 +91,25 @@ public class TopicsPageTest extends BaseForumViewTest {
 		try {
 			String firstPage = markup(GET("/forums/1/topics/1"));
 			assertHeader(firstPage, "Topic Normal", "6 posts by 2 users");
-			assertContains("<ul class=\"pagination\"> <li class=\"active\"><a href=\"#\">1</a></li>"
-					+ " <li><a href=\"/forums/1/topics/1?page=2\">2</a></li>"
-					+ " <li><a href=\"/forums/1/topics/1?page=3\">3</a></li> </ul>", paginationBlock(firstPage));
-			Assert.assertEquals(2, count("panel panel-default", firstPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=2\">2</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=3\">3</a></li> </ul> </nav>", paginationBlock(firstPage));
+			Assert.assertEquals(2, count("message", firstPage));
 
 			String secondPage = markup(GET("/forums/1/topics/1?page=2"));
-			assertContains("<ul class=\"pagination\"> <li><a href=\"/forums/1/topics/1?page=1\">1</a></li>"
-					+ " <li class=\"active\"><a href=\"#\">2</a></li>"
-					+ " <li><a href=\"/forums/1/topics/1?page=3\">3</a></li> </ul>", paginationBlock(secondPage));
-			Assert.assertEquals(2, count("panel panel-default", secondPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=1\">1</a></li>"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">2</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=3\">3</a></li> </ul> </nav>", paginationBlock(secondPage));
+			Assert.assertEquals(2, count("message", secondPage));
 
 			String thirdPage = markup(GET("/forums/1/topics/1?page=3"));
-			assertContains("<ul class=\"pagination\"> <li><a href=\"/forums/1/topics/1?page=1\">1</a></li>"
-					+ " <li><a href=\"/forums/1/topics/1?page=2\">2</a></li>"
-					+ " <li class=\"active\"><a href=\"#\">3</a></li> </ul>", paginationBlock(thirdPage));
-			Assert.assertEquals(2, count("panel panel-default", thirdPage));
+			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=1\">1</a></li>"
+					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=2\">2</a></li>"
+					+ " <li><a class=\"pagination-link is-current\" href=\"#\">3</a></li> </ul> </nav>", paginationBlock(thirdPage));
+			Assert.assertEquals(2, count("message", thirdPage));
 		} finally {
 			restorePageSize();
 		}
@@ -170,11 +173,11 @@ public class TopicsPageTest extends BaseForumViewTest {
 		login("modo@domain.com", "secret");
 		String moderatorBody = markup(GET("/forums/1/topics/3"));
 		assertHeader(moderatorBody, "Topic Hidden", "1 post by 1 user");
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/forums\">Forums</a></li>"
-				+ " <li><a href=\"/forums/1\">mainForum1</a></li> <li class=\"active\">Topic Hidden</li> </ol>",
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/forums\">Forums</a></li>"
+				+ " <li><a href=\"/forums/1\">mainForum1</a></li> <li class=\"is-active\">Topic Hidden</li> </ul> </nav>",
 				moderatorBody);
-		assertContains("<div class=\"panel-body\"> First post of the hidden topic. </div>", moderatorBody);
-		Assert.assertEquals(1, count("panel panel-default", moderatorBody));
+		assertContains("<div class=\"message-body\"> First post of the hidden topic. </div>", moderatorBody);
+		Assert.assertEquals(1, count("message", moderatorBody));
 		// t3 is not locked, so #{ifnot topic.locked} renders the Reply link for a replyer level
 		Assert.assertEquals("[Reply -> /forums/1/topics/3/reply, (Un)lock -> /forums/1/topics/3/lock,"
 				+ " (Un)hide -> POST /forums/1/topics/3/hide]", actionButtons(moderatorBody).toString());
@@ -184,8 +187,8 @@ public class TopicsPageTest extends BaseForumViewTest {
 		login("admin@domain.com", "secret");
 		String adminBody = markup(GET("/forums/1/topics/3"));
 		assertHeader(adminBody, "Topic Hidden", "1 post by 1 user");
-		assertContains("<div class=\"panel-body\"> First post of the hidden topic. </div>", adminBody);
-		Assert.assertEquals(1, count("panel panel-default", adminBody));
+		assertContains("<div class=\"message-body\"> First post of the hidden topic. </div>", adminBody);
+		Assert.assertEquals(1, count("message", adminBody));
 	}
 
 	private void assertForbiddenTopicAs(String email) throws Throwable {
@@ -216,15 +219,15 @@ public class TopicsPageTest extends BaseForumViewTest {
 		String body = markup(GET("/forums/1/newTopic"));
 
 		// post.html wraps its subtitle in #{set 'subtitle'}, whose newlines leave a space before </p>
-		assertContains("<div class=\"page-header\"> <h1>New topic</h1> <p>by Bob </p> </div>", body);
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/forums\">Forums</a></li>"
-				+ " <li><a href=\"/forums/1\">mainForum1</a></li> <li class=\"active\">New topic</li> </ol>", body);
+		assertContains("<div class=\"block\"> <h1 class=\"title is-3\">New topic</h1> <p class=\"subtitle is-6\">by Bob </p> </div>", body);
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/forums\">Forums</a></li>"
+				+ " <li><a href=\"/forums/1\">mainForum1</a></li> <li class=\"is-active\">New topic</li> </ul> </nav>", body);
 		assertField(body, "subject", "Subject ", null);
 		assertField(body, "content", "Content ", null);
-		assertContains("<textarea name=\"content\" rows=\"8\" class=\"form-control\" id=\"contentText\"></textarea>",
+		assertContains("<textarea name=\"content\" rows=\"8\" class=\"textarea\" id=\"contentText\"></textarea>",
 				body);
 		assertContains("<form id=\"post\" action=\"/forums/1/topics\" method=\"POST\"", body);
-		assertContains("<a class=\"btn btn-primary\" href=\"/forums/1\">Cancel</a>", body);
+		assertContains("<a class=\"button is-primary\" href=\"/forums/1\">Cancel</a>", body);
 	}
 
 	@Test
@@ -251,7 +254,7 @@ public class TopicsPageTest extends BaseForumViewTest {
 		assertField(body, "subject", "Subject ", "Required");
 		assertField(body, "content", "Content ", null);
 		// params.flash() -> ${flash.content} inside the textarea
-		assertContains("<textarea name=\"content\" rows=\"8\" class=\"form-control\" id=\"contentText\">Some body.</textarea>",
+		assertContains("<textarea name=\"content\" rows=\"8\" class=\"textarea\" id=\"contentText\">Some body.</textarea>",
 				body);
 	}
 
@@ -265,7 +268,7 @@ public class TopicsPageTest extends BaseForumViewTest {
 
 		String body = markup(GET(location(response)));
 		assertHeader(body, "Topic without content", "1 post by 1 user");
-		Assert.assertEquals(1, count("panel panel-default", body));
+		Assert.assertEquals(1, count("message", body));
 	}
 
 	@Test
@@ -336,14 +339,14 @@ public class TopicsPageTest extends BaseForumViewTest {
 		String body = markup(GET("/forums/1/topics/1/reply"));
 
 		assertHeader(body, "Reply to &laquo;Topic Normal&raquo;", "by Bob");
-		assertContains("<ol class=\"breadcrumb\"> <li><a href=\"/forums\">Forums</a></li>"
+		assertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/forums\">Forums</a></li>"
 				+ " <li><a href=\"/forums/1\">mainForum1</a></li>"
 				+ " <li><a href=\"/forums/1/topics/1\">Topic Normal</a></li>"
-				+ " <li class=\"active\">Reply to &laquo;Topic Normal&raquo;</li> </ol>", body);
+				+ " <li class=\"is-active\">Reply to &laquo;Topic Normal&raquo;</li> </ul> </nav>", body);
 		assertField(body, "content", "Content ", null);
-		assertContains("<form role=\"form\" action=\"/forums/1/topics/1\" method=\"POST\" accept-charset=\"utf-8\">",
+		assertContains("<form action=\"/forums/1/topics/1\" method=\"POST\" accept-charset=\"utf-8\">",
 				body);
-		assertContains("<a class=\"btn btn-primary\" href=\"/forums/1/topics/1\">Cancel</a>", body);
+		assertContains("<a class=\"button is-primary\" href=\"/forums/1/topics/1\">Cancel</a>", body);
 	}
 
 	@Test
@@ -398,7 +401,7 @@ public class TopicsPageTest extends BaseForumViewTest {
 
 		String body = markup(GET("/forums/1/topics/1"));
 		assertHeader(body, "Topic Normal", "3 posts by 2 users");
-		Assert.assertEquals(3, count("panel panel-default", body));
+		Assert.assertEquals(3, count("message", body));
 	}
 
 	@Test

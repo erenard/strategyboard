@@ -28,8 +28,8 @@ import play.mvc.Http.Response;
  */
 public class ErrorPagesTest extends BaseForumViewTest {
 
-	private static final String FORBIDDEN_HEADER = "<div class=\"page-header\"> <h1>Forbidden</h1> "
-			+ "<p>You don't have the permission to access this page.</p> </div>";
+	private static final String FORBIDDEN_HEADER = "<div class=\"block\"> <h1 class=\"title is-3\">Forbidden</h1> "
+			+ "<p class=\"subtitle is-6\">You don't have the permission to access this page.</p> </div>";
 
 	private static final String ERROR_TITLE = "<title>Application error</title>";
 
@@ -62,9 +62,9 @@ public class ErrorPagesTest extends BaseForumViewTest {
 		// A direct render binds connectedUser to the account itself, so main.html shows the user
 		// dropdown; the Login/Signup items only appear on a real request, where
 		// Profile.Security.connected() answers null for the anonymous address (see Html5PagesTest)
-		assertContains("<li class=\"dropdown\"> <a href=\"#\" class=\"dropdown-toggle\" data-toggle=\"dropdown\">Anonymous <b class=\"caret\"></b></a>", body);
-		assertNotContains("<li><a href=\"/signup\">Signup</a></li>", body);
-		assertNotContains("<li><a href=\"/admin\">Administration</a></li>", body);
+		assertContains("<span class=\"navbar-item has-dropdown is-hoverable\"> <a class=\"navbar-link\">Anonymous</a>", body);
+		assertNotContains("<a class=\"navbar-item\" href=\"/signup\">Signup</a>", body);
+		assertNotContains("<a class=\"navbar-item\" href=\"/admin/\">Administration</a>", body);
 	}
 
 	@Test
@@ -76,7 +76,7 @@ public class ErrorPagesTest extends BaseForumViewTest {
 
 		assertContains(FORBIDDEN_HEADER, body);
 		assertContains("<p> Please <a href=\"/login\">login</a> as administrator. </p>", body);
-		assertNotContains("<li><a href=\"/signup\">Signup</a></li>", body);
+		assertNotContains("<a class=\"navbar-item\" href=\"/signup\">Signup</a>", body);
 	}
 
 	@Test

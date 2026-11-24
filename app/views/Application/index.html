@@ -1,11 +1,11 @@
 #{extends 'main.html' /}
 #{set title:'News' /}
-<div class="row">
-	<div class="col-xs-12 col-sm-4 col-md-3">
+<div class="columns">
+	<div class="column is-full-mobile is-one-third-tablet is-one-quarter-desktop">
 		#{if connectedUser} #{ingameLogin connectedUser /} #{/if}
 		#{miniLeaderBoard playerScores /}
 	</div>
-	<div class="col-xs-12 col-sm-8 col-md-9">
+	<div class="column is-full-mobile is-two-thirds-tablet is-three-quarters-desktop">
 		#{list items:news, as:'topic'}
 		#{showNews topic.firstPost /}
 		#{/list}

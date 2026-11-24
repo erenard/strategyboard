@@ -93,7 +93,7 @@ public class TagsTest extends BaseFunctionalTest {
 	public void paginationRendersNothingForASinglePage() throws Throwable {
 		String out = render("pagination", map("_page", 1, "_size", 5, "_caller", caller("pageSize", 10),
 				"request", request("/scores/last_month")));
-		assertFalse("no block expected: nbPages == 1", out.contains("<ul class=\"pagination\">"));
+		assertFalse("no block expected: nbPages == 1", out.contains("<nav class=\"pagination\">"));
 		assertEquals("nothing but whitespace expected", "", out.trim());
 	}
 
@@ -101,13 +101,14 @@ public class TagsTest extends BaseFunctionalTest {
 	public void paginationListsEveryPageWhenThereAreFiveOrFewer() throws Throwable {
 		String out = render("pagination", map("_page", 1, "_size", 12, "_caller", caller("pageSize", 3),
 				"request", request("/scores/last_month")));
-		assertTrue(out.contains("<ul class=\"pagination\">"));
-		assertTrue(out.contains("<li class=\"active\"><a href=\"#\">1</a></li>"));
-		assertTrue(out.contains("<li><a href=\"/scores/last_month?page=2\">2</a></li>"));
-		assertTrue(out.contains("<li><a href=\"/scores/last_month?page=3\">3</a></li>"));
-		assertTrue(out.contains("<li><a href=\"/scores/last_month?page=4\">4</a></li>"));
+		assertTrue(out.contains("<nav class=\"pagination\">"));
+		assertTrue(out.contains("<ul class=\"pagination-list\">"));
+		assertTrue(out.contains("<li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>"));
+		assertTrue(out.contains("<li><a class=\"pagination-link\" href=\"/scores/last_month?page=2\">2</a></li>"));
+		assertTrue(out.contains("<li><a class=\"pagination-link\" href=\"/scores/last_month?page=3\">3</a></li>"));
+		assertTrue(out.contains("<li><a class=\"pagination-link\" href=\"/scores/last_month?page=4\">4</a></li>"));
 		assertFalse(out.contains("?page=5"));
-		assertEquals(1, count("class=\"active\"", out));
+		assertEquals(1, count("is-current", out));
 	}
 
 	@Test
@@ -115,7 +116,7 @@ public class TagsTest extends BaseFunctionalTest {
 		// nbPages = 12 > 5 -> only i == 1, i == nbPages, i % 5 == 0 and Math.abs(i - _page) <= 2
 		String out = render("pagination", map("_page", 6, "_size", 12, "_caller", caller("pageSize", 1),
 				"request", request("/scores/forever")));
-		assertTrue(out.contains("<li class=\"active\"><a href=\"#\">6</a></li>"));
+		assertTrue(out.contains("<li><a class=\"pagination-link is-current\" href=\"#\">6</a></li>"));
 		for (String kept : new String[] { "?page=1", "?page=4", "?page=5", "?page=7", "?page=8", "?page=10", "?page=12" }) {
 			assertTrue("expected " + kept, out.contains(kept));
 		}
@@ -129,15 +130,15 @@ public class TagsTest extends BaseFunctionalTest {
 		// page ?: 1 -> the caller hands a null page, so no item is the current one
 		String nullPage = render("pagination", map("_page", null, "_size", 12, "_caller", caller("pageSize", 3),
 				"request", request("/forums/1/topics/1")));
-		assertFalse("no active item expected for a null page", nullPage.contains("class=\"active\""));
-		assertTrue(nullPage.contains("<li><a href=\"/forums/1/topics/1?page=1\">1</a></li>"));
-		assertTrue(nullPage.contains("<li><a href=\"/forums/1/topics/1?page=2\">2</a></li>"));
+		assertFalse("no current item expected for a null page", nullPage.contains("is-current"));
+		assertTrue(nullPage.contains("<li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=1\">1</a></li>"));
+		assertTrue(nullPage.contains("<li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=2\">2</a></li>"));
 
-		// page ?: 1 -> the caller hands a real page, which becomes the active item
+		// page ?: 1 -> the caller hands a real page, which becomes the current item
 		String givenPage = render("pagination", map("_page", 3, "_size", 12, "_caller", caller("pageSize", 3),
 				"request", request("/forums/1/topics/1")));
-		assertTrue(givenPage.contains("<li class=\"active\"><a href=\"#\">3</a></li>"));
-		assertTrue(givenPage.contains("<li><a href=\"/forums/1/topics/1?page=2\">2</a></li>"));
+		assertTrue(givenPage.contains("<li><a class=\"pagination-link is-current\" href=\"#\">3</a></li>"));
+		assertTrue(givenPage.contains("<li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=2\">2</a></li>"));
 		assertFalse(givenPage.contains("?page=3"));
 	}
 
@@ -145,11 +146,11 @@ public class TagsTest extends BaseFunctionalTest {
 	public void paginationRoundsUpThePageCount() throws Throwable {
 		// nbPages = _size.page(_caller.pageSize): 10 / 10 = 1 renders nothing, 11 / 10 = 2 renders 1..2
 		assertFalse(render("pagination", map("_page", 1, "_size", 10, "_caller", caller("pageSize", 10),
-				"request", request("/users"))).contains("<ul class=\"pagination\">"));
+				"request", request("/users"))).contains("<nav class=\"pagination\">"));
 		String out = render("pagination", map("_page", 2, "_size", 11, "_caller", caller("pageSize", 10),
 				"request", request("/users")));
-		assertTrue(out.contains("<li><a href=\"/users?page=1\">1</a></li>"));
-		assertTrue(out.contains("<li class=\"active\"><a href=\"#\">2</a></li>"));
+		assertTrue(out.contains("<li><a class=\"pagination-link\" href=\"/users?page=1\">1</a></li>"));
+		assertTrue(out.contains("<li><a class=\"pagination-link is-current\" href=\"#\">2</a></li>"));
 	}
 
 	// ~~~~~~~~~~~~ attachments.html
@@ -159,8 +160,8 @@ public class TagsTest extends BaseFunctionalTest {
 		List<Attachment> attachments = inTransaction(() -> seedAttachmentsOnPost1());
 
 		String out = render("attachments", map("_arg", attachments));
-		assertTrue(out.contains("<div class=\"well\">"));
-		assertEquals(3, count("<span class=\"glyphicon glyphicon-file\"></span>", out));
+		assertTrue(out.contains("<div class=\"box\">"));
+		assertEquals(3, count("<span class=\"icon\"><i class=\"fa-solid fa-file\"></i></span>", out));
 		// @{forum.Attachments.download(id)} is reverse-deduced from the catch-all routes, so only
 		// the label is asserted exactly, as IndexPageTest does for the same link on the home page.
 		// description and downloads both truthy -> ": <description>, N downloads."
@@ -175,8 +176,8 @@ public class TagsTest extends BaseFunctionalTest {
 
 	@Test
 	public void attachmentsRendersNothingForAnEmptyOrNullList() throws Throwable {
-		assertFalse(render("attachments", map("_arg", new ArrayList<Attachment>())).contains("<div class=\"well\">"));
-		assertFalse(render("attachments", map("_arg", null)).contains("<div class=\"well\">"));
+		assertFalse(render("attachments", map("_arg", new ArrayList<Attachment>())).contains("<div class=\"box\">"));
+		assertFalse(render("attachments", map("_arg", null)).contains("<div class=\"box\">"));
 		assertEquals("", render("attachments", map("_arg", null)).trim());
 	}
 
@@ -187,7 +188,7 @@ public class TagsTest extends BaseFunctionalTest {
 		// An account only gets its uuid on registration or on login (Profile.java), so it is set here.
 		User bob = inTransaction(() -> seedUuid("bob@domain.com"));
 		String out = render("ingameLogin", map("_arg", bob));
-		assertTrue(out.contains("<h3 class=\"panel-title\">In game login</h3>"));
+		assertTrue(out.contains("<p>In game login</p>"));
 		assertTrue(out.contains("!login abc-123"));
 		assertFalse(out.contains("<a href=\"/login\">Login</a>"));
 
@@ -353,8 +354,8 @@ public class TagsTest extends BaseFunctionalTest {
 	public void showNewsShowsDateSubjectContentAndAttachments() throws Throwable {
 		Post post = newsPost();
 		String out = render("showNews", map("_arg", post));
-		assertTrue(out.contains("<span class=\"pull-right\">"
-				+ JavaExtensions.format(post.postedAt, "MM/dd, yyyy hh:mma") + "</span>"));
+		assertTrue(out.contains("<p class=\"date\">"
+				+ JavaExtensions.format(post.postedAt, "MM/dd, yyyy hh:mma") + "</p>"));
 		assertTrue(out.contains("News with attachments"));
 		// content.nl2br().raw(): nl2br escapes the markup first, then raw() stops the template
 		// from escaping the result again, so the newline becomes a real break and <em> stays escaped
@@ -362,7 +363,7 @@ public class TagsTest extends BaseFunctionalTest {
 		assertTrue(out.contains("&lt;em&gt;raw markup&lt;/em&gt;"));
 		assertFalse(out.contains("<em>raw markup</em>"));
 		// nested #{attachments} with rows
-		assertTrue(out.contains("<div class=\"well\">"));
+		assertTrue(out.contains("<div class=\"box\">"));
 		assertMatches("<a href=\"[^\"]*\">report\\.txt</a>", out);
 	}
 
@@ -370,8 +371,8 @@ public class TagsTest extends BaseFunctionalTest {
 	public void showNewsOmitsTheAttachmentBlockForAPostWithoutAttachments() throws Throwable {
 		String out = render("showNews", map("_arg", plainPost()));
 		assertTrue(out.contains("Plain news"));
-		assertFalse(out.contains("<div class=\"well\">"));
-		assertFalse(out.contains("glyphicon glyphicon-file"));
+		assertFalse(out.contains("<div class=\"box\">"));
+		assertFalse(out.contains("fa-solid fa-file"));
 		assertFalse(out.contains("/attachments/"));
 	}
 
@@ -382,11 +383,11 @@ public class TagsTest extends BaseFunctionalTest {
 		// the way forum/Topics/show.html calls it: #{showPost post /}, over a post with one reply
 		Post first = inTransaction(() -> Post.findById(1L));
 		String out = render("showPost", map("_arg", first));
-		assertTrue(out.contains("<span class=\"pull-right\">"
-				+ JavaExtensions.format(first.postedAt, "MM/dd, yyyy hh:mma") + "</span>"));
+		assertTrue(out.contains("<p class=\"date\">"
+				+ JavaExtensions.format(first.postedAt, "MM/dd, yyyy hh:mma") + "</p>"));
 		assertMatches("<a href=\"/users/3\">Bob</a>\\s*1 post", out);
 		assertFalse(out.contains("Posted in"));
-		assertFalse(out.contains("<div class=\"well\">"));
+		assertFalse(out.contains("<div class=\"box\">"));
 
 		// pluralize() on the poster's post count: a second post by the same user takes the "s"
 		Post second = inTransaction(() -> seedReplyPostBy("bob@domain.com"));
@@ -404,7 +405,7 @@ public class TagsTest extends BaseFunctionalTest {
 		assertMatches("<a href=\"/users/2\">Moderator</a>\\s*4 posts", out);
 		assertMatches("Posted in <a href=\"/forums/1/topics/1\">mainForum1 - Reply with attachments</a>", out);
 		assertTrue(out.contains("First line<br/>Second line &lt;em&gt;x&lt;/em&gt;"));
-		assertTrue(out.contains("<div class=\"well\">"));
+		assertTrue(out.contains("<div class=\"box\">"));
 		assertMatches("<a href=\"[^\"]*\">report\\.txt</a>:\\s*Attachment report,\\s*2 downloads\\.", out);
 	}
 
@@ -412,7 +413,7 @@ public class TagsTest extends BaseFunctionalTest {
 	public void showPostShowsTheAttachmentBlockOfItsOwnPostWithoutATopicLink() throws Throwable {
 		Post reply = inTransaction(() -> seedReplyPost());
 		String out = render("showPost", map("_arg", reply));
-		assertTrue(out.contains("<div class=\"well\">"));
+		assertTrue(out.contains("<div class=\"box\">"));
 		assertFalse(out.contains("Posted in"));
 	}
 

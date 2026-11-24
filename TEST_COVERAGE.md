@@ -28,7 +28,7 @@ and the app log duplicated into `test-result/application.log`.
   (`Fixtures.deleteDatabase()` + `Fixtures.loadModels()` inside its own transaction). Because the fixture is
   reloaded per method, **fixture ids restart at 1 for every test**: `Admin` is always id 1, `Bob` id 3, the
   scenario fixtures always take ids 1..5.
-- `test/BaseForumViewTest.java` (`extends BaseFunctionalTest`) — whitespace-collapsed markup helpers, cookie/session handling, flash, rendered-template helpers. Shared by the page suites and by the suites that drive one action directly.
+- `test/BaseForumViewTest.java` (`extends BaseFunctionalTest`) — whitespace-collapsed markup helpers, cookie/session handling, flash, rendered-template helpers. Shared by the page suites and by the suites that drive one action directly. The app's own markup is Bulma (`main.html` loads it from a CDN, plus `public/stylesheets/app.css`), so the helpers assert Bulma classes: `block` / `title is-3` / `subtitle is-6` headers, `notification is-*` flashes, `field` / `label` / `control` / `help is-danger` forms, `button is-*` actions, `nav.pagination` / `pagination-link is-current` pagination. The CRUD module keeps its own markup and `crud.css`, so `BaseCrudTest` still asserts `crudHeader`, `crudField`, `crudFlash`.
 - `test/BaseCrudTest.java` (`extends BaseForumViewTest`) — the CRUD module markup helpers (list, form, footer, pagination), used by the seven `CrudAdmin*Test` suites that drive the module's list/new/edit/show/delete actions. `CrudAdminPagesTest` and `CrudIndexForbiddenTest` only check module markup and access, so they stay on `BaseForumViewTest`.
 - `test/BaseModelTest.java` (`extends BaseForumViewTest`) — typed row lookups and the printers the model suites assert against, plus `failure` / `causeChain` / `assertTransactionFailureContains` for the branches that raise.
 - `test/BaseOpenttdTest.java` (`extends BaseModelTest`) — reflective access to the two handler singletons, the fake robot/sender/client, and the read helpers of the `app/openttd` suites.
@@ -229,7 +229,7 @@ Added on 2026-11-22, found by an anonymous `/profile`, and by curl against `play
   `Profile.Security.onDisconnected()` already does.
 - `app/views/main.html` linked Messages to `href="#"` and never linked the outbox. `conf/routes` declares
   `GET /messages/inbox` and `GET /messages/outbox` above the catch-all, and the dropdown links both in the
-  badge branch and the plain one. The legacy `/forum.messages/inbox` (the catch-all spelling of the same
+  branch carrying the unread tag and the plain one. The legacy `/forum.messages/inbox` (the catch-all spelling of the same
   action) still answers, so it stays asserted.
 
 ## Deliberately uncovered

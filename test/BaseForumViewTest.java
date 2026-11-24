@@ -211,39 +211,54 @@ public abstract class BaseForumViewTest extends BaseFunctionalTest {
 		return n;
 	}
 
-	/** <div class="page-header"> <h1>title</h1> <p>subtitle</p> </div>, i.e. the #{set} tags. */
+	/** <div class="block"> <h1 class="title is-3">title</h1> <p class="subtitle is-6">subtitle</p> </div>, i.e. the #{set} tags. */
 	protected static void assertHeader(String body, String title, String subtitle) {
-		assertContains("<div class=\"page-header\"> <h1>" + title + "</h1> <p>" + subtitle + "</p> </div>", body);
+		assertContains("<div class=\"block\"> <h1 class=\"title is-3\">" + title + "</h1> "
+				+ "<p class=\"subtitle is-6\">" + subtitle + "</p> </div>", body);
 	}
 
 	protected static void assertSuccessAlert(String text, String body) {
-		assertContains("<div class=\"alert alert-success\">" + text + "</div>", body);
+		assertContains("<div class=\"notification is-success\">" + text + "</div>", body);
 	}
 
 	protected static void assertErrorAlert(String text, String body) {
-		assertContains("<div class=\"alert alert-danger\">" + text + "</div>", body);
+		assertContains("<div class=\"notification is-danger\">" + text + "</div>", body);
 	}
 
 	/**
-	 * A form-group in the state #{ifError} produced, together with the text #{error} appended to its
-	 * label. error == null asserts the false branch, where the label keeps its trailing space.
+	 * A field in the state #{ifError} produced: the label, then the help paragraph #{error} rendered
+	 * after the control. error == null asserts the false branch, where no help paragraph is written.
 	 *
 	 * @param field the value of the label's for attribute
-	 * @param labelInner the label text before #{error}, ending with the space the template writes
+	 * @param labelInner the label text, ending with the space the template writes
 	 */
 	protected static void assertField(String body, String field, String labelInner, String error) {
-		assertContains(formGroup(error) + " <label class=\"control-label\" for=\"" + field + "\">" + labelInner
-				+ (error == null ? "" : error) + "</label>", body);
+		String label = "<label class=\"label\" for=\"" + field + "\">" + labelInner + "</label>";
+		assertContains("<div class=\"field\"> " + label, body);
+		assertFieldHelp(body, label, error);
 	}
 
 	/** Same as assertField, for the labels written without a for attribute. */
 	protected static void assertLabellessField(String body, String labelInner, String error) {
-		assertContains(formGroup(error) + " <label class=\"control-label\">" + labelInner
-				+ (error == null ? "" : error) + "</label>", body);
+		String label = "<label class=\"label\">" + labelInner + "</label>";
+		assertContains("<div class=\"field\"> " + label, body);
+		assertFieldHelp(body, label, error);
 	}
 
-	private static String formGroup(String error) {
-		return error == null ? "<div class=\"form-group \">" : "<div class=\"form-group has-error\">";
+	/**
+	 * The help paragraph of the field that starts at the given label: everything between that label and
+	 * the next field. #{error} renders inside it, so an absent paragraph means the field has no error.
+	 */
+	private static void assertFieldHelp(String body, String label, String error) {
+		int start = body.indexOf(label);
+		assertTrue("expected to find '" + label + "'", start >= 0);
+		int next = body.indexOf("<div class=\"field\">", start + label.length());
+		String fieldBlock = next < 0 ? body.substring(start) : body.substring(start, next);
+		if (error == null) {
+			assertNotContains("help is-danger", fieldBlock);
+		} else {
+			assertContains("<p class=\"help is-danger\">" + error + "</p>", fieldBlock);
+		}
 	}
 
 	/**
@@ -273,25 +288,25 @@ public abstract class BaseForumViewTest extends BaseFunctionalTest {
 		return rows;
 	}
 
-	/** The pagination <ul>, whitespace collapsed; null when #{pagination} rendered nothing. */
+	/** The pagination nav, whitespace collapsed; null when #{pagination} rendered nothing. */
 	protected static String paginationBlock(String body) {
-		int start = body.indexOf("<ul class=\"pagination\">");
+		int start = body.indexOf("<nav class=\"pagination\">");
 		if (start < 0) {
 			return null;
 		}
-		return body.substring(start, body.indexOf("</ul>", start) + 5);
+		return body.substring(start, body.indexOf("</nav>", start) + 6);
 	}
 
 	/**
 	 * Every moderation/posting button of a page, as label then target. Two shapes are recognised:
-	 * a plain `<a class="btn btn-*">` (a GET), and a `<button>` inside a `<form method="POST">`
+	 * a plain `<a class="button is-*">` (a GET), and a `<button>` inside a `<form method="POST">`
 	 * (the actions conf/routes declares as POST only, such as forum.Topics.hide()), whose entry is
 	 * prefixed with "POST ". Entries come out in document order.
 	 */
 	protected static List<String> actionButtons(String body) {
 		List<String> buttons = new ArrayList<String>();
-		Matcher m = Pattern.compile("<a class=\"btn btn-(?:info|danger)\" href=\"([^\"]*)\">([^<]*)</a>"
-				+ "|<form role=\"form\" action=\"([^\"]*)\" method=\"POST\"[^>]*>\\s*<button class=\"btn btn-(?:info|danger)\" type=\"submit\">([^<]*)</button>")
+		Matcher m = Pattern.compile("<a class=\"button is-(?:info|danger)\" href=\"([^\"]*)\">([^<]*)</a>"
+				+ "|<form action=\"([^\"]*)\" method=\"POST\"[^>]*>\\s*<button class=\"button is-(?:info|danger)\" type=\"submit\">([^<]*)</button>")
 				.matcher(body);
 		while (m.find()) {
 			if (m.group(2) != null) {
@@ -462,13 +477,13 @@ public abstract class BaseForumViewTest extends BaseFunctionalTest {
 	// ~~~~~~~~~~~~ errors/403.html and errors/404.html of the app
 
 	protected static void assertForbiddenBody(String body) {
-		assertContains("<div class=\"page-header\"> <h1>Forbidden</h1> "
-				+ "<p>You don't have the permission to access this page.</p> </div>", body);
+		assertContains("<div class=\"block\"> <h1 class=\"title is-3\">Forbidden</h1> "
+				+ "<p class=\"subtitle is-6\">You don't have the permission to access this page.</p> </div>", body);
 	}
 
 	/** app/views/errors/404.html, which every notFoundIfNull() of the app controllers reaches. */
 	protected static void assertNotFoundBody(String body) {
-		assertContains("<div class=\"page-header\"> <h1>Forbidden</h1> "
-				+ "<p>The forum, topic, or post you search does not exist !</p> </div>", body);
+		assertContains("<div class=\"block\"> <h1 class=\"title is-3\">Forbidden</h1> "
+				+ "<p class=\"subtitle is-6\">The forum, topic, or post you search does not exist !</p> </div>", body);
 	}
 }

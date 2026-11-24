@@ -3,11 +3,13 @@
 #{set 'subtitle'}
 #{pluralize size:topic.postsCount, word:'post' /} by #{pluralize size:topic.voicesCount, word:'user' /}
 #{/set}
-<ol class="breadcrumb">
-    <li><a href="@{forum.Forums.index}">Forums</a></li>
-    <li><a href="@{forum.Forums.show(topic.forum.id)}">${topic.forum.name}</a></li>
-    <li class="active">#{get 'title'/}</li>
-</ol>
+<nav class="breadcrumb">
+    <ul>
+        <li><a href="@{forum.Forums.index}">Forums</a></li>
+        <li><a href="@{forum.Forums.show(topic.forum.id)}">${topic.forum.name}</a></li>
+        <li class="is-active">#{get 'title'/}</li>
+    </ul>
+</nav>
 
 #{pagination page:page ?: 1, size:topic.postsCount /}
 
@@ -15,17 +17,18 @@
 	#{showPost post /}
 #{/list}
 
+<div class="buttons">
 #{secure.check 'replyer'}
 #{ifnot topic.locked}
-<a class="btn btn-info" href="@{forum.Topics.reply(topic.forum.id, topic.id)}">Reply</a>
+    <a class="button is-info" href="@{forum.Topics.reply(topic.forum.id, topic.id)}">Reply</a>
 #{/ifnot}
 #{/secure.check}
-
 #{secure.check 'moderator'}
-<a class="btn btn-danger" href="@{forum.Topics.lock(topic.forum.id, topic.id)}">(Un)lock</a>
+    <a class="button is-danger" href="@{forum.Topics.lock(topic.forum.id, topic.id)}">(Un)lock</a>
 <!-- hide is declared as POST in conf/routes, so it must be a form: a plain link is a GET
 and falls through to the catch-all route, which renders the 404 page outside a transaction. -->
-<form role="form" action="@{forum.Topics.hide(topic.forum.id, topic.id)}" method="POST" accept-charset="utf-8">
-    <button class="btn btn-danger" type="submit">(Un)hide</button>
-</form>
+    <form action="@{forum.Topics.hide(topic.forum.id, topic.id)}" method="POST" accept-charset="utf-8">
+        <button class="button is-danger" type="submit">(Un)hide</button>
+    </form>
 #{/secure.check}
+</div>

@@ -106,18 +106,18 @@ public class OpenttdPageTest extends BaseFunctionalTest {
 
 		// #{extends 'main.html' /} and #{set title: 'OpenTTD server' /}
 		assertContains("<title>Strategyboard - OpenTTD server</title>", body);
-		assertContains("<h1>OpenTTD server</h1>", body);
-		// main.html nav: OpenTTD active, News and Scores not
-		assertContains("<li class=\"active\"><a href=\"/openttd\">OpenTTD</a></li>", body);
-		assertNotContains("<li class=\"active\"><a href=\"/\">News</a></li>", body);
+		assertContains("<h1 class=\"title is-3\">OpenTTD server</h1>", body);
+		// main.html nav: OpenTTD active, News not
+		assertContains("<a class=\"navbar-item is-active\" href=\"/openttd\">OpenTTD</a>", body);
+		assertNotContains("<a class=\"navbar-item is-active\" href=\"/\">News</a>", body);
 		assertContains(">Scores</a>", body);
 		// main.html #{else} branch, and #{secure.check 'administrator')} denying an anonymous
 		assertContains(">Login</a>", body);
 		assertContains(">Signup</a>", body);
 		assertNotContains("href=\"/admin\"", body);
 		// main.html flash branches, neither set on this request
-		assertNotContains("alert alert-success", body);
-		assertNotContains("alert alert-danger", body);
+		assertNotContains("notification is-success", body);
+		assertNotContains("notification is-danger", body);
 
 		// five showOpenTTDStatus calls with a null arg -> #{else}
 		assertEquals(5, count("Server is down :(", body));
@@ -196,20 +196,20 @@ public class OpenttdPageTest extends BaseFunctionalTest {
 
 		// ingameLogin #{if _arg} true path
 		assertContains("In game login", left);
-		assertContains(">In game login</h3>", left);
+		assertContains(">In game login</p>", left);
 		final String uuid = uuidOf("bob@domain.com");
 		assertTrue("no in game uuid after login", uuid != null && uuid.length() > 0);
 		assertContains("!login " + uuid, left);
 		assertNotMatches("<a href=\"/login\">Login</a>", left);
 
 		// main.html #{if connectedUser} true path, newMessagesCount == 0 false path
-		assertContains("Bob <b class=\"caret\"></b>", body);
-		assertNotContains("badge pull-right", body);
+		assertContains("<a class=\"navbar-link\">Bob</a>", body);
+		assertNotContains("tag is-primary", body);
 		assertContains(">My profile</a>", body);
 		assertContains(">Logout</a>", body);
 		assertNotContains(">Signup</a>", body);
-		// Profile.Security.authenticate sets flash.success -> main.html alert-success branch
-		assertContains("alert alert-success", body);
+		// Profile.Security.authenticate sets flash.success -> main.html notification is-success branch
+		assertContains("notification is-success", body);
 		assertContains("Welcome back Bob !", body);
 
 		// secure.check 'moderator' false path for the users group (accessLevel 3 < moderate 4)
@@ -326,20 +326,20 @@ public class OpenttdPageTest extends BaseFunctionalTest {
 		String left = leftColumn(getContent(renderPage()));
 
 		assertContains("Moderation options", left);
-		assertContains("<div class=\"panel panel-danger\">", left);
-		assertContains("<h3 class=\"panel-title\">Moderation options</h3>", left);
-		assertContains("<div class=\"panel-body\">", left);
+		assertContains("<div class=\"message is-danger\">", left);
+		assertContains("<p>Moderation options</p>", left);
+		assertContains("<div class=\"message-body\">", left);
 		for (String label : new String[] { "Artic Server", "Desertic Server", "High Speed Server", "Steam Server", "Toyland Server" }) {
 			assertContains("<p>" + label + "</p>", left);
 		}
 		// index.html maps Artic->3, Desertic->4, High Speed->1, Steam->5, Toyland->2
 		for (long id : new long[] { ARTIC, DESERTIC, HIGH_SPEED, STEAM, TOYLAND }) {
-			assertContains("<a class=\"btn btn-default\" href=\"/openttd/start/" + id + "\">Start</a>", left);
-			assertContains("<a class=\"btn btn-default\" href=\"/openttd/stop/" + id + "\">Stop</a>", left);
+			assertContains("<a class=\"button\" href=\"/openttd/start/" + id + "\">Start</a>", left);
+			assertContains("<a class=\"button\" href=\"/openttd/stop/" + id + "\">Stop</a>", left);
 		}
 		assertEquals(5, count("/openttd/start/", left));
 		assertEquals(5, count("/openttd/stop/", left));
-		assertEquals(5, count("<div class=\"btn-group\">", left));
+		assertEquals(5, count("<div class=\"buttons\">", left));
 		// the moderator is logged in, so ingameLogin takes its #{if} path
 		assertContains("!login " + uuidOf("modo@domain.com"), left);
 	}
@@ -349,17 +349,17 @@ public class OpenttdPageTest extends BaseFunctionalTest {
 		login("modo@domain.com", "secret");
 		String body = getContent(renderPage());
 
-		// the outer row and the row nested inside the wide column
-		assertEquals(2, count("<div class=\"row\">", body));
-		assertEquals(1, count("<div class=\"col-xs-12 col-sm-4 col-md-2\">", body));
-		assertEquals(1, count("<div class=\"col-xs-12 col-sm-8 col-md-10\">", body));
+		// the outer columns and the columns nested inside the wide one
+		assertEquals(2, count("<div class=\"columns\">", body));
+		assertEquals(1, count("<div class=\"column is-full-mobile is-one-third-tablet is-2-desktop\">", body));
+		assertEquals(1, count("<div class=\"column is-full-mobile is-two-thirds-tablet is-10-desktop\">", body));
 		assertContains("<!--/span-->", body);
 		// one wrapper per server status panel, one per games panel
-		assertEquals(5, count("<div class=\"col-md-4 col-sm-6 col-xs-12\">", body));
-		assertEquals(6, count("<div class=\"col-md-6 col-sm-12\">", body));
-		assertEquals(5, count("<h3 class=\"panel-title\">OpenTTD ", body));
-		assertEquals(1, count("<h3 class=\"panel-title\">Recent games ...</h3>", body));
-		assertEquals(5, count("<h3 class=\"panel-title\">Best games on ", body));
+		assertEquals(5, count("<div class=\"column is-full-mobile is-half-tablet is-one-quarter-desktop\">", body));
+		assertEquals(6, count("<div class=\"column is-full-tablet is-half-desktop\">", body));
+		assertEquals(5, count("<p>OpenTTD ", body));
+		assertEquals(1, count("<p>Recent games ...</p>", body));
+		assertEquals(5, count("<p>Best games on ", body));
 		// the static scenario icons of the five best games headings
 		for (String image : new String[] { "artic", "desertic", "high_speed", "steam", "toyland" }) {
 			assertContains("<img src=\"/images/openttd/" + image + "_train.gif\" alt=\"" + image.replace("_", " ")
@@ -428,7 +428,7 @@ public class OpenttdPageTest extends BaseFunctionalTest {
 	// ~~~~~~~~~~~~ administrator: Secure.Security.check() short-circuits on group.admin
 
 	@Test
-	public void adminSeesModerationPanelWithoutMessagesBadge() throws Throwable {
+	public void adminSeesModerationWithoutUnreadTag() throws Throwable {
 		login("admin@domain.com", "secret");
 		Response response = renderPage();
 		assertIsOk(response);
@@ -441,9 +441,9 @@ public class OpenttdPageTest extends BaseFunctionalTest {
 		// main.html secure.check('administrator') true branch
 		assertContains("href=\"/admin/\"", body);
 		assertContains(">Administration</a>", body);
-		assertNotContains("badge pull-right", body);
-		assertContains("alert alert-success", body);
-		assertNotContains("alert alert-danger", body);
+		assertNotContains("tag is-primary", body);
+		assertContains("notification is-success", body);
+		assertNotContains("notification is-danger", body);
 	}
 
 	// ~~~~~~~~~~~~ request helpers
@@ -542,9 +542,9 @@ public class OpenttdPageTest extends BaseFunctionalTest {
 
 	/** The narrow left column of index.html, up to the status/game columns. */
 	private static String leftColumn(String body) {
-		int start = body.indexOf("<div class=\"col-xs-12 col-sm-4 col-md-2\">");
+		int start = body.indexOf("<div class=\"column is-full-mobile is-one-third-tablet is-2-desktop\">");
 		assertTrue("left column not found", start >= 0);
-		int end = body.indexOf("<div class=\"col-xs-12 col-sm-8 col-md-10\">", start);
+		int end = body.indexOf("<div class=\"column is-full-mobile is-two-thirds-tablet is-10-desktop\">", start);
 		assertTrue("game columns not found", end >= 0);
 		return body.substring(start, end);
 	}

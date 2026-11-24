@@ -1,28 +1,43 @@
 #{extends 'main.html' /}
 #{set title: 'Signup' /}
 #{set subtitle: 'Please enter your user informations' /}
-<form id="userform" action="@{forum.Users.register}" method="POST" accept-charset="${_response_encoding}" role="form">
-    <div class="form-group #{ifError 'email'}has-error#{/ifError}">
-        <label class="control-label" for="email">Email, we will send you an email for confirmation. #{error 'email' /}</label>
-        <input type="email" name="email" value="${flash.email}" id="email" class="form-control" placeholder="Email"/>
+<form id="userform" action="@{forum.Users.register}" method="POST" accept-charset="${_response_encoding}">
+    <div class="field">
+        <label class="label" for="email">Email, we will send you an email for confirmation. </label>
+        <div class="control">
+            <input type="email" name="email" value="${flash.email}" id="email" class="input" placeholder="Email"/>
+        </div>
+        #{ifError 'email'}<p class="help is-danger">#{error 'email' /}</p>#{/ifError}
     </div>
-    <div class="form-group #{ifError 'name'}has-error#{/ifError}">
-        <label class="control-label">Display name. #{error 'name' /}</label>
-        <input type="text" name="name" value="${flash.name}" id="name" class="form-control" placeholder="Name"/>
+    <div class="field">
+        <label class="label">Display name. </label>
+        <div class="control">
+            <input type="text" name="name" value="${flash.name}" id="name" class="input" placeholder="Name"/>
+        </div>
+        #{ifError 'name'}<p class="help is-danger">#{error 'name' /}</p>#{/ifError}
     </div>
-    <div class="form-group #{ifError 'password'}has-error#{/ifError}">
-        <label class="control-label">Password, it must be at least 5 character long. #{error 'password' /}</label>
-        <input type="password" name="password" value="${flash.password}" id="password" class="form-control" placeholder="Password"/>
+    <div class="field">
+        <label class="label">Password, it must be at least 5 character long. </label>
+        <div class="control">
+            <input type="password" name="password" value="${flash.password}" id="password" class="input" placeholder="Password"/>
+        </div>
+        #{ifError 'password'}<p class="help is-danger">#{error 'password' /}</p>#{/ifError}
     </div>
-    <div class="form-group #{ifError 'password2'}has-error#{/ifError}">
-        <label class="control-label">Password confirmation. #{error 'password2' /}</label>
-        <input type="password" name="password2" value="${flash.password2}" id="password2" class="form-control" placeholder="Password"/>
+    <div class="field">
+        <label class="label">Password confirmation. </label>
+        <div class="control">
+            <input type="password" name="password2" value="${flash.password2}" id="password2" class="input" placeholder="Password"/>
+        </div>
+        #{ifError 'password2'}<p class="help is-danger">#{error 'password2' /}</p>#{/ifError}
     </div>
-    <div class="form-group #{ifError 'code'}has-error#{/ifError}">
-        <label class="control-label" for="code">Please type this: #{error 'code' /}</label>
-        <img src="@{Application.captcha(uuid)}" />
-        <input type="text" name="code" id="code" size="18" value="" class="form-control" placeholder="Captcha"/>
-        <input type="hidden" name="uuid" value="${uuid}" />
+    <div class="field">
+        <label class="label" for="code">Please type this: </label>
+        <div class="control">
+            <img src="@{Application.captcha(uuid)}" />
+            <input type="text" name="code" id="code" size="18" value="" class="input" placeholder="Captcha"/>
+            <input type="hidden" name="uuid" value="${uuid}" />
+        </div>
+        #{ifError 'code'}<p class="help is-danger">#{error 'code' /}</p>#{/ifError}
     </div>
-    <button type="submit" class="btn btn-primary">Signup</button>
+    <button type="submit" class="button is-primary">Signup</button>
 </form>

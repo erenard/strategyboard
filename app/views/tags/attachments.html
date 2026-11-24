@@ -1,7 +1,7 @@
 #{if _arg}
-<div class="well">
+<div class="box">
 %{ for(attachment in _arg) { }%
-<span class="glyphicon glyphicon-file"></span>
+<span class="icon"><i class="fa-solid fa-file"></i></span>
 <a href="@{forum.Attachments.download(attachment.id)}">${attachment.filename}</a>#{if attachment.description}: ${attachment.description}#{/if}#{if attachment.downloads}, #{pluralize size:attachment.downloads, word:'download' /}#{/if}.
 <br/>
 %{ } }%
