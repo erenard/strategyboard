@@ -42,7 +42,8 @@ public class TopicsPageTest extends BaseForumViewTest {
 				+ " <div class=\"message-body\"> First post of the normal topic. </div> </div>", body);
 		assertContains("<a href=\"/users/2\">Moderator</a> 3 posts </div>", body);
 		assertNotContains("Posted in", body);
-		Assert.assertEquals(2, count("message", body));
+		// One message div per post. Counting "message" would also match message-header and message-body.
+		Assert.assertEquals(2, count("<div class=\"message\">", body));
 	}
 
 	@Test
@@ -95,21 +96,21 @@ public class TopicsPageTest extends BaseForumViewTest {
 					+ " <li><a class=\"pagination-link is-current\" href=\"#\">1</a></li>"
 					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=2\">2</a></li>"
 					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=3\">3</a></li> </ul> </nav>", paginationBlock(firstPage));
-			Assert.assertEquals(2, count("message", firstPage));
+			Assert.assertEquals(2, count("<div class=\"message\">", firstPage));
 
 			String secondPage = markup(GET("/forums/1/topics/1?page=2"));
 			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
 					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=1\">1</a></li>"
 					+ " <li><a class=\"pagination-link is-current\" href=\"#\">2</a></li>"
 					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=3\">3</a></li> </ul> </nav>", paginationBlock(secondPage));
-			Assert.assertEquals(2, count("message", secondPage));
+			Assert.assertEquals(2, count("<div class=\"message\">", secondPage));
 
 			String thirdPage = markup(GET("/forums/1/topics/1?page=3"));
 			assertContains("<nav class=\"pagination\"> <ul class=\"pagination-list\">"
 					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=1\">1</a></li>"
 					+ " <li><a class=\"pagination-link\" href=\"/forums/1/topics/1?page=2\">2</a></li>"
 					+ " <li><a class=\"pagination-link is-current\" href=\"#\">3</a></li> </ul> </nav>", paginationBlock(thirdPage));
-			Assert.assertEquals(2, count("message", thirdPage));
+			Assert.assertEquals(2, count("<div class=\"message\">", thirdPage));
 		} finally {
 			restorePageSize();
 		}
@@ -177,7 +178,7 @@ public class TopicsPageTest extends BaseForumViewTest {
 				+ " <li><a href=\"/forums/1\">mainForum1</a></li> <li class=\"is-active\">Topic Hidden</li> </ul> </nav>",
 				moderatorBody);
 		assertContains("<div class=\"message-body\"> First post of the hidden topic. </div>", moderatorBody);
-		Assert.assertEquals(1, count("message", moderatorBody));
+		Assert.assertEquals(1, count("<div class=\"message\">", moderatorBody));
 		// t3 is not locked, so #{ifnot topic.locked} renders the Reply link for a replyer level
 		Assert.assertEquals("[Reply -> /forums/1/topics/3/reply, (Un)lock -> /forums/1/topics/3/lock,"
 				+ " (Un)hide -> POST /forums/1/topics/3/hide]", actionButtons(moderatorBody).toString());
@@ -188,7 +189,7 @@ public class TopicsPageTest extends BaseForumViewTest {
 		String adminBody = markup(GET("/forums/1/topics/3"));
 		assertHeader(adminBody, "Topic Hidden", "1 post by 1 user");
 		assertContains("<div class=\"message-body\"> First post of the hidden topic. </div>", adminBody);
-		Assert.assertEquals(1, count("message", adminBody));
+		Assert.assertEquals(1, count("<div class=\"message\">", adminBody));
 	}
 
 	private void assertForbiddenTopicAs(String email) throws Throwable {
@@ -268,7 +269,7 @@ public class TopicsPageTest extends BaseForumViewTest {
 
 		String body = markup(GET(location(response)));
 		assertHeader(body, "Topic without content", "1 post by 1 user");
-		Assert.assertEquals(1, count("message", body));
+		Assert.assertEquals(1, count("<div class=\"message\">", body));
 	}
 
 	@Test
@@ -401,7 +402,7 @@ public class TopicsPageTest extends BaseForumViewTest {
 
 		String body = markup(GET("/forums/1/topics/1"));
 		assertHeader(body, "Topic Normal", "3 posts by 2 users");
-		Assert.assertEquals(3, count("message", body));
+		Assert.assertEquals(3, count("<div class=\"message\">", body));
 	}
 
 	@Test
