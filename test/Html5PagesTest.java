@@ -92,6 +92,7 @@ public class Html5PagesTest extends BaseForumViewTest {
 		// main.html and the demo pages link /public/..., served by staticDir:public
 		clearCookies();
 		assertStatus(200, GET("/public/stylesheets/app.css"));
+		assertStatus(200, GET("/public/stylesheets/theme-slate.css"));
 		assertStatus(200, GET("/public/html5/life.png"));
 		// A file that is not there is answered the same way: staticDir does not 404, it redirects to the
 		// static file handler, which leaves an empty body

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="theme-dark">
     <head>
         <title>Strategyboard - #{get 'title' /}</title>
         <meta http-equiv="Content-Type" content="text/html; charset=${_response_encoding}"/>
@@ -16,6 +16,8 @@
         <!-- Bulma and Font Awesome come from jsDelivr; nothing of them is vendored here. -->
         <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css" />
         <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css" />
+        <!-- Bulmaswatch's slate, rewritten as Bulma 1.0.4 custom properties; see the file header. -->
+        <link rel="stylesheet" type="text/css" href="@{'/public/stylesheets/theme-slate.css'}" />
         <link rel="stylesheet" type="text/css" href="@{'/public/stylesheets/app.css'}" />
     </head>
     <body>

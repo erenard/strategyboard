@@ -1,6 +1,7 @@
 /* Styles the app owns: the layout of main.html and the hooks Bootstrap never defined. Bulma,
    loaded from the CDN in main.html, supplies the grid, the messages and cards, the forms, the
-   tables and the nav bar, so nothing here repeats them. */
+   tables and the nav bar, so nothing here repeats them. theme-slate.css, loaded before this file,
+   carries the slate palette and the nav bar's border. */
 html, body {
     height: 100%;
 }
@@ -19,10 +20,6 @@ body {
     flex-direction: column;
     padding-inline: 1rem;
     padding-bottom: 1rem;
-}
-
-nav.navbar {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.6);
 }
 
 /* The header of main.html: #{set title} above #{set subtitle}. */
@@ -52,7 +49,7 @@ nav.navbar {
 #content table:not(.table) th,
 #content table:not(.table) td {
     padding: 0.5rem;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+    border-bottom: 1px solid var(--bulma-border);
     text-align: left;
     vertical-align: top;
 }
@@ -63,7 +60,7 @@ nav.navbar {
 }
 
 .infos {
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--bulma-text-weak);
     white-space: nowrap;
 }
 
@@ -74,7 +71,7 @@ nav.navbar {
 
 /* Secondary text under a name: the forum and category description, the mailbox caption. */
 .light {
-    color: rgba(0, 0, 0, 0.6);
+    color: var(--bulma-text-weak);
     font-size: 0.9em;
     margin-bottom: 0.25rem;
 }
@@ -91,9 +88,10 @@ nav.navbar {
     margin-bottom: 0.5rem;
 }
 
-/* The validation text of the Categories form, which no Bulma class carries. */
+/* The validation text of the Categories form, which no Bulma class carries. Same red as Bulma's
+   .help.is-danger, which reads the danger on-scheme colour. */
 .error {
-    color: hsl(0, 100%, 71%);
+    color: var(--bulma-danger-on-scheme);
     font-size: 0.85em;
 }
 
