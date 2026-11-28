@@ -1,0 +1,204 @@
+status: 200
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Date: Sat, 28 Nov 2026 16:43:58 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:58 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:58 GMT; Path=/
+Set-Cookie: PLAY_SESSION=16db0c406282c361fab5828abb7061f9160b576f-___AT=b866aff63701ffcfd28ac827c190696ee3fbd21f&username=golden%40example.com; Path=/
+Cache-Control: no-cache
+Content-Length: 10415
+
+
+--- body ---
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+    <head>
+        <title>Strategyboard - Re:Work in progress...</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+        <meta name="TITLE" content="Strategyboard OpenTTD Goal Server"/>
+        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
+        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard,Forum"/>
+        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
+        <meta name="CATEGORY" content="OpenTTD Game Goal Server"/>
+        <meta name="REVISIT-AFTER" content="15 DAYS"/>
+        <meta name="LANGUAGE" content="EN"/>
+        <meta name="ROBOTS" content="All"/>
+        <link rel="shortcut icon" type="image/gif" href="/images/favicon.gif" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <!-- Bulma and Font Awesome come from jsDelivr; nothing of them is vendored here. -->
+        <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css" />
+        <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css" />
+        <!-- Bulmaswatch's slate, rewritten as Bulma 1.0.4 custom properties; see the file header. -->
+        <link rel="stylesheet" type="text/css" href="/public/stylesheets/theme-slate.css" />
+        <link rel="stylesheet" type="text/css" href="/public/stylesheets/app.css" />
+    </head>
+    <body>
+        <a class="is-sr-only" href="#content">Skip to main content</a>
+        <nav class="navbar" role="navigation">
+            <div class="navbar-brand">
+                <a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a>
+                <a class="navbar-burger" role="button" data-target="website-navbar">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </a>
+            </div>
+            <div id="website-navbar" class="navbar-menu">
+                <div class="navbar-start">
+                                        <a class="navbar-item" href="/admin/">Administration</a>
+                                    <a class="navbar-item" href="/">News</a>
+                    <a class="navbar-item" href="/openttd">OpenTTD</a>
+                    <a class="navbar-item" href="/scores">Scores</a>
+                    <a class="navbar-item is-active" href="/forums">Forums</a>
+                    <a class="navbar-item" href="/users">Members</a>
+                    <a class="navbar-item" href="/html5">HTML5</a>
+                </div>
+                <div class="navbar-end">
+                                <span class="navbar-item has-dropdown is-hoverable">
+                    <a class="navbar-link">GoldenAdmin</a>
+                    <div class="navbar-dropdown">
+                                                                        <a class="navbar-item" href="/messages/inbox">Messages</a>
+                                                <a class="navbar-item" href="/messages/outbox">Sent messages</a>
+                        <a class="navbar-item" href="/profile">My profile</a>
+                        <hr class="navbar-divider"/>
+                        <a class="navbar-item" href="/logout">Logout</a>
+                    </div>
+                </span>
+                                                </div>
+            </div>
+        </nav>
+        <div id="content">
+            <div class="block">
+                <h1 class="title is-3">Re:Work in progress...</h1>
+                <p class="subtitle is-6">15 posts by 3 users</p>
+            </div>
+                                    <nav class="breadcrumb">
+    <ul>
+        <li><a href="/forums">Forums</a></li>
+        <li><a href="/forums/1">Home Page</a></li>
+        <li class="is-active">Re:Work in progress...</li>
+    </ul>
+</nav>
+
+
+<nav class="pagination">
+	<ul class="pagination-list">
+							<li><a class="pagination-link is-current" href="#">1</a></li>
+														<li><a class="pagination-link" href="/forums/1/topics/1?page=2">2</a></li>
+					</ul>
+</nav>
+
+	<div class="message">
+    <div class="message-header">
+        <p class="date">06/05, 2009 04:46PM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                The connected bot is actually working, there's still a bug on the game restart.<br/><br/>Next version will include the score calculation, and an alternate restart system.
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">06/10, 2009 08:17AM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                The game's restart bug as been fixed.<br/><br/>Next version will allow player to !login.
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">07/16, 2009 08:27AM</p>
+        <a href="/users/2">Admin</a>
+        1 post    </div>
+    <div class="message-body">
+                New version updated today :<br/><br/>- 'Player...' named players can no longer fund a company,<br/>- New command : !rename, !info,<br/>- Improvement on the !login command.<br/><br/>Next version :<br/>- Score saving on the lederboard.<br/>
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">08/05, 2009 05:56PM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                Today's update :<br/><br/>- 0.7.2 compatibility,<br/>- !resetme and company creation limitation (one every 30minutes)<br/>- !login fix.<br/><br/>Score will be available soon.
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">08/06, 2009 05:48PM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                [size=18][color=red][b]How to ingame login[/b][/color][/size]<br/><br/>The login system is never used, so i wrote a how to [url='http://www.strategyboard.net/forum/posts/list/31.page']here[/url].<br/><br/>This login system is the key to the leaderboard.<br/><br/>Have fun !
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">09/17, 2009 08:13AM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                Today, the whole site look and feel has been updated.<br/><br/>Next update will implement the score system.<br/>
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">10/04, 2009 05:50PM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                The game server and site have been updated today.<br/><br/>The leaderboard is now working, the score calculation is based on the percentage of the goal you acheived and the time you take to reach it.<br/><br/>If you are logged, at the end of the game, your total score is increased and you gain rank in the leaderboard.<br/><br/>Have fun.
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">10/06, 2009 07:40AM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                Delay has been added to the goalBot reconnection (15s), to prevent server crash.<br/><br/>Session time upgraded to 10 minutes, and in game login correction on the site.
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">10/07, 2009 11:57AM</p>
+        <a href="/users/9">Ed le fou</a>
+        161 posts    </div>
+    <div class="message-body">
+                User with moderation privilegies can know kick player or companies in game, via the new commands $reset and $kick.
+            </div>
+</div>
+	<div class="message">
+    <div class="message-header">
+        <p class="date">11/01, 2009 12:51AM</p>
+        <a href="/users/5">Wakoo</a>
+        49 posts    </div>
+    <div class="message-body">
+                The server start to running smothly except someday when it crashes for unknown reason, the mail services don't work for now, so just try to not lose your password ;).<br/>We are planing to enlarge the base player as well as creating a community, unfortunatly there were the first permanent ban recently, but we will ban again if needed, don't forget to contact Wakoo, Ed_le_fou, or the recently promoted JStaxton if there are any problem. <br/><br/>About new feature we are planing for this month to add an Overall catergory in the leaderboard as well. If you have any suggestion, the forum is there for you !<br/><br/>Here is the Hall of Fame for the 1st November of 2009:<br/>First in Artic: [b]Overlama[/b]<br/>First in Desertic: [b]Hassan[/b]<br/>First in High Speed: [b]Hassan[/b]<br/>First in Steam: [b]Overlama[/b]<br/>First in Toyland: [b]Hassan[/b]<br/><br/>Gratz to them :)
+            </div>
+</div>
+
+<div class="buttons">
+        <a class="button is-info" href="/forums/1/topics/1/reply">Reply</a>
+        <a class="button is-danger" href="/forums/1/topics/1/lock">(Un)lock</a>
+<!-- hide is declared as POST in conf/routes, so it must be a form: a plain link is a GET
+and falls through to the catch-all route, which renders the 404 page outside a transaction. -->
+    <form action="/forums/1/topics/1/hide" method="POST" accept-charset="utf-8">
+        <button class="button is-danger" type="submit">(Un)hide</button>
+    </form>
+</div>
+        </div>
+        <!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
+        <script type="text/javascript">
+            document.querySelectorAll('.navbar-burger').forEach(function (burger) {
+                burger.addEventListener('click', function () {
+                    var menu = document.getElementById(burger.dataset.target);
+                    burger.classList.toggle('is-active');
+                    menu.classList.toggle('is-active');
+                });
+            });
+        </script>
+    </body>
+</html>

@@ -1,0 +1,252 @@
+status: 200
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Date: Sat, 28 Nov 2026 16:43:57 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:57 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:57 GMT; Path=/
+Set-Cookie: PLAY_SESSION=16db0c406282c361fab5828abb7061f9160b576f-___AT=b866aff63701ffcfd28ac827c190696ee3fbd21f&username=golden%40example.com; Path=/
+Cache-Control: no-cache
+Content-Length: 9996
+
+
+--- body ---
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <title>AdminAttachments</title>
+        <meta charset="utf-8" />
+        <link rel="stylesheet" media="screen" href="/public/stylesheets/crud.css" />
+    </head>
+    <body id="crud">
+
+        <div id="crudHeader">
+            <h1><a href="/admin/">Administration</a></h1>
+        </div>
+
+            <div id="crudBreadcrumb">
+                <ul>
+    <li><a href="/admin/">Home</a></li>
+            <li>&gt; <a href="/admin/adminattachments">AdminAttachments</a></li>
+            </ul>
+            </div>
+
+
+        <div id="crudContent">
+
+<div id="crudList" class="AdminAttachments">
+
+    <h2 id="crudListTitle">AdminAttachments</h2>
+
+    <div id="crudListSearch">
+        <form action="/admin/adminattachments" method="get" accept-charset="utf-8" enctype="application/x-www-form-urlencoded" >
+        <input type="text" name="search" value="" /> <input type="submit" value="Search" />
+    
+</form>    </div>
+
+    <div id="crudListTable">
+        
+<table>
+    <thead>
+        <tr>
+                    <th>
+                <a class="crudSortedAsc" href="/admin/adminattachments?order=DESC">
+                    AdminAttachments
+                </a>
+            </th>
+                </tr>
+    </thead>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/1">image/png:ST2 Transport, 24 Abr 1953.png - User : st2009 - Post : Post[126]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/2">image/png:ST2 Transport, 2 Mai 1953.png - User : st2009 - Post : Post[126]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/3">image/png:ST2 Transport, 25 Jun 1953.png - User : st2009 - Post : Post[126]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/4">image/png:screenshot#10.png - User : st2009 - Post : Post[127]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/5">image/png:screenshot#11.png - User : st2009 - Post : Post[127]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/6">image/png:screenshot#12.png - User : st2009 - Post : Post[127]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/7">image/png:ST2 Transport, 26 Fev 1964.png - User : st2009 - Post : Post[130]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/8">image/bmp:block.bmp - User : JStaxton - Post : Post[149]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/9">image/jpeg:GameEnd.JPG - User : JStaxton - Post : Post[393]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/10">image/jpeg:chat.JPG - User : JStaxton - Post : Post[149]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/11">image/png:8939-Tatice-Etoile.png - User : Ed le fou</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/12">image/x-png:openttd.48.png - User : Ed le fou - Post : Post[151]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/13">image/jpeg:GameEnd.JPG - User : JStaxton - Post : Post[395]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/14">image/jpeg:block.JPG - User : JStaxton - Post : Post[152]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/15">image/bmp:Cow101 Transport, 17th Sep 1966.bmp - User : Cow101 - Post : Post[166]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/16">image/x-png:Cow101 Transport, 12th Feb 1971.png - User : Cow101 - Post : Post[167]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/17">image/x-png:Cow101 Transport, 2nd Mar 1971.png - User : Cow101 - Post : Post[167]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/18">image/x-png:Cow101 Transport, 17th Feb 1971.png - User : Cow101 - Post : Post[167]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/19">image/jpeg:Finky1.JPG - User : JStaxton - Post : Post[172]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/20">image/jpeg:Finky2.JPG - User : JStaxton - Post : Post[172]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/21">image/jpeg:grizzly2.jpg - User : SalyT - Post : Post[177]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/22">image/jpeg:grizzly1.jpg - User : SalyT - Post : Post[177]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/23">image/x-png:Cow`` Transport, 16th Dec 1989.png - User : Cow101 - Post : Post[181]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/24">image/jpeg:Ottd100wasted.JPG - User : JStaxton - Post : Post[189]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/25">image/x-png:chuckscore.png - User : UA TRANS - Post : Post[475]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/26">image/bmp:Niemy pushed.bmp - User : Bloodmaster - Post : Post[206]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/27">image/jpeg:open ttd building distroying.JPG - User : Bloodmaster - Post : Post[209]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/28">image/png:td.png - User : alevezzo86 - Post : Post[212]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminattachments/29">image/bmp:14-09-23-04-10.bmp - User : UA TRANS - Post : Post[496]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminattachments/30">image/png:gordon cheating.png - User : eLbot - Post : Post[213]</a>
+                </td>
+                        </tr>
+    </table>
+    </div>
+
+    <div id="crudListPagination">
+        
+<p class="crudCount">
+    96 AdminAttachments
+</p>
+
+    <p class="crudPages">
+
+        
+        
+        
+                    <span class="page">
+                                    <strong>1</strong>
+                                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminattachments?page=2" >2</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminattachments?page=3" >3</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminattachments?page=4" >4</a>                            </span>
+        
+        
+                    <span class="next">
+                <a href="/admin/adminattachments?page=2" >Next »</a>            </span>
+        
+    </p>
+    </div>
+
+    <p id="crudListAdd">
+        <a href="/admin/adminattachments/new">Add Attachment</a>
+    </p>
+
+</div>
+        </div>
+
+        <div id="crudFooter">
+            Generated by the Play CRUD module. <a href="https://www.playframework.com/documentation/1.1/crud">Learn how to customize it !</a>
+        </div>
+
+    </body>
+</html>

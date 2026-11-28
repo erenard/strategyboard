@@ -1,0 +1,260 @@
+status: 200
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Date: Sat, 28 Nov 2026 16:43:57 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:57 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:57 GMT; Path=/
+Set-Cookie: PLAY_SESSION=16db0c406282c361fab5828abb7061f9160b576f-___AT=b866aff63701ffcfd28ac827c190696ee3fbd21f&username=golden%40example.com; Path=/
+Cache-Control: no-cache
+Content-Length: 8730
+
+
+--- body ---
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <title>AdminTopics</title>
+        <meta charset="utf-8" />
+        <link rel="stylesheet" media="screen" href="/public/stylesheets/crud.css" />
+    </head>
+    <body id="crud">
+
+        <div id="crudHeader">
+            <h1><a href="/admin/">Administration</a></h1>
+        </div>
+
+            <div id="crudBreadcrumb">
+                <ul>
+    <li><a href="/admin/">Home</a></li>
+            <li>&gt; <a href="/admin/admintopics">AdminTopics</a></li>
+            </ul>
+            </div>
+
+
+        <div id="crudContent">
+
+<div id="crudList" class="AdminTopics">
+
+    <h2 id="crudListTitle">AdminTopics</h2>
+
+    <div id="crudListSearch">
+        <form action="/admin/admintopics" method="get" accept-charset="utf-8" enctype="application/x-www-form-urlencoded" >
+        <input type="text" name="search" value="" /> <input type="submit" value="Search" />
+    
+</form>    </div>
+
+    <div id="crudListTable">
+        
+<table>
+    <thead>
+        <tr>
+                    <th>
+                <a class="crudSortedAsc" href="/admin/admintopics?order=DESC">
+                    AdminTopics
+                </a>
+            </th>
+                </tr>
+    </thead>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/1">Topic[1]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/2">Topic[2]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/3">Topic[3]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/4">Topic[4]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/5">Topic[5]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/6">Topic[6]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/7">Topic[7]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/8">Topic[8]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/9">Topic[9]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/10">Topic[10]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/11">Topic[11]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/12">Topic[12]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/13">Topic[13]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/14">Topic[14]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/15">Topic[15]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/16">Topic[16]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/17">Topic[17]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/18">Topic[18]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/19">Topic[19]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/20">Topic[20]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/21">Topic[21]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/22">Topic[22]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/23">Topic[23]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/24">Topic[24]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/25">Topic[25]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/26">Topic[26]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/27">Topic[27]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/28">Topic[28]</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/admintopics/29">Topic[29]</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/admintopics/30">Topic[30]</a>
+                </td>
+                        </tr>
+    </table>
+    </div>
+
+    <div id="crudListPagination">
+        
+<p class="crudCount">
+    227 AdminTopics
+</p>
+
+    <p class="crudPages">
+
+        
+        
+        
+                    <span class="page">
+                                    <strong>1</strong>
+                                            </span>
+                    <span class="page">
+                                                    <a href="/admin/admintopics?page=2" >2</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/admintopics?page=3" >3</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/admintopics?page=4" >4</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/admintopics?page=5" >5</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/admintopics?page=6" >6</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/admintopics?page=7" >7</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/admintopics?page=8" >8</a>                            </span>
+        
+        
+                    <span class="next">
+                <a href="/admin/admintopics?page=2" >Next »</a>            </span>
+        
+    </p>
+    </div>
+
+    <p id="crudListAdd">
+        <a href="/admin/admintopics/new">Add Topic</a>
+    </p>
+
+</div>
+        </div>
+
+        <div id="crudFooter">
+            Generated by the Play CRUD module. <a href="https://www.playframework.com/documentation/1.1/crud">Learn how to customize it !</a>
+        </div>
+
+    </body>
+</html>

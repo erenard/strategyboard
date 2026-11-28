@@ -1,0 +1,135 @@
+status: 200
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Date: Sat, 28 Nov 2026 16:43:51 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:51 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:51 GMT; Path=/
+Set-Cookie: PLAY_SESSION=c90826adab099fecb7c8a42993c3008824204fff-username=; Path=/
+Cache-Control: no-cache
+Content-Length: 5926
+
+
+--- body ---
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+    <head>
+        <title>Strategyboard - Forums</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+        <meta name="TITLE" content="Strategyboard OpenTTD Goal Server"/>
+        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
+        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard,Forum"/>
+        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
+        <meta name="CATEGORY" content="OpenTTD Game Goal Server"/>
+        <meta name="REVISIT-AFTER" content="15 DAYS"/>
+        <meta name="LANGUAGE" content="EN"/>
+        <meta name="ROBOTS" content="All"/>
+        <link rel="shortcut icon" type="image/gif" href="/images/favicon.gif" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <!-- Bulma and Font Awesome come from jsDelivr; nothing of them is vendored here. -->
+        <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css" />
+        <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css" />
+        <!-- Bulmaswatch's slate, rewritten as Bulma 1.0.4 custom properties; see the file header. -->
+        <link rel="stylesheet" type="text/css" href="/public/stylesheets/theme-slate.css" />
+        <link rel="stylesheet" type="text/css" href="/public/stylesheets/app.css" />
+    </head>
+    <body>
+        <a class="is-sr-only" href="#content">Skip to main content</a>
+        <nav class="navbar" role="navigation">
+            <div class="navbar-brand">
+                <a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a>
+                <a class="navbar-burger" role="button" data-target="website-navbar">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </a>
+            </div>
+            <div id="website-navbar" class="navbar-menu">
+                <div class="navbar-start">
+                                    <a class="navbar-item" href="/">News</a>
+                    <a class="navbar-item" href="/openttd">OpenTTD</a>
+                    <a class="navbar-item" href="/scores">Scores</a>
+                    <a class="navbar-item is-active" href="/forums">Forums</a>
+                    <a class="navbar-item" href="/users">Members</a>
+                    <a class="navbar-item" href="/html5">HTML5</a>
+                </div>
+                <div class="navbar-end">
+                                                    <a class="navbar-item" href="/login">Login</a>
+                    <a class="navbar-item" href="/signup">Signup</a>
+                                </div>
+            </div>
+        </nav>
+        <div id="content">
+            <div class="block">
+                <h1 class="title is-3">Forums</h1>
+                <p class="subtitle is-6">563 posts in 161 topics</p>
+            </div>
+                                    <div class="message">
+    <div class="message-header">
+        <p>OpenTTD</p>
+    </div>
+	<div class="table-container">
+		<table class="table is-striped is-fullwidth is-bordered">
+		    <thead>
+		        <tr>
+		            <th>Forum</th>
+		            <th>Last post</th>
+		        </tr>
+		    </thead>
+			<tbody>
+		    			    <tr>
+			        <td class="main">
+			            <a href="/forums/4">General Discussion</a>
+			            <p class="light">
+			                			                			                197 posts in 66 topics			                			            </p>
+			            
+			        </td>
+			        <td class="infos">
+			            			            2 years ago <br /> 
+			            by <strong>Zek</strong> 
+			            (<a href="/forums/4/topics/225?page=1">view</a>)
+			            			            			        </td>
+			    </tr>
+		    			    <tr>
+			        <td class="main">
+			            <a href="/forums/5">Server Rules, Scenario details</a>
+			            <p class="light">
+			                			                			                100 posts in 23 topics			                			            </p>
+			            Here you can see detailed rules, as well as ask question about them. It's also the section if you have any question about actual scenario setup.
+			        </td>
+			        <td class="infos">
+			            			            11 years ago <br /> 
+			            by <strong>JStaxton</strong> 
+			            (<a href="/forums/5/topics/214?page=1">view</a>)
+			            			            			        </td>
+			    </tr>
+		    			    <tr>
+			        <td class="main">
+			            <a href="/forums/6">Bug reports, new ideas</a>
+			            <p class="light">
+			                			                			                266 posts in 72 topics			                			            </p>
+			            If you have any bugs in the website or server. As well as if you have any improvement idea.
+			        </td>
+			        <td class="infos">
+			            			            2 years ago <br /> 
+			            by <strong>Zek</strong> 
+			            (<a href="/forums/6/topics/227?page=1">view</a>)
+			            			            			        </td>
+			    </tr>
+		    		    </tbody>
+		</table>
+	</div>
+</div>
+        </div>
+        <!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
+        <script type="text/javascript">
+            document.querySelectorAll('.navbar-burger').forEach(function (burger) {
+                burger.addEventListener('click', function () {
+                    var menu = document.getElementById(burger.dataset.target);
+                    burger.classList.toggle('is-active');
+                    menu.classList.toggle('is-active');
+                });
+            });
+        </script>
+    </body>
+</html>
