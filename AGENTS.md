@@ -32,6 +32,30 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 - `play --version` is not a command (`Invalid command`); the banner prints `play! 1.7.1` plus a "latest release 1.11.0" notice — ignore it, the app stays on 1.7.1.
 - No CI, no linter/formatter config in this repo.
 
+## The Go rewrite (branch `go-migration`)
+
+The rewrite lives in the same tree: `cmd/strategyboard`, `internal/`, `src/go` (the vendored `com.openttd`
+library, nested module), `internal/views/*.templ`, `parity/`, `deploy/`, `Makefile`. See
+`/home/eric/.opencode/plan/MIGRATION_PLAN.md` for the plan and the recorded deviations.
+
+- `. /home/eric/www/tools/env.sh && make check` is `play check`; `make build` produces the static binary at
+  `bin/strategyboard`. `make parity` (Play :9000 + Go :9001 against a restored dump) and `make staging` (Go only,
+  against `www_staging`, diffed against the committed `test/golden/`) are the gates; `parity/README.md` says what
+  the comparator ignores and why.
+- **A dev run of the Go binary must set `SB_CONFIG`.** Without it `defaultConfPath()` uses `/etc/strategyboard.conf`
+  when that file exists and `conf/strategyboard.conf` otherwise, so a deployment config left in `/etc/` silently
+  points the dev server at the staging database and staging admin ports. `/etc/strategyboard.conf` is deliberately
+  absent on this box; dev launches are
+  `SB_CONFIG=/home/eric/www/strategyboard/conf/strategyboard.conf bin/strategyboard --port 9001`.
+- `conf/strategyboard.conf` and `conf/strategyboard.conf.example`: the rewrite's config, Play's key names kept.
+  Only the example is committed; the filled-in file is untracked like `conf/application.conf`.
+- `openttd.adminport.base` (default 3977) sets the robot's five admin ports, base + 100 per entry. Staging uses
+  4977 so the Go robot never opens a port Play's robot holds before the cutover.
+- `make gamescript` must run with `openttd/game/` existing (the Makefile creates it): `make_tar.py` `mv`s the tar
+  into that directory, and without it `mv` renames the tar *to* `openttd/game` and the gameserver finds no script.
+- `/healthz` answers `ok goroutines=<n>`; `deploy/boot-test.sh` is the process-level stand-in for
+  `systemctl start`/`stop` (systemd runs offline in this container).
+
 ## Tests
 
 - Unit tests extend `play.test.UnitTest` (Play's JUnit wrapper), e.g. `test/UserTest.java`; functional/page tests extend `BaseFunctionalTest` (`play.test.FunctionalTest`), e.g. `test/TopicsPageTest.java`. `test/controllers/Categories.java` is a test-only controller stand-in: test sources compile into the same class loader, so its actions become reversible through the catch-all routes — the application itself has no `Categories` controller.

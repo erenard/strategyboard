@@ -10,7 +10,7 @@ ENV     ?= /home/eric/www/tools/env.sh
 BIN     ?= bin/strategyboard
 LDFLAGS := -s -w
 
-.PHONY: all gen vet test build gamescript parity check clean
+.PHONY: all gen vet test build gamescript parity staging install check clean
 
 all: gen vet test build
 
@@ -43,6 +43,20 @@ gamescript:
 # See parity/README.md for what the comparator ignores and why.
 parity:
 	bash parity/parity.sh
+
+# The same gate against the staging binary and scratch database (www_staging) and scratch gameservers:
+# Play stays serving production, so the oracle is the committed test/golden/ instead of a fresh capture.
+staging:
+	bash parity/staging.sh
+
+# Deployment layout (run as root): the binary, then the unit. It does not write /etc/strategyboard.conf
+# or /etc/strategyboard.env - those carry the secret key and the gameserver password and are never
+# committed, so they are installed by hand from conf/strategyboard.conf.example.
+install: build
+	install -D -m 0755 $(BIN) /usr/local/bin/strategyboard
+	install -D -m 0644 deploy/strategyboard.service /etc/systemd/system/strategyboard.service
+	@test -e /etc/strategyboard.conf || echo 'warning: /etc/strategyboard.conf missing - copy conf/strategyboard.conf.example and fill in the two secrets'
+	@echo 'then: systemctl daemon-reload && systemctl enable --now strategyboard'
 
 # The legacy app must keep compiling while it still serves production.
 check:

@@ -19,8 +19,10 @@ application.secret=REPLACE_WITH_64_HEX_BYTES
 
 # Server configuration
 # ~~~~~
-# nginx fronts the binary; the port is the upstream, not the public one.
-http.port=9000
+# nginx fronts the binary; the port is the upstream, not the public one. deploy/nginx.conf proxies
+# :80/:443 to this port. Dev runs on :9000 (Play's, for the parity gate) and :9001 (the Go binary
+# beside it), so Play and Go can serve side by side.
+http.port=8080
 
 # Database
 # ~~~~~

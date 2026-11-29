@@ -2,8 +2,10 @@
 # /usr/local/bin/strategyboard and the config as /etc/strategyboard.conf (see
 # conf/strategyboard.conf.example for the keys; the filled-in file is never committed).
 #
-# Secrets are not in this unit: SB_APPLICATION_SECRET, SB_DB_* and SB_OPENTTD_PASSWORD live in the env
-# file, which stays root-owned.
+# Secrets live in the config file, which is mode 0600 owned by User= below, and SB_APPLICATION_SECRET,
+# SB_DB_* and SB_OPENTTD_PASSWORD may override any key from the env file (root-owned 0600, read by systemd
+# before it drops privileges). The "-" on the path (not on the key) makes a missing env file non-fatal:
+# every key it would carry is already in /etc/strategyboard.conf, so a host without one still starts.
 [Unit]
 Description=StrategyBoard web app (Go)
 After=network.target mariadb.service
@@ -11,23 +13,38 @@ Wants=mariadb.service
 
 [Service]
 ExecStart=/usr/local/bin/strategyboard --conf /etc/strategyboard.conf
-EnvironmentFile=/etc/strategyboard.env
+EnvironmentFile=-/etc/strategyboard.env
 Restart=always
 RestartSec=2
+# SIGTERM is handled: the robot's admin connections close first, then the HTTP server drains in-flight
+# requests with a 10s budget. Well under the default 90s, so a stop never ends in SIGKILL.
+TimeoutStopSec=20
+SyslogIdentifier=strategyboard
 
-# No privileged port and no root: nginx fronts :80/:443, the binary listens on :8080.
-DynamicUser=yes
-# The upload directory must be writable by whichever user DynamicUser picks — give it that uid, or
-# replace DynamicUser with a fixed User=/Group= below.
-ReadWritePaths=/home/eric/www/upload
+# The app's data belongs to eric: the attachment directory is /home/eric/www/upload and /etc/strategyboard.conf
+# holds the secret key and the gameserver password at mode 0600, so the process has to be eric to read it.
+#
+# DynamicUser=yes is the stronger sandbox, but it cannot be used here: it implies ProtectSystem=strict and
+# ProtectHome=read-only and runs as an unprivileged uid, which cannot read a 0600 config file. Choose it only
+# if the two secrets move out of the config file into EnvironmentFile=/etc/strategyboard.env (systemd reads
+# that as root), and then keep the config file world-readable.
+#
+# Do NOT add ProtectHome=yes here. It makes /home/ inaccessible rather than read-only, so the attachment
+# directory and any config path under /home/ vanish and every download 404s. ReadWritePaths= is not needed:
+# the binary never writes. Its only file reads are the config file and forum.attachments.path - the app has
+# no upload path (Play's Attachment rows are entity rows written by the admin CRUD), and
+# internal/controllers/attachments.go only opens files for download.
+User=eric
+Group=eric
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome=read-only
 PrivateTmp=yes
 NoNewPrivileges=yes
 # The robot talks to the gameserver over TCP only.
 RestrictAddressFamilies=AF_INET AF_INET6
 LimitNOFILE=4096
 # The target is a low-memory binary; the cap makes an escape visible instead of silently growing.
+# Measured with all five scenarios connected: 18.3 MiB (migration plan, staging gate).
 MemoryMax=200M
 
 [Install]
