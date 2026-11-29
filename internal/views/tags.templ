@@ -11,31 +11,19 @@
 package views
 
 import (
-	"fmt"
-
 	"strategyboard/internal/models"
 	"strategyboard/internal/web"
 )
 
 // Attachments is #{attachments _arg /}: the box showNews and showPost render under the body. Play
-// renders it only when the list exists, so an empty list renders nothing. ": " and ", " are part of the
-// text Play emitted, not markup indentation, so they are written as raw text.
+// renders it only when the list exists, so an empty list renders nothing. Each line is one raw string:
+// ": ", ", " and the final "." sit against the text Play glued them to, and templ drops a
+// whitespace-only gap between two elements, which would move them out to the tags instead.
 templ Attachments(items []models.Attachment) {
 	if len(items) > 0 {
 		<div class="box">
 			for _, item := range items {
-				<span class="icon"><i class="fa-solid fa-file"></i></span>
-				<a href={ fmt.Sprintf("/attachments/%d", item.ID) }>@Text(item.Filename)</a>
-				if item.Description != "" {
-					@templ.Raw(": ")
-					@Text(item.Description)
-				}
-				if item.Downloads != nil && *item.Downloads != 0 {
-					@templ.Raw(", ")
-					@plural(int64(*item.Downloads), "download")
-				}
-				.
-				<br/>
+				@attachmentLine(item)
 			}
 		</div>
 	}
@@ -213,7 +201,7 @@ templ ShowRecentGames(rc *web.Ctx, rows []GameRow) {
 				for _, row := range rows {
 					<tr>
 						<td>@since(rc, row.Game.End)</td>
-						<td><img src={ models.ScenarioID(row.Scenario.ID).TrainImage() } alt="scenarioTrain" align="middle" class="train_icon"> @Text(row.Scenario.Name)</td>
+						<td>@scenarioCell(row)</td>
 						<td>
 							if row.Winner != nil {
 								<a href={ userHref(row.Winner.Player.ID) }>@Text(row.Winner.Player.Name)</a> with @scorePoints(row.Winner.Points) points

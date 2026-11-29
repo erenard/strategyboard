@@ -77,6 +77,12 @@ probe run against the real framework, and the probe was deleted afterwards. Wher
 | `OpenttdClientHandlerTest` | 4 | Singleton, `client` field, `isRunning`, `shutdown` |
 | `IndexPageTest`, `ForumsPageTest`, `TopicsPageTest`, `MessagesPageTest`, `UsersPageTest`, `ScoresPageTest`, `OpenttdPageTest`, `LoginPageTest`, `ErrorPagesTest`, `Html5PagesTest`, `CategoriesViewsTest`, `SecureTagsTest`, `TagsTest`, `TagsCallersTest`, `NotifierTemplatesTest`, `AdministratorTest`, `AnonymousTest`, `ModeratorTest`, `ApplicationTest`, `BasicTest` | 239 | Every page template, the tag library of `app/views/tags`, the `Notifier` templates, and the role checks of `controllers.Profile` for administrator / moderator / replyer / anonymous. `ForumsPageTest` counts visible posts/topics below `Permission.moderate` and full ones at moderate, per category; `IndexPageTest` hides a hidden news topic from everybody and asserts the narrow column of `Application/index.html` holds only the leaderboard (`leftColumnRendersOnlyTheLeaderboardPanel`, which replaced the commented `#{miniOpenTTDStatus}` block `cleanup and script typing` removed - Play compiles tags inside HTML comments, so those five "Server is down :(" panels used to render on every home page); `MessagesPageTest` drives `/messages/inbox` and `/messages/outbox` and the navbar links, and sends an anonymous session to the home page; `UsersPageTest` does the same for `/profile`; `ErrorPagesTest` renders `errors/403.html`, `errors/500.html` and `errors/404.html`, and asserts the `NotFound` an unmatched url raises plus the 404 page rendered without an EntityManager |
 
+`CategoriesViewsTest` is the one suite in that row with **no counterpart on the `go-migration` branch**: its subject is
+`app/views/Categories/*` and `app/views/admin/AdminCategories/list.html`, templates of the test-only stand-in controller
+`test/controllers/Categories.java`, which the rewrite deliberately does not port. Nothing asserts those templates in Go; the
+Category rows stay covered by `ForumModelsTest` and the CRUD handler by `CrudAdminCategoriesTest`. The batch log in
+`/home/eric/.opencode/plan/MIGRATION_PLAN.md` records the drop with the rest of the deviations.
+
 ## Defects the tests pinned (application code left as it is)
 
 `app/openttd/OpenttdService.java`:

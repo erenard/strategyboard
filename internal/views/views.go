@@ -342,6 +342,32 @@ func openTTDStatusRows(status *ServerStatus) templ.Component {
 	return templ.Raw(rows)
 }
 
+// attachmentLine is one line of attachments.html. Play glues ": <description>", ", N downloads" and the
+// final "." to the text before them; templ drops a whitespace-only gap between two elements, so writing
+// the pieces as separate nodes would push each one onto the tag boundary instead. The newline the
+// template writes after each line is kept, and the parity comparator removes the whitespace runs that
+// touch a tag delimiter on both sides.
+func attachmentLine(item models.Attachment) templ.Component {
+	line := "<span class=\"icon\"><i class=\"fa-solid fa-file\"></i></span>\n"
+	line += "<a href=\"" + escape(fmt.Sprintf("/attachments/%d", item.ID)) + "\">" + escape(item.Filename) + "</a>"
+	if item.Description != "" {
+		line += ": " + escape(item.Description)
+	}
+	if item.Downloads != nil && *item.Downloads != 0 {
+		line += ", " + i18n.Plural(int64(*item.Downloads), "download")
+	}
+	line += ".\n<br/>"
+	return templ.Raw(line)
+}
+
+// scenarioCell is the scenario column of showRecentGames: the train icon, then the scenario name with
+// the space the template writes between them. templ drops that whitespace-only gap after an element, so
+// the space is part of the raw string.
+func scenarioCell(row GameRow) templ.Component {
+	return templ.Raw("<img src=\"" + escape(models.ScenarioID(row.Scenario.ID).TrainImage()) +
+		`" alt="scenarioTrain" align="middle" class="train_icon"> ` + escape(row.Scenario.Name))
+}
+
 // messagesSubtitle is the subtitle inbox.html and outbox.html set.
 func messagesSubtitle(outbox bool) string {
 	if outbox {

@@ -793,14 +793,15 @@ func seedGameForUser(t *testing.T, h *apptest.Harness, email string, points, day
 
 // seedPostForUser is BaseUsersPageTest.seedPost(): a post by the given user on the given topic. Java sets
 // subject, so the column is not NULL - the NULL subject is what a reply leaves behind.
-func seedPostForUser(t *testing.T, h *apptest.Harness, email string, topicID int64, subject, content string, days int) {
+func seedPostForUser(t *testing.T, h *apptest.Harness, email string, topicID int64, subject, content string, days int) int64 {
 	t.Helper()
 	post := models.Post{
 		TopicID: topicID, PostedByID: mustUser(t, h.Store, email).ID,
 		Subject: sql.NullString{String: subject, Valid: true}, Content: content,
 		PostedAt: daysAgo(days),
 	}
-	insert(t, h.DB, &post)
+	id := insert(t, h.DB, &post)
+	return id
 }
 
 // newUserState is the Java suite's inTransaction read after register(): "[uuid=... confirmed=false

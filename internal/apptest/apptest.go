@@ -770,6 +770,17 @@ func (h *Harness) PageCtx(username, path, controller string) *web.Ctx {
 	}
 }
 
+// NobodyCtx is viewArgs() with an empty session.username: the context of a request nobody logged in to.
+// PageCtx cannot express it, because it resolves the address to a row and fails on an unknown one - the
+// anonymous address is a real row, so clearing it is what leaves User and Connected nil.
+func (h *Harness) NobodyCtx(path, controller string) *web.Ctx {
+	h.t.Helper()
+	ctx := h.PageCtx(h.Cfg.AnonymousEmail, path, controller)
+	ctx.User = nil
+	ctx.Connected = nil
+	return ctx
+}
+
 // Render is BaseForumViewTest.renderView(): render a component with no HTTP pipeline and collapse every
 // run of whitespace, which is what markup() did to a response body. Java's args map becomes the typed
 // data struct of the component, so a branch no request can reach is exercised by building that struct:

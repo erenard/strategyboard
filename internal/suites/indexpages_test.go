@@ -134,18 +134,16 @@ func TestIndexPageAttachmentsRenderBothBranchesAndBothPluralForms(t *testing.T) 
 	if got := h.Count("fa-solid fa-file", panel); got != 3 {
 		t.Errorf("expected 3 file icons, got %d: %s", got, panel)
 	}
-	// attachments.html writes ": ${description}" and ", ${pluralize}" on the line after </a>, so Play
-	// printed no space between the tag and the colon and none before the final ".". templ emits those
-	// nodes separately, and the collapsed markup leaves one space on each side of every punctuation the
-	// template wrote between expressions, so the needles allow it; the punctuation order, the
-	// description and the two plural forms are pinned as Java pinned them.
+	// attachments.html writes ": ${description}" and ", ${pluralize}" on the same line as the link, so
+	// Play printed no space between the tag and the colon and none before the final period. The Go line
+	// is one raw string (views.attachmentLine) for the same reason, so the needles are Java's verbatim.
 	// description + downloads both truthy -> plural form
-	h.AssertMatchesRaw(`<a href="[^"]*">report\.txt</a>\s*:\s*Attachment report\s*,\s*2 downloads\s*\.<br>`, panel)
+	h.AssertMatchesRaw(`<a href="[^"]*">report\.txt</a>:\s*Attachment report,\s*2 downloads\.`, panel)
 	// description absent and downloads 0 -> both inner ifs take their false path: nothing sits between
 	// the link and the period.
-	h.AssertMatchesRaw(`<a href="[^"]*">chart\.png</a>\s*\.<br>`, panel)
+	h.AssertMatchesRaw(`<a href="[^"]*">chart\.png</a>\.`, panel)
 	// downloads truthy, description absent -> singular form
-	h.AssertMatchesRaw(`<a href="[^"]*">single\.txt</a>\s*,\s*1 download\s*\.<br>`, panel)
+	h.AssertMatchesRaw(`<a href="[^"]*">single\.txt</a>,\s*1 download\.`, panel)
 	h.AssertNotContains("0 downloads", panel)
 
 	// a news post with no attachment takes attachments' empty branch

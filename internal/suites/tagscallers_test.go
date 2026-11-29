@@ -148,8 +148,9 @@ func TestMembersIndexSkipsPagesOutsideTheWindowOfTheCurrentOne(t *testing.T) {
 // ~~~~~~~~~~~~ fixtures
 
 // seedReplyWithAttachment is Java's seedReplyWithAttachment(): a reply on topic 1 with a two-line
-// content and one attachment carrying a description and two downloads.
-func seedReplyWithAttachment(t *testing.T, h *apptest.Harness, email string) {
+// content and one attachment carrying a description and two downloads. It answers the post's id, which
+// TagsTest needs to build the #{showPost} argument.
+func seedReplyWithAttachment(t *testing.T, h *apptest.Harness, email string) int64 {
 	t.Helper()
 	author := mustUser(t, h.Store, email)
 	post := models.Post{
@@ -171,6 +172,7 @@ func seedReplyWithAttachment(t *testing.T, h *apptest.Harness, email string) {
 		PostID:       &id,
 		UserID:       &author.ID,
 	})
+	return id
 }
 
 // newQuietUser is Java's newQuietUser(): a member with no post, no topic and no game, so both #{if}
