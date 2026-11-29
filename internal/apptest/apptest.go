@@ -400,16 +400,60 @@ func (h *Harness) Errors(resp *Response) []validation.Error {
 	return out
 }
 
-// ErrorMessage is the text a field's #{error} prints: the first rejection of that field, resolved through
-// internal/i18n. Play stored the resolved text in PLAY_ERRORS; Go stores the key and resolves it here.
+// ErrorText is errorsOf(response).toString(): one entry per field, the entry written last winning,
+// because decodeCookie() fills a HashMap. #{error} shows the first rejection of a field, so a suite
+// that has to prove a second one exists (forum.Users.update()'s "Wrong password" behind
+// "Minimum size is 5") asserts through this instead.
+//
+// The value is the raw stored string - the message key for a framework check, the literal for
+// validation.addError() - with the check's variables appended after \u0001, exactly as Play writes them.
+// Java iterates a HashMap, so the order of the pairs is not reproducible; Go prints the fields in the
+// order save() first wrote them. Java's assertion is assertContains(..., toString()), so the order
+// never matters.
+func (h *Harness) ErrorText(resp *Response) string {
+	h.t.Helper()
+	order := []string{}
+	value := map[string]string{}
+	for _, err := range h.Errors(resp) {
+		if _, ok := value[err.Field]; !ok {
+			order = append(order, err.Field)
+		}
+		value[err.Field] = storedMessage(err)
+	}
+	parts := []string{}
+	for _, field := range order {
+		parts = append(parts, field+"="+value[field])
+	}
+	return "{" + strings.Join(parts, ", ") + "}"
+}
+
+// storedMessage is one PLAY_ERRORS entry's value: the message key or literal, then the check's
+// variables after \u0001 (ValidationPlugin.save() builds "key:message\u0001variable...").
+func storedMessage(err validation.Error) string {
+	out := err.Message
+	for _, variable := range err.Variables {
+		out += "\x01" + variable
+	}
+	return out
+}
+
+// CacheGet is play.cache.Cache.get(): the value a previous request stored, nil when nothing is under the
+// key. Users.signup() keeps the captcha code there, and Users.register() reads it back.
+func (h *Harness) CacheGet(key string) any { return h.Server.App.Services.Cache.Get(key) }
+
+// ErrorMessage is errorMessage(response, key): the raw message decodeCookie() kept for that field - the
+// annotation's key (validation.required), or the literal validation.addError() passed - with the
+// variables cut off at the first \u0001, as Java's value.split("\u0001", -1)[0] does. The last rejection
+// of the field wins, unlike #{error}, which prints the first. "" when the field carries none.
 func (h *Harness) ErrorMessage(resp *Response, field string) string {
 	h.t.Helper()
+	got := ""
 	for _, err := range h.Errors(resp) {
 		if err.Field == field {
-			return err.Text()
+			got = err.Message
 		}
 	}
-	return ""
+	return got
 }
 
 // SessionUsername is session.username, the anonymous address included, or "" for no session at all.
@@ -453,7 +497,8 @@ func (h *Harness) AssertHeader(resp *Response, name, want string) {
 // AssertContains checks a needle against markup, ignoring whitespace entirely: both sides are compacted
 // before the comparison. The Java suites copied needles from Play's indented templates, and templ writes
 // nested elements with no whitespace and drops the space before an inline expression ("3 posts in2
-// topics"), so the copied needles stay valid only if the whitespace is not significant. parity/golden-diff
+// topics"), so the copied needles stay valid only if the whitespace is not significant. A void element's
+// trailing slash is dropped too: Play writes <input ... />, templ writes <input ...>. parity/golden-diff
 // strips whitespace the same way, so this matches the gate's notion of equality.
 func (h *Harness) AssertContains(needle, body string) {
 	h.t.Helper()
@@ -475,6 +520,16 @@ func (h *Harness) AssertMatches(regex, body string) {
 	h.t.Helper()
 	if !regexp.MustCompile(regex).MatchString(compact(body)) {
 		h.t.Fatalf("expected to match %q\n%s", regex, excerpt(body))
+	}
+}
+
+// AssertMatchesRaw applies a regular expression to a string that is not markup. Java's assertMatches()
+// runs Pattern over the text as it is, so a regex pinned on a summary built by a helper keeps the
+// spaces between its parts - "uuid=... confirmed=false group=General" is not page output.
+func (h *Harness) AssertMatchesRaw(regex, text string) {
+	h.t.Helper()
+	if !regexp.MustCompile(regex).MatchString(text) {
+		h.t.Fatalf("expected to match %q, got %s", regex, text)
 	}
 }
 
@@ -667,7 +722,12 @@ var (
 )
 
 // compact removes every whitespace character, the comparison AssertContains performs.
-func compact(body string) string { return whitespace.ReplaceAllString(body, "") }
+func compact(body string) string {
+	// Play's templates write void elements self-closed (<input ... />); templ writes them HTML5 style
+	// (<input ...>). The slash is not part of what the assertions pin, so it disappears with the space
+	// that precedes it.
+	return strings.ReplaceAll(whitespace.ReplaceAllString(body, ""), "/>", ">")
+}
 
 func excerpt(body string) string {
 	if len(body) > 2000 {

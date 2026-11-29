@@ -8,6 +8,7 @@ package controllers
 import (
 	"time"
 
+	"strategyboard/internal/captcha"
 	"strategyboard/internal/views"
 	"strategyboard/internal/web"
 )
@@ -62,12 +63,14 @@ func Index(ctx *web.Ctx) error {
 }
 
 // Captcha is Application.captcha(String id): play.libs.Images.captcha() renders a PNG whose code is
-// kept for ten minutes under the id, which forum.Users.register() compares against.
+// kept for ten minutes under the id, which forum.Users.register() compares against. The code goes into
+// play.cache.Cache itself - Cache.set(id, code, "10mn") - so a suite that reads Cache.get(uuid) sees the
+// same value the signup form was rendered with, and register() reads it back from there.
 func Captcha(ctx *web.Ctx) error {
 	id := ctx.QueryParam("id")
-	captcha := ctx.App.Services.Captcha
-	captcha.Generate(id)
-	png, err := captcha.PNG(id)
+	code := ctx.App.Services.Captcha.Generate(id)
+	ctx.App.Services.Cache.Set(id, code, captcha.TTL)
+	png, err := ctx.App.Services.Captcha.PNG(id)
 	if err != nil {
 		return err
 	}

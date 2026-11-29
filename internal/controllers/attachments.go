@@ -22,7 +22,7 @@ func AttachmentsDownload(ctx *web.Ctx) error {
 		return err
 	}
 	attachment, err := ctx.Store.AttachmentByID(id)
-	if err404(err, "controllers: no attachment "+ctx.RouteArg("id")) != nil {
+	if err = err404(err, "controllers: no attachment "+ctx.RouteArg("id")); err != nil {
 		return err
 	}
 

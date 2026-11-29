@@ -1,11 +1,15 @@
 // forum.Users: app/controllers/forum/Users.java.
 //
-// The four actions that send a mail all end the same way in Java: Notifier.welcome()/sendPassword()
-// is called inside a try/catch, and controllers.Secure.login() or forgottenPassword() is a nested
-// action call whose auto-redirect throws a FastRuntimeException. forum.Users.login() catches Throwable,
-// so the body keeps running after the redirect has already been prepared, and the last redirect wins.
-// Play writes the flash cookie after the action finishes, so the flash of every branch is what the
-// login form shows. In Go the flash writes happen first and the single redirect is returned at the end.
+// The four actions that send a mail all end the same way in Java: Notifier.welcome()/sendPassword() is
+// called inside a try/catch, then controllers.Secure.login() or forgottenPassword() is a nested action
+// call. Play's ControllersEnhancer turns that call into a redirect, and the redirect ends the request:
+// what the caller still had to do does not run. Verified against a live server - POST /forgottenPassword
+// with a real address answers Location /login with a flash holding only success and email, so the
+// trailing flash.error("Oops ... (the email cannot be sent)") is never written; the same POST with a
+// wrong address answers Location /forgottenPassword with the kept errors. Go reproduces that by
+// returning the redirect from the branch that reaches it, and the failure branch falls through to its
+// own redirect. Flash writes made before the redirect are what the next page reads, as Play writes the
+// cookie at the end of the request.
 package controllers
 
 import (
@@ -30,6 +34,14 @@ func loginRedirect(ctx *web.Ctx) error {
 // uuidParam is the {uuid} route argument of GET /signup/{uuid} and GET /confirmation/{uuid}.
 func uuidParam(ctx *web.Ctx) string {
 	return ctx.RouteArg("uuid")
+}
+
+// captchaCode is Cache.get(uuid) as forum.Users.register() reads it: the code Application.captcha() put
+// there when it rendered the form's image. Nothing is stored under the key when the challenge expired or
+// the image was never fetched, and the empty string makes the equality check fail, as null does in Play.
+func captchaCode(ctx *web.Ctx) string {
+	code, _ := ctx.App.Services.Cache.Get(ctx.FormValue("uuid")).(string)
+	return code
 }
 
 // UsersIndex is forum.Users.index(Integer page), @Check(Profile.VIEWER).
@@ -76,7 +88,7 @@ func UsersShow(ctx *web.Ctx) error {
 		return err
 	}
 	user, err := ctx.Store.UserByID(id)
-	if err404(err, "controllers: no user "+ctx.RouteArg("id")) != nil {
+	if err = err404(err, "controllers: no user "+ctx.RouteArg("id")); err != nil {
 		return err
 	}
 
@@ -134,15 +146,15 @@ func UsersShow(ctx *web.Ctx) error {
 // as GET /confirmation/{uuid}.
 func ResendConfirmation(ctx *web.Ctx) error {
 	user, err := ctx.Store.UserByUUID(uuidParam(ctx))
-	if err404(err, "controllers: no user for uuid "+uuidParam(ctx)) != nil {
+	if err = err404(err, "controllers: no user for uuid "+uuidParam(ctx)); err != nil {
 		return err
 	}
 
 	if err := ctx.App.Services.Mail.Welcome(ctx.Request.Context(), user.Name, user.Email, user.UUID, welcomeLink(ctx, user.UUID)); err == nil {
 		ctx.Success("Please check your emails ...")
 		ctx.Put("username", user.Email)
-		// Java calls login() here; the redirect it throws is swallowed by Users.login(), and the
-		// trailing flash.error("Oops ...") runs anyway.
+		// The nested login() ends the request, so the Oops branch below is not reached.
+		return loginRedirect(ctx)
 	}
 
 	ctx.Error("Oops (the email cannot be sent)...")
@@ -173,7 +185,7 @@ func Register(ctx *web.Ctx) error {
 	// validation.equals(code, Cache.get(uuid)): Play derives the field name from the local variable
 	// (code) and the other name from the second operand, which is a method call and therefore "" - the
 	// message is overridden, so the variables never print.
-	ctx.Check(ctx.Equals("code", ctx.FormValue("code"), "", ctx.App.Services.Captcha.Code(ctx.FormValue("uuid")))).
+	ctx.Check(ctx.Equals("code", ctx.FormValue("code"), "", captchaCode(ctx))).
 		Message("Invalid code. Please type it again")
 
 	email := ctx.FormValue("email")
@@ -208,6 +220,8 @@ func Register(ctx *web.Ctx) error {
 
 	if err := ctx.App.Services.Mail.Welcome(ctx.Request.Context(), user.Name, user.Email, user.UUID, welcomeLink(ctx, user.UUID)); err == nil {
 		ctx.Success("Your account is created. Please check your emails ...")
+		// login() ends the request: the Oops line below belongs to the branch where the mail failed.
+		return loginRedirect(ctx)
 	}
 
 	ctx.Error("Oops ... (the email cannot be sent)")
@@ -218,7 +232,7 @@ func Register(ctx *web.Ctx) error {
 // as GET /signup/{uuid}.
 func ConfirmRegistration(ctx *web.Ctx) error {
 	user, err := ctx.Store.UserByUUID(uuidParam(ctx))
-	if err404(err, "controllers: no user for uuid "+uuidParam(ctx)) != nil {
+	if err = err404(err, "controllers: no user for uuid "+uuidParam(ctx)); err != nil {
 		return err
 	}
 
@@ -269,8 +283,9 @@ func SendPassword(ctx *web.Ctx) error {
 		}
 		ctx.Success("A new password has been sent to you !")
 		ctx.Put("email", user.Email)
-		// login() is nested: its redirect is swallowed, and the trailing forgottenPassword() replaces
-		// it, so the visitor lands back on the form with both flashes.
+		// login() ends the request, which is why the visitor lands on /login and never back on the
+		// form with the trailing Oops flash.
+		return loginRedirect(ctx)
 	}
 
 	ctx.Error("Oops ... (the email cannot be sent)")

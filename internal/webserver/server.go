@@ -220,10 +220,14 @@ func (s *Server) routes() {
 	s.post("/forums/:forumId/topics/:topicId/hide", "forum.Topics", auth.ProfileModerator, controllers.TopicsHide)
 	s.post("/forums/:forumId/topics/:topicId/move/:toForumId", "forum.Topics", auth.ProfileModerator, controllers.TopicsMove)
 
-	// Registration/Authentication. GET /signup is exempt (the unless list names the action "signup"),
-	// POST /signup is not: Play ran Secure.checkAccess for register.
+	// Registration/Authentication. Neither /signup request is exempt: Profile's @Before unless list names
+	// the bare actions ("signup", "login", ...), while the action of GET /signup is forum.Users.signup,
+	// so the interceptor runs and Profile.checkAccess() puts anonymous@domain.com in the session - curl
+	// against a live server shows GET /signup answering 200 with username=anonymous@domain.com in
+	// PLAY_SESSION. controllers.Profile's login/logout/authenticate exemptions come from the secure
+	// module's own @Before, which does match those actions.
 	s.open("/captcha", "Application", controllers.Captcha)
-	s.open("/signup", "forum.Users", controllers.Signup)
+	s.get("/signup", "forum.Users", auth.ProfileViewer, controllers.Signup)
 	s.post("/signup", "forum.Users", auth.ProfileViewer, controllers.Register)
 	s.get("/signup/:uuid", "forum.Users", auth.ProfileViewer, controllers.ConfirmRegistration)
 	s.get("/confirmation/:uuid", "forum.Users", auth.ProfileViewer, controllers.ResendConfirmation)
@@ -498,7 +502,7 @@ func legacyEntries(handler *crud.Handler) map[string]legacyEntry {
 	out["forum.users.index"] = checked("forum.Users", auth.ProfileViewer, controllers.UsersIndex)
 	out["forum.users.show"] = checked("forum.Users", auth.ProfileViewer, controllers.UsersShow)
 	out["forum.users.resendConfirmation"] = checked("forum.Users", auth.ProfileViewer, controllers.ResendConfirmation)
-	out["forum.users.signup"] = exempt("forum.Users", controllers.Signup)
+	out["forum.users.signup"] = checked("forum.Users", auth.ProfileViewer, controllers.Signup)
 	out["forum.users.register"] = checked("forum.Users", auth.ProfileViewer, controllers.Register)
 	out["forum.users.confirmRegistration"] = checked("forum.Users", auth.ProfileViewer, controllers.ConfirmRegistration)
 	out["forum.users.forgottenPassword"] = checked("forum.Users", auth.ProfileViewer, controllers.ForgottenPassword)

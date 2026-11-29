@@ -51,7 +51,7 @@ func routeTopic(ctx *web.Ctx) (*models.Topic, error) {
 		return nil, err
 	}
 	topic, err := ctx.Store.TopicByID(id)
-	if err404(err, "controllers: no topic "+ctx.RouteArg("topicId")) != nil {
+	if err = err404(err, "controllers: no topic "+ctx.RouteArg("topicId")); err != nil {
 		return nil, err
 	}
 	return topic, nil
@@ -150,7 +150,7 @@ func TopicsPost(ctx *web.Ctx) error {
 		return err
 	}
 	forum, err := ctx.Store.ForumByID(id)
-	if err404(err, "controllers: no forum "+ctx.RouteArg("forumId")) != nil {
+	if err = err404(err, "controllers: no forum "+ctx.RouteArg("forumId")); err != nil {
 		return err
 	}
 	if bool(forum.Locked) {
@@ -189,7 +189,7 @@ func TopicsCreate(ctx *web.Ctx) error {
 	}
 
 	forum, err := ctx.Store.ForumByID(id)
-	if err404(err, "controllers: no forum "+ctx.RouteArg("forumId")) != nil {
+	if err = err404(err, "controllers: no forum "+ctx.RouteArg("forumId")); err != nil {
 		return err
 	}
 	if bool(forum.Locked) {
@@ -327,7 +327,7 @@ func TopicsMove(ctx *web.Ctx) error {
 		return err
 	}
 	to, err := ctx.Store.ForumByID(toID)
-	if err404(err, "controllers: no forum "+ctx.RouteArg("toForumId")) != nil {
+	if err = err404(err, "controllers: no forum "+ctx.RouteArg("toForumId")); err != nil {
 		return err
 	}
 	if err := ctx.Store.MoveTopic(topic.ID, to.ID); err != nil {

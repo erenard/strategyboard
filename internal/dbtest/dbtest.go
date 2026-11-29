@@ -92,6 +92,19 @@ func Open(t *testing.T, cfg config.Config) *gorm.DB {
 			"-e \"create database %s character set utf8mb4; grant all privileges on %s.* to 'play'@'localhost'; flush privileges\"",
 			err, strings.TrimPrefix(cfg.DB, "mysql://play:play@localhost/"), strings.TrimPrefix(cfg.DB, "mysql://play:play@localhost/"))
 	}
+	// Every harness opens its own handle, and database/sql keeps a connection per idle handle: without
+	// this the suite runs against a MariaDB holding one connection per test and raises Error 1040. Cleanup
+	// registered here runs after the harness's own, so the server and the robot are stopped first.
+	t.Cleanup(func() {
+		sqlDB, err := g.DB()
+		if err != nil {
+			t.Errorf("dbtest: handle of %s: %v", cfg.DB, err)
+			return
+		}
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("dbtest: close %s: %v", cfg.DB, err)
+		}
+	})
 	return g
 }
 

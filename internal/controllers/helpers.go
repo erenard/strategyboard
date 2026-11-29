@@ -25,6 +25,9 @@ import (
 
 // err404 is notFoundIfNull(): a row that does not exist answers errors/404.html. msg is the text Play
 // passes to notFound(), which errors/404.html ignores; it is kept for the log.
+// err404 turns a missing row into Play's notFoundIfNull() answer. Callers assign through err, so the
+// result - not the lookup's ErrNotFound - is what the handler returns: returning the raw error lands on
+// the 500 page instead of the 404 page.
 func err404(err error, msg string) error {
 	if errors.Is(err, queries.ErrNotFound) {
 		return web.NotFound(msg)

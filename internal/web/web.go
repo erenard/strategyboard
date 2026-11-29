@@ -657,8 +657,12 @@ func stringify(v any) string {
 // Validation errors travel the same way. ValidationPlugin.save() writes PLAY_ERRORS only when
 // validation.keep() was called, and otherwise sends a delete header for the cookie, so the carried
 // rejections are exactly the kept ones. The message key and the check's variables travel, not the
-// resolved text: "Minimum size is 5" must still format on the page the redirect lands on. Play keeps
-// every error; the first per field is what a template prints, so only that one is stored.
+// resolved text: "Minimum size is 5" must still format on the page the redirect lands on.
+//
+// Every error is stored, not one per field: a field rejected twice keeps both entries, because #{error}
+// prints the first while play.test.FunctionalTest's assertions read the last (decodeCookie() fills a
+// HashMap, so the entry written later wins). forum.Users.update() is the case - @MinSize(5) fires
+// before the controller adds "Wrong password", and the suite checks both sides of that field.
 func (c *Ctx) Flush() {
 	values := map[string]any{}
 	for k, v := range c.FlashNow {
@@ -668,12 +672,7 @@ func (c *Ctx) Flush() {
 
 	stored := [][]string{}
 	if c.errors.Kept() {
-		seen := map[string]bool{}
 		for _, e := range c.errors.All() {
-			if seen[e.Field] {
-				continue
-			}
-			seen[e.Field] = true
 			entry := make([]string, 0, 2+len(e.Variables))
 			entry = append(entry, e.Field, e.Message)
 			entry = append(entry, e.Variables...)

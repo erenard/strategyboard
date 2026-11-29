@@ -110,7 +110,7 @@ func ForumsShow(ctx *web.Ctx) error {
 		return err
 	}
 	forum, err := ctx.Store.ForumByID(id)
-	if err404(err, "controllers: no forum "+ctx.RouteArg("forumId")) != nil {
+	if err = err404(err, "controllers: no forum "+ctx.RouteArg("forumId")); err != nil {
 		return err
 	}
 
@@ -179,7 +179,7 @@ func ForumsLock(ctx *web.Ctx) error {
 		return err
 	}
 	forum, err := ctx.Store.ForumByID(id)
-	if err404(err, "controllers: no forum "+ctx.RouteArg("forumId")) != nil {
+	if err = err404(err, "controllers: no forum "+ctx.RouteArg("forumId")); err != nil {
 		return err
 	}
 
