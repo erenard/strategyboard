@@ -229,7 +229,9 @@ func (m *Manager) Clear(s *gsessions.Session) {
 	}
 }
 
-// DropRememberMe removes the remember-me cookie from the browser.
+// DropRememberMe removes the remember-me cookie from the browser. MaxAge -1 is the only way net/http writes
+// an expiring attribute: Play's response.removeCookie sent Max-Age=0, which means the same thing, and
+// Go's cookie reader reports both as -1.
 func (m *Manager) DropRememberMe(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: "rememberme", Value: "", Path: "/", MaxAge: -1})
 }
@@ -238,14 +240,19 @@ func (m *Manager) DropRememberMe(w http.ResponseWriter) {
 // username-expiry, signed with HMAC-SHA1 over the application secret. The shape is Play's so the login
 // form's checkbox keeps working, but the key is Go's own secret encoding, so a cookie written by Play
 // is not accepted (D-15).
-func (m *Manager) RememberMe(w http.ResponseWriter, r *http.Request, username string, expiry time.Time) {
+//
+// duration is the configured secure.rememberme.duration: Play passed the same string to setCookie, which
+// derived maxAge from it, so maxAge is exactly that duration rather than what is left of it on the clock.
+// The expiry written into the payload is Unix seconds; Play's is System.currentTimeMillis() (deviation,
+// see the note in LogoutFlowTest's Go counterpart).
+func (m *Manager) RememberMe(w http.ResponseWriter, r *http.Request, username string, expiry time.Time, duration time.Duration) {
 	payload := fmt.Sprintf("%s-%d", username, expiry.Unix())
 	http.SetCookie(w, &http.Cookie{
 		Name:     "rememberme",
 		Value:    hmacSHA1(m.secret, payload) + "-" + payload,
 		Path:     "/",
 		Expires:  expiry,
-		MaxAge:   int(expiry.Sub(time.Now()).Seconds()),
+		MaxAge:   int(duration.Seconds()),
 		HttpOnly: true,
 		Secure:   SecureRequest(r),
 	})

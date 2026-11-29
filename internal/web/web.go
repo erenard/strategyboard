@@ -382,7 +382,7 @@ func (c *Ctx) Rejections() []Rejection { return c.errors.All() }
 // this request. It never raises: Play's check() wraps the lookup in a try, and the forum row was already
 // resolved by the guard, so a template check only answers true or false.
 func (c *Ctx) HasProfile(profile string) bool {
-	return c.appCheck(profile)
+	return c.appCheck(profile) == nil
 }
 
 // NotProfile is the #{secure.checkNot 'profile'} tag.
@@ -391,54 +391,63 @@ func (c *Ctx) NotProfile(profile string) bool { return !c.HasProfile(profile) }
 // IsConnected is the #{secure.isConnected} tag: Profile.Security.isConnected().
 func (c *Ctx) IsConnected() bool { return c.Connected != nil }
 
-// appCheck is Profile.Security.Security.check(profile).
-func (c *Ctx) appCheck(profile string) bool {
+// appCheck is Profile.Security.Security.check(profile). It answers nil when the profile is granted, and
+// the outcome Play raises when it is not: forbidden() for a missing grant, notFound() when the forumId
+// route argument names no forum — Play calls notFoundIfNull(forum) inside the check, and ActionInvoker
+// applies the Result thrown by a @Before interceptor, so /forums/999 is the 404 page, not the 403 one.
+//
+// A template that reads this through HasProfile sees false for the missing forum: the action of a page
+// with a forumId looks the row up itself and answers 404 before anything renders.
+func (c *Ctx) appCheck(profile string) *Result {
 	if c.User == nil {
 		// LOGGED asks only whether the address resolves; nothing resolves when nobody is logged.
-		return false
+		return Forbidden("Forbidden")
 	}
 	if profile == auth.ProfileLogged {
-		return true
+		return nil
 	}
 	if c.User.GroupID != 0 {
 		if group := c.group(); group != nil && group.Admin {
 			c.accessLevel = models.AccessAdministrate
-			return true
+			return nil
 		}
 	}
 	if profile == auth.ProfileAdministrator {
-		return false
+		return Forbidden("Forbidden")
 	}
-	level, ok := c.permissionLevel()
-	if !ok {
-		return false
+	level, outcome := c.permissionLevel()
+	if outcome != nil {
+		return outcome
 	}
-	return level >= requiredLevel(profile)
+	if level < requiredLevel(profile) {
+		return Forbidden("Forbidden")
+	}
+	return nil
 }
 
 // permissionLevel is the accessLevel of the Permission row for this request's category: forumId's
 // forum category, or Play's hardcoded Category id 2 fallback.
-func (c *Ctx) permissionLevel() (int, bool) {
+func (c *Ctx) permissionLevel() (int, *Result) {
 	if c.User == nil {
-		return 0, false
+		return 0, Forbidden("Forbidden")
 	}
 	categoryID := int64(2)
 	if c.ForumID > 0 {
 		forum, err := c.Store.ForumByID(c.ForumID)
-		if err != nil {
-			return 0, false
+		if errors.Is(err, queries.ErrNotFound) || forum == nil {
+			return 0, NotFound("controllers: no forum " + strconv.FormatInt(c.ForumID, 10))
 		}
-		if forum == nil {
-			return 0, false
+		if err != nil {
+			return 0, Forbidden("Forbidden")
 		}
 		categoryID = forum.CategoryID
 	}
 	permission, err := c.Store.PermissionFor(c.User.GroupID, categoryID)
 	if err != nil || permission == nil {
-		return 0, false
+		return 0, nil
 	}
 	c.accessLevel = permission.AccessLevel
-	return permission.AccessLevel, true
+	return permission.AccessLevel, nil
 }
 
 func (c *Ctx) group() *models.UserGroup {
@@ -575,7 +584,8 @@ func (a *App) NewCtxFor(r *http.Request, controller string) *Ctx {
 }
 
 // checkProfiles runs Secure.checkAccess's per-profile loop. Profile.Security.check() resolves the
-// address with User.findByEmail and fails closed when the lookup itself fails.
+// address with User.findByEmail and fails closed when the lookup itself fails; a forumId route argument
+// naming no forum raises notFoundIfNull from inside the check, which Play applies as the 404 page.
 func (a *App) checkProfiles(ctx *Ctx, profiles []string) *Result {
 	if len(profiles) == 0 {
 		// @Check(LOGGED)
@@ -585,8 +595,8 @@ func (a *App) checkProfiles(ctx *Ctx, profiles []string) *Result {
 		return nil
 	}
 	for _, profile := range profiles {
-		if !ctx.appCheck(profile) {
-			return Forbidden("Forbidden")
+		if outcome := ctx.appCheck(profile); outcome != nil {
+			return outcome
 		}
 	}
 	return nil

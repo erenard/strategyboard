@@ -21,16 +21,20 @@ import (
 
 // SecureLogin is controllers.Secure.login(), reached as GET /login.
 //
-// A rememberme cookie signed with this app's secret logs the visitor straight in; an expired one goes
-// through logout(), whose redirect wins because logout() throws it (Java) and returns it (here), so the
-// login form is never rendered. An unsigned cookie is ignored and the form is shown.
+// A rememberme cookie signed with this app's secret logs the visitor straight in; an expired one answers
+// the nested logout() call, which is only the redirect to /logout - logout() never runs. An unsigned
+// cookie is ignored and the form is shown, and a cookie whose timestamp is not a number raises, as
+// Long.parseLong does in Java.
 func SecureLogin(ctx *web.Ctx) error {
 	username, expired, signed, err := rememberCookie(ctx)
 	if err != nil {
 		return err
 	}
 	if expired {
-		return SecureLogout(ctx)
+		// logout() is a nested action call: ControllersEnhancer turns it into redirect("Secure.logout"),
+		// so logout()'s body never runs - the session is untouched, the cookie is not dropped, the uuid is
+		// not cleared, and no flash is written. LogoutFlowTest pins 302 /logout with an empty flash.
+		return web.Redirect("/logout")
 	}
 	if signed {
 		auth.SetUsername(ctx.Session, username)
@@ -65,8 +69,8 @@ func SecureAuthenticate(ctx *web.Ctx) error {
 
 	auth.SetUsername(ctx.Session, username)
 	if rememberFormValue(ctx.FormValue("remember")) {
-		expiry := ctx.App.Now().Add(time.Duration(ctx.App.Config.RememberMeDays) * 24 * time.Hour)
-		ctx.App.Auth.RememberMe(ctx.Echo.Response(), ctx.Request, username, expiry)
+		duration := time.Duration(ctx.App.Config.RememberMeDays) * 24 * time.Hour
+		ctx.App.Auth.RememberMe(ctx.Echo.Response(), ctx.Request, username, ctx.App.Now().Add(duration), duration)
 	}
 
 	return redirectToOriginalURL(ctx)
@@ -121,11 +125,13 @@ func securityAuthenticate(ctx *web.Ctx, username, password string) (bool, error)
 		return false, nil
 	}
 	if !user.Confirmed {
-		// The confirmation link is regenerated so the visitor can ask for another one.
+		// Java writes both flash values here: the detail above the fields, and the regenerated uuid the
+		// resend link is built from.
 		user.UUID = auth.UUID()
 		if err := ctx.Store.SaveUser(user); err != nil {
 			return false, err
 		}
+		ctx.Put("errorDetail", "This account is not confirmed")
 		ctx.Put("notconfirmed", user.UUID)
 		return false, nil
 	}

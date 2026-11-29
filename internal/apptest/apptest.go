@@ -18,6 +18,7 @@
 package apptest
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,6 +32,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/a-h/templ"
 	gsessions "github.com/gorilla/sessions"
 	"gorm.io/gorm"
 
@@ -184,6 +186,28 @@ func (h *Harness) GetFrom(path, referer string) *Response {
 		req.Header.Set("referer", referer)
 	}
 	return h.round(req, path)
+}
+
+// GetWithCookie performs a GET carrying exactly one cookie, the counterpart of LogoutFlowTest's
+// requestWithCookie(). ClearCookies() must have run first: the client's jar adds the cookies it holds to
+// the header too, and Play's request carried only the one it built.
+func (h *Harness) GetWithCookie(path, name, value string) *Response {
+	h.t.Helper()
+	req, err := http.NewRequest(http.MethodGet, h.URL(path), nil)
+	if err != nil {
+		h.t.Fatalf("apptest: %s: %v", path, err)
+	}
+	req.Header.Set("Cookie", name+"="+value)
+	return h.round(req, path)
+}
+
+// RememberCookie builds a rememberme value the way auth.Manager.RememberMe writes it: HMAC-SHA1 over the
+// payload "username-expiry", then "-" and the payload. Java's expiry is System.currentTimeMillis(), so its
+// payload is 13 digits; Go writes Unix seconds, so its payload is 10 (deviation, see logoutflow_test.go).
+func (h *Harness) RememberCookie(username string, expiry time.Time) string {
+	h.t.Helper()
+	payload := fmt.Sprintf("%s-%d", username, expiry.Unix())
+	return h.Server.App.Auth.Sign(payload) + "-" + payload
 }
 
 // Post performs a form POST with the CSRF token of the last page that carried one.
@@ -440,6 +464,11 @@ func storedMessage(err validation.Error) string {
 // CacheGet is play.cache.Cache.get(): the value a previous request stored, nil when nothing is under the
 // key. Users.signup() keeps the captcha code there, and Users.register() reads it back.
 func (h *Harness) CacheGet(key string) any { return h.Server.App.Services.Cache.Get(key) }
+
+// ClearCache is play.cache.Cache.clear(). openttd.Scores.show() caches playerScores_<period>_<page> for
+// 5s, so the leaderboard suites clear it before every request: otherwise a list cached by an earlier
+// request is served to the next one and the rows the test just seeded are invisible.
+func (h *Harness) ClearCache() { h.Server.App.Services.Cache.Clear() }
 
 // ErrorMessage is errorMessage(response, key): the raw message decodeCookie() kept for that field - the
 // annotation's key (validation.required), or the literal validation.addError() passed - with the
@@ -711,14 +740,61 @@ func (h *Harness) ActionButtons(body string) []string {
 	return buttons
 }
 
+// ~~~~~~~~~~~~ direct rendering
+//
+// PageCtx is BaseForumViewTest.viewArgs(): the renderArgs a template gets when it is rendered outside
+// the route table. Java built a bare Http.Request and a Scope.Session holding username, then set
+// connectedUser from User.findByEmail; Security.connected() filters the anonymous address, so that
+// address leaves Connected nil exactly as a request would. Echo stays nil, which makes RequestPath()
+// read the bare request - the path #{pagination} links against - and Param() answer "".
+func (h *Harness) PageCtx(username, path, controller string) *web.Ctx {
+	h.t.Helper()
+	user, err := h.Store.UserByEmail(username)
+	if err != nil {
+		h.t.Fatalf("user %s: %v", username, err)
+	}
+	connected := user
+	if user != nil && user.Email == h.Cfg.AnonymousEmail {
+		connected = nil
+	}
+	return &web.Ctx{
+		App:        h.Server.App,
+		Store:      h.Store,
+		Request:    httptest.NewRequest("GET", path, nil),
+		User:       user,
+		Connected:  connected,
+		PageSize:   h.Server.App.Config.PageSize,
+		Controller: controller,
+		Flash:      map[string]string{},
+		FlashNow:   map[string]string{},
+	}
+}
+
+// Render is BaseForumViewTest.renderView(): render a component with no HTTP pipeline and collapse every
+// run of whitespace, which is what markup() did to a response body. Java's args map becomes the typed
+// data struct of the component, so a branch no request can reach is exercised by building that struct:
+// a nil LastPost is topic.lastPost == null.
+func (h *Harness) Render(component templ.Component) string {
+	h.t.Helper()
+	var buffer strings.Builder
+	if err := component.Render(context.Background(), &buffer); err != nil {
+		h.t.Fatalf("render: %v", err)
+	}
+	return string(whitespace.ReplaceAllString(buffer.String(), " "))
+}
+
 // ~~~~~~~~~~~~ patterns
 
 var (
-	whitespace    = regexp.MustCompile(`\s+`)
-	tbodyPattern  = regexp.MustCompile(`<tbody>(.*?)</tbody>`)
-	rowPattern    = regexp.MustCompile(`<tr>(.*?)</tr>`)
+	whitespace   = regexp.MustCompile(`\s+`)
+	tbodyPattern = regexp.MustCompile(`<tbody>(.*?)</tbody>`)
+	rowPattern   = regexp.MustCompile(`<tr>(.*?)</tr>`)
+	// Java's actionButtons reads <form action="..." method="POST"> <button ...>. The Go forms carry the
+	// CSRF hidden input first (D-2), which is not part of what the assertions pin, so it is skipped. The
+	// input is written self-closed, as csrfField emits it.
 	buttonPattern = regexp.MustCompile(`<a class="button is-(?:info|danger)" href="([^"]*)">([^<]*)</a>` +
-		`|<form action="([^"]*)" method="POST"[^>]*>\s*<button class="button is-(?:info|danger)" type="submit">([^<]*)</button>`)
+		`|<form action="([^"]*)" method="POST"[^>]*>\s*(?:<input type="hidden" name="[^"]*" value="[^"]*"\/?>\s*)?` +
+		`<button class="button is-(?:info|danger)" type="submit">([^<]*)</button>`)
 )
 
 // compact removes every whitespace character, the comparison AssertContains performs.
