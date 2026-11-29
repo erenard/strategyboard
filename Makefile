@@ -10,7 +10,7 @@ ENV     ?= /home/eric/www/tools/env.sh
 BIN     ?= bin/strategyboard
 LDFLAGS := -s -w
 
-.PHONY: all gen vet test build gamescript parity staging install nginx-test check clean
+.PHONY: all gen vet test build gamescript parity staging install nginx-test boot-test check clean
 
 all: gen vet test build
 
@@ -56,6 +56,12 @@ staging:
 # bound in this container, so the script derives a copy listening on :8090/:8443 (see its header).
 nginx-test:
 	bash deploy/nginx-test.sh
+
+# The unit's behaviour without systemd (offline in this container): launches the installed binary as ExecStart
+# does and checks startup, the admin round trip, goroutine growth, RSS, and a clean SIGTERM. Needs a gameserver
+# behind SB_ADMIN_PORT (4977) and SB_CONF - on this box /tmp/opencode/stg-go.conf.
+boot-test:
+	SB_CONF=$(or $(SB_CONF),/tmp/opencode/stg-go.conf) bash deploy/boot-test.sh
 
 # Deployment layout (run as root): the binary, then the unit. It does not write /etc/strategyboard.conf
 # or /etc/strategyboard.env - those carry the secret key and the gameserver password and are never

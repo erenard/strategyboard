@@ -35,28 +35,64 @@ sql "insert into User(email,passwordHash,name,uuid,active,confirmed,group_id) va
 
 "$BIN" --conf "$CONF" > "$LOG" 2>&1 &
 PID=$!
-sleep 3
-echo "start:     pid=$PID $(curl -s "$BASE/healthz") rss=$(rss "$PID")"
+
+fails=0
+# check <label> <want> <got> <why>: one line per expectation, FAIL lines decide the exit code.
+check() {
+	if [ "$2" = "$3" ]; then
+		printf 'ok    %-14s %s\n' "$1" "$3"
+	else
+		printf 'FAIL  %-14s got %s want %s - %s\n' "$1" "$3" "$2" "$4"
+		fails=$((fails + 1))
+	fi
+}
+
+# /healthz answers "ok goroutines=<n>". Waiting for it turns a failed startup into one clear failure instead
+# of a cascade of 000 responses: a missing or unreadable config file exits before the port is bound.
+IDLE=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+	IDLE=$(curl -s "$BASE/healthz")
+	[ "${IDLE#ok }" != "" ] && break
+	sleep 1
+done
+if [ -z "${IDLE#ok }" ]; then
+	printf 'FAIL  start          no /healthz answer\n'
+	tail -3 "$LOG"
+	sql "delete from User where email='golden@example.com'"
+	exit 1
+fi
+echo "start:     pid=$PID $IDLE rss=$(rss "$PID")"
 
 TOKEN=$(csrf "$BASE/login")
-curl -s -b "$JAR" -c "$JAR" --data-urlencode "username=golden@example.com" \
+check "login" 302 "$(curl -s -b "$JAR" -c "$JAR" --data-urlencode "username=golden@example.com" \
   --data-urlencode "password=secret" --data-urlencode "authenticity_token=$TOKEN" \
-  -o /dev/null -w 'login -> %{http_code}\n' "$BASE/login"
+  -o /dev/null -w '%{http_code}' "$BASE/login")" "form login over plain http needs no Origin"
 TOKEN=$(csrf "$BASE/openttd")
-curl -s -b "$JAR" -c "$JAR" --data-urlencode "authenticity_token=$TOKEN" \
-  -o /dev/null -w 'POST /openttd/start/3 -> %{http_code}\n' "$BASE/openttd/start/3"
+BEFORE=$(grep -c 'has connected' "$SERVER_LOG" 2>/dev/null)
+check "start/3" 302 "$(curl -s -b "$JAR" -c "$JAR" --data-urlencode "authenticity_token=$TOKEN" \
+  -o /dev/null -w '%{http_code}' "$BASE/openttd/start/3")" "the robot opens the admin port and runs the gamescript"
 sleep 8
-echo "connected: $(curl -s "$BASE/healthz") rss=$(rss "$PID") admin-tcp=$(ss -tnp state established 2>/dev/null | grep -c "pid=$PID")"
+LIVE=$(curl -s "$BASE/healthz")
+echo "connected: $LIVE rss=$(rss "$PID") admin-tcp=$(ss -tnp state established 2>/dev/null | grep -c "pid=$PID")"
+check "game connected" 1 "$(( $(grep -c 'has connected' "$SERVER_LOG" 2>/dev/null) - BEFORE ))" "the gameserver logged the admin connection"
+check "goroutines grow" yes "$( [ "${LIVE##*goroutines=}" -gt "${IDLE##*goroutines=}" ] && echo yes || echo no )" \
+  "a scenario adds its admin and gamescript goroutines"
 
 kill -TERM "$PID"
 sleep 4
 wait "$PID"
-echo "exit=$?"
+check "sigterm exit" 0 "$?" "robot connections close first, then the HTTP server drains"
 tail -3 "$LOG"
-echo "gameserver disconnects: $(grep -c 'has disconnected' "$SERVER_LOG")"
 ss -ltn 2>/dev/null | grep ":${BASE##*:}" || echo "port released"
+check "port released" "" "$(ss -ltn 2>/dev/null | grep ":${BASE##*:}")" "the listener must be gone after shutdown"
 
 sql "delete from User where email='golden@example.com'"
+
+# Expected noise: com.openttd's Socket logger reports "write tcp ...: use of closed network connection" when a
+# rule ticks once after shutdown() closed the socket, which Java logged the same way at JVM exit.
+echo "socket log lines: $(grep -c 'ERROR Socket' "$LOG")"
+if [ "$fails" -gt 0 ]; then echo "$fails check(s) failed"; exit 1; fi
+echo "all checks passed"
 
 # Two lines are expected, not failures:
 #  - "ERROR Socket: write tcp ...: use of closed network connection" comes from com.openttd's Socket

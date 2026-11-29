@@ -48,7 +48,8 @@ with a 10 s budget, so `systemctl stop` finishes long before `TimeoutStopSec` (2
 `/healthz` answers `ok goroutines=<n>`, which is what the staging gate used to show that a start/stop cycle
 leaves no orphan connections.
 
-    bash deploy/boot-test.sh   # process-level version of `systemctl start` + `systemctl stop`
+    make boot-test      # process-level version of `systemctl start` + `systemctl stop`
+    make nginx-test     # nginx -t plus the proxy checks, on derived unprivileged ports
 
 This container runs systemd offline (distrobox without `--init`), so the unit cannot be started with systemctl.
 `deploy/boot-test.sh` launches the installed binary exactly as `ExecStart` does - same flags, same config file,
