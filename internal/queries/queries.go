@@ -245,9 +245,13 @@ func (s *Store) topicPost(topicID int64, direction string) (*models.Post, error)
 }
 
 // TopicFirstPost carries the subject a page titles the topic with.
-func (s *Store) TopicFirstPost(topicID int64) (*models.Post, error) { return s.topicPost(topicID, "ASC") }
+func (s *Store) TopicFirstPost(topicID int64) (*models.Post, error) {
+	return s.topicPost(topicID, "ASC")
+}
 
-func (s *Store) TopicLastPost(topicID int64) (*models.Post, error) { return s.topicPost(topicID, "DESC") }
+func (s *Store) TopicLastPost(topicID int64) (*models.Post, error) {
+	return s.topicPost(topicID, "DESC")
+}
 
 // IncTopicViews is Topics.show()'s topic.views += 1; Play needed an explicit save() for it, so the
 // increment is a statement here rather than a field mutation.
@@ -454,7 +458,7 @@ func (s *Store) CreateUser(email, passwordHash, name string, groupID int64) (*mo
 // SaveUser is user.save() after a field mutation: Play's Hibernate session flushed every field of the
 // row, so all six mutable columns are written here. uuid goes back as NULL when it is empty, which is
 // what user.uuid = null does (the 1215 rows of the production dump that never logged in read back NULL,
-// not '').
+// not ”).
 func (s *Store) SaveUser(user *models.User) error {
 	uuid := any(user.UUID)
 	if user.UUID == "" {
@@ -487,7 +491,7 @@ func (s *Store) UsersActive(page, pageSize int) ([]models.User, error) {
 
 func (s *Store) CountActiveUsers() (int64, error) {
 	var n int64
-	err := s.g.Raw("SELECT COUNT(*) FROM ("+activeUsersSQL+") t").Scan(&n).Error
+	err := s.g.Raw("SELECT COUNT(*) FROM (" + activeUsersSQL + ") t").Scan(&n).Error
 	return n, err
 }
 
@@ -676,9 +680,9 @@ func (s *Store) BestGamesForScenario(scenarioID int64) ([]BestPlayedGame, error)
 // achivement/presenceRatio truncated to an integer, exactly as the HQL cast did.
 func (s *Store) PlayerScores(from, to time.Time, page, pageSize int) ([]models.PlayerScore, error) {
 	type row struct {
-		Points    sql.NullInt64   `gorm:"column:points"`
-		GameCount int64           `gorm:"column:games"`
-		Player    models.User     `gorm:"embedded"`
+		Points    sql.NullInt64 `gorm:"column:points"`
+		GameCount int64         `gorm:"column:games"`
+		Player    models.User   `gorm:"embedded"`
 	}
 	q := `
 		SELECT CAST(SUM(s.achivement / s.presenceRatio) AS SIGNED) AS points,
@@ -769,11 +773,10 @@ func (s *Store) CreatePlayedGame(scenarioID int64, begin, end time.Time) (*model
 // typo, achivement.
 func (s *Store) CreatePlayedGameScore(gameID, userID int64, achievement, presenceRatio float64) error {
 	score := models.PlayedGameScore{
-		PlayedGameID:   gameID,
-		UserID:         userID,
-		Achivement:     achievement,
-		PresenceRatio:  presenceRatio,
+		PlayedGameID:  gameID,
+		UserID:        userID,
+		Achivement:    achievement,
+		PresenceRatio: presenceRatio,
 	}
 	return s.g.Create(&score).Error
 }
-

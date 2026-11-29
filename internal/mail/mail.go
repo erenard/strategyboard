@@ -49,9 +49,9 @@ type Sender interface {
 // Mock keeps the messages in memory instead of sending them, which is what dev and the tests need.
 // Play's mock system also logged the message; the log line is not reproduced.
 type Mock struct {
-	mu     sync.Mutex
-	sent   []Message
-	Sleep  time.Duration // Play awaits the send Future; a mock resolves immediately.
+	mu    sync.Mutex
+	sent  []Message
+	Sleep time.Duration // Play awaits the send Future; a mock resolves immediately.
 }
 
 func NewMock() *Mock { return &Mock{} }
@@ -147,10 +147,10 @@ func headers(m Message) []byte {
 // sender, "Strategy Board Notifier" as its name, "Do not reply" for the reply-to, and "New users notice"
 // for the recipient's name.
 type Notifier struct {
-	Sender  Sender
-	From    string
-	FromName string
-	ReplyTo string
+	Sender      Sender
+	From        string
+	FromName    string
+	ReplyTo     string
 	ReplyToName string
 }
 

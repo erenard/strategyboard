@@ -160,12 +160,12 @@ func ForumsShow(ctx *web.Ctx) error {
 	}
 
 	return web.Render(views.ForumShowPage(views.ForumShowData{
-		Ctx:         ctx,
-		Forum:       *forum,
-		Posts:       postsCount,
-		Topics:      topicsCount,
+		Ctx:          ctx,
+		Forum:        *forum,
+		Posts:        postsCount,
+		Topics:       topicsCount,
 		TopicsOnPage: onPage,
-		Page:        page,
+		Page:         page,
 	}))
 }
 

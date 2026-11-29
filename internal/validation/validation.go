@@ -140,9 +140,9 @@ func (v *Errors) Kept() bool { return v.keep }
 // Message() and Key() are the .message("...") / .key("...") chains that override the check's default
 // message and field name.
 type Result struct {
-	v    *Errors
-	err  *Error
-	ok   bool
+	v   *Errors
+	err *Error
+	ok  bool
 }
 
 // Message is ValidationResult.message(): replaces the error's message key. It does nothing when the

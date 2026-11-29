@@ -75,8 +75,8 @@ type Field struct {
 // Entity is CRUD.ObjectType: the admin controller name, the entity it edits, and its field list.
 type Entity struct {
 	// Name is type.name (the controller class's simple name), ModelName the entity's simple name.
-	Name       string
-	ModelName  string
+	Name           string
+	ModelName      string
 	ControllerName string
 	// Table is the Pascal table name of the entity.
 	Table string
@@ -108,9 +108,9 @@ type Object struct {
 // newObject is CRUD.blank()'s "constructor.newInstance()": defaults only, no id.
 func (e *Entity) newObject() *Object {
 	object := &Object{
-		Text:  map[string]string{},
-		Bool:  map[string]bool{},
-		Key:   map[string]int64{},
+		Text: map[string]string{},
+		Bool: map[string]bool{},
+		Key:  map[string]int64{},
 	}
 	object.Text["id"] = ""
 	for _, f := range e.Fields {
@@ -239,20 +239,20 @@ func (h *Handler) List(ctx *web.Ctx, entity *Entity) error {
 	}
 	base := "/admin/" + entity.ControllerName
 	return web.Render(views.CrudListPage(views.CrudListData{
-		Ctx:          ctx,
-		TypeName:     entity.Name,
-		ModelName:    entity.ModelName,
-		ListHref:     base,
-		Search:       search,
-		Columns:      entity.ListFields,
-		OrderBy:      orderBy,
-		Order:        order,
-		Rows:         rows,
-		Count:        count,
-		Total:        total,
-		Page:         page,
-		PageSize:     h.PageSize,
-		NewHref:      base + "/new",
+		Ctx:       ctx,
+		TypeName:  entity.Name,
+		ModelName: entity.ModelName,
+		ListHref:  base,
+		Search:    search,
+		Columns:   entity.ListFields,
+		OrderBy:   orderBy,
+		Order:     order,
+		Rows:      rows,
+		Count:     count,
+		Total:     total,
+		Page:      page,
+		PageSize:  h.PageSize,
+		NewHref:   base + "/new",
 	}))
 }
 

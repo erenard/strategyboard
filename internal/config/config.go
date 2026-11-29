@@ -23,20 +23,20 @@ import (
 
 // Defaults reproduce the values Play falls back to in the code (getProperty(key, default)).
 const (
-	defaultAppName          = "StrategyBoard"
-	defaultPort             = 9000
-	defaultPageSize         = 10
-	defaultAttachmentsPath  = "/home/eric/www/upload"
-	defaultFrameworkID      = "dev"
-	defaultMailFrom         = "root@strategyboard.net"
-	defaultMailFromName     = "Strategy Board Notifier"
-	defaultReplyToName      = "Do not reply"
-	defaultDBPoolSize       = 30
-	defaultSessionName      = "strategyboard_session"
-	defaultCrudPageSize     = 30
-	defaultRememberMeDays   = 30
-	defaultAdminPortBase    = 3977
-	empty                   = ""
+	defaultAppName         = "StrategyBoard"
+	defaultPort            = 9000
+	defaultPageSize        = 10
+	defaultAttachmentsPath = "/home/eric/www/upload"
+	defaultFrameworkID     = "dev"
+	defaultMailFrom        = "root@strategyboard.net"
+	defaultMailFromName    = "Strategy Board Notifier"
+	defaultReplyToName     = "Do not reply"
+	defaultDBPoolSize      = 30
+	defaultSessionName     = "strategyboard_session"
+	defaultCrudPageSize    = 30
+	defaultRememberMeDays  = 30
+	defaultAdminPortBase   = 3977
+	empty                  = ""
 )
 
 // Config is everything the handlers and the robot supervisor need.
@@ -66,12 +66,12 @@ type Config struct {
 	AdminPortBase int
 
 	// DB is the connection string: Play's mysql://user:pass@host/database, or a Go DSN.
-	DB string
+	DB         string
 	DBPoolSize int
 
 	// MailSMTP is mail.smtp: "mock" keeps messages in memory (dev/test), anything else is an
 	// SMTP host:port.
-	MailSMTP string
+	MailSMTP     string
 	MailFrom     string
 	MailFromName string
 	ReplyToName  string
@@ -118,21 +118,21 @@ func Load(path, frameworkID string) (Config, error) {
 	}
 
 	c := Config{
-		FrameworkID:      frameworkID,
-		ApplicationName:  defaultAppName,
-		Port:             defaultPort,
-		AnonymousEmail:   empty,
-		PageSize:         defaultPageSize,
-		AttachmentsPath:  defaultAttachmentsPath,
-		MailSMTP:         "mock",
-		MailFrom:         defaultMailFrom,
-		MailFromName:     defaultMailFromName,
-		ReplyToName:      defaultReplyToName,
-		DBPoolSize:       defaultDBPoolSize,
-		SessionName:      defaultSessionName,
-		CrudPageSize:     defaultCrudPageSize,
-		RememberMeDays:   defaultRememberMeDays,
-		AdminPortBase:    defaultAdminPortBase,
+		FrameworkID:     frameworkID,
+		ApplicationName: defaultAppName,
+		Port:            defaultPort,
+		AnonymousEmail:  empty,
+		PageSize:        defaultPageSize,
+		AttachmentsPath: defaultAttachmentsPath,
+		MailSMTP:        "mock",
+		MailFrom:        defaultMailFrom,
+		MailFromName:    defaultMailFromName,
+		ReplyToName:     defaultReplyToName,
+		DBPoolSize:      defaultDBPoolSize,
+		SessionName:     defaultSessionName,
+		CrudPageSize:    defaultCrudPageSize,
+		RememberMeDays:  defaultRememberMeDays,
+		AdminPortBase:   defaultAdminPortBase,
 	}
 	if frameworkID == "" {
 		c.FrameworkID = defaultFrameworkID

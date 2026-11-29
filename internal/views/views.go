@@ -36,22 +36,22 @@ type Poster struct {
 
 // LastPost is forum.lastPost / topic.lastPost: the cell the forum and topic lists render.
 type LastPost struct {
-	PostedAt    time.Time
-	Poster      Poster
-	TopicID     int64
-	TopicPosts  int64
-	ForumID     int64
+	PostedAt   time.Time
+	Poster     Poster
+	TopicID    int64
+	TopicPosts int64
+	ForumID    int64
 }
 
 // ForumRow is one row of the category table in forum.Forums.index().
 type ForumRow struct {
-	Forum             models.Forum
-	Posts             int64
-	Topics            int64
-	VisiblePosts      int64
-	VisibleTopics     int64
-	LastPost          *LastPost
-	FullCounts        bool
+	Forum         models.Forum
+	Posts         int64
+	Topics        int64
+	VisiblePosts  int64
+	VisibleTopics int64
+	LastPost      *LastPost
+	FullCounts    bool
 }
 
 // CategoryRow is #{list items:categories, as:'category'}: a category and its forums.
@@ -62,16 +62,16 @@ type CategoryRow struct {
 
 // TopicRow is one row of the topic table in forum.Forums.show(). The label is the first post's subject.
 type TopicRow struct {
-	Topic      models.Topic
-	Subject    string
-	Posts      int64
-	LastPost   *LastPost
+	Topic    models.Topic
+	Subject  string
+	Posts    int64
+	LastPost *LastPost
 }
 
 // PostRow is #{showPost post /}: a post, its author and its attachments.
 type PostRow struct {
-	Post        models.Post
-	Poster      Poster
+	Post   models.Post
+	Poster Poster
 	// PosterPosts is postedBy.postsCount, the number #{pluralize} prints next to the author's name.
 	PosterPosts int64
 	Attachments []models.Attachment
@@ -93,10 +93,10 @@ type MessageRow struct {
 
 // UserRow is one row of forum/Users/index.html.
 type UserRow struct {
-	User    models.User
-	Topics  int64
-	Posts   int64
-	Games   int64
+	User   models.User
+	Topics int64
+	Posts  int64
+	Games  int64
 }
 
 // GameRow is one row of showRecentGames: a finished game with its scenario and winner.
@@ -137,32 +137,32 @@ type NewsData struct {
 
 // ForumsIndexData is forum.Forums.index().
 type ForumsIndexData struct {
-	Ctx         *web.Ctx
-	Categories  []CategoryRow
-	Posts       int64
-	Topics      int64
+	Ctx        *web.Ctx
+	Categories []CategoryRow
+	Posts      int64
+	Topics     int64
 }
 
 // ForumShowData is forum.Forums.show().
 type ForumShowData struct {
-	Ctx      *web.Ctx
-	Forum    models.Forum
-	Posts    int64
-	Topics   int64
+	Ctx          *web.Ctx
+	Forum        models.Forum
+	Posts        int64
+	Topics       int64
 	TopicsOnPage []TopicRow
-	Page     int
+	Page         int
 }
 
 // TopicShowData is forum.Topics.show().
 type TopicShowData struct {
-	Ctx    *web.Ctx
-	Topic  models.Topic
-	Forum  models.Forum
+	Ctx     *web.Ctx
+	Topic   models.Topic
+	Forum   models.Forum
 	Subject string
-	Posts  int64
-	Voices int64
-	OnPage []PostRow
-	Page   int
+	Posts   int64
+	Voices  int64
+	OnPage  []PostRow
+	Page    int
 }
 
 // TopicPostData is forum.Topics.post(): the new-topic form.
@@ -272,7 +272,7 @@ func date(t time.Time) templ.Component { return templ.Raw(i18n.Date(t)) }
 
 func plural(size int64, word string) templ.Component { return templ.Raw(i18n.Plural(size, word)) }
 
-// navbarClass is Play's `class="navbar-item${request?.controller == 'X' ? ' is-active' : ''}"`.
+// navbarClass is Play's `class="navbar-item${request?.controller == 'X' ? ' is-active' : ”}"`.
 // Forums is highlighted for forum.Forums and forum.Topics, as main.html does.
 func navbarClass(ctx *web.Ctx, controllers ...string) string {
 	class := "navbar-item"
@@ -303,7 +303,9 @@ func userHref(id int64) string { return fmt.Sprintf("/users/%d", id) }
 func forumHref(id int64) string { return fmt.Sprintf("/forums/%d", id) }
 
 // topicHref is @{forum.Topics.show(forumId, topicId)}.
-func topicHref(forumID, topicID int64) string { return fmt.Sprintf("/forums/%d/topics/%d", forumID, topicID) }
+func topicHref(forumID, topicID int64) string {
+	return fmt.Sprintf("/forums/%d/topics/%d", forumID, topicID)
+}
 
 // topicPageHref is @{forum.Topics.show(forumId, topicId, page)}, the "view" and "last page" links.
 func topicPageHref(forumID, topicID int64, page int) string {
@@ -404,4 +406,3 @@ func pageVisible(i, nbPages, page int) bool {
 func paginationHref(ctx *web.Ctx, i int) string {
 	return ctx.RequestPath() + "?page=" + strconv.Itoa(i)
 }
-

@@ -21,10 +21,10 @@ func TestLoadAssignsPlaysIds(t *testing.T) {
 		"Category":  {"moderatorsCategory": 1, "mainCategory": 2},
 		"Permission": {"postMain": 1, "moderateMain": 2, "postModerators": 3, "viewModerators": 4,
 			"viewAnonymous": 5},
-		"User":   {"admin": 1, "modo": 2, "bob": 3, "anonymous": 4},
-		"Forum":  {"mainForum1": 1, "mainForum2": 2, "modoForum1": 3, "modoForum2": 4, "homePage": 5},
-		"Topic":  {"t1": 1, "t2": 2, "t3": 3, "news1": 4, "news2": 5},
-		"Post":   {"p1": 1, "p2": 2, "p3": 3, "p4": 4, "p5": 5, "p6": 6},
+		"User":  {"admin": 1, "modo": 2, "bob": 3, "anonymous": 4},
+		"Forum": {"mainForum1": 1, "mainForum2": 2, "modoForum1": 3, "modoForum2": 4, "homePage": 5},
+		"Topic": {"t1": 1, "t2": 2, "t3": 3, "news1": 4, "news2": 5},
+		"Post":  {"p1": 1, "p2": 2, "p3": 3, "p4": 4, "p5": 5, "p6": 6},
 	}
 	for table, aliases := range want {
 		for alias, id := range aliases {

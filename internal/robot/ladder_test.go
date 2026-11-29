@@ -2,14 +2,14 @@
 // writes and the connection lifecycle, driven the way the game director drives them - packets on an
 // admin connection - against a real database. Two tests, because the two halves need different servers:
 //
-//   SB_LADDER=1 go test ./internal/robot/                                   # both, fake server + live server
-//   SB_LADDER=1 SB_LADDER_CONF=/tmp/opencode/ladder-go.conf go test ./internal/robot/
+//	SB_LADDER=1 go test ./internal/robot/                                   # both, fake server + live server
+//	SB_LADDER=1 SB_LADDER_CONF=/tmp/opencode/ladder-go.conf go test ./internal/robot/
 //
 // Without SB_LADDER=1 both skip, like the library's integration suites skip when no admin port listens.
 // The live half additionally needs a dedicated server, started from this repository's own config and
 // with no `-t`, because the protocol suite pins the cfg's 1950 start year:
 //
-//   openttd -D -d 9,console=1,sprite=0,grf=0,sl=0 -c openttd/openttd.cfg -x
+//	openttd -D -d 9,console=1,sprite=0,grf=0,sl=0 -c openttd/openttd.cfg -x
 //
 // Why the round trip runs on the scripted fake server rather than the real one: chat that arrives on an
 // admin connection is not relayed to admin connections as a ChatEvent - OpenTTD sends it as a console
@@ -321,7 +321,7 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 	await(t, "the goal announcement", 15*time.Second, func() bool {
 		return sentChatContains(fake, "Goal ***")
 	})
-	fake.Send(chatPacket(clientID + 1, "$end"))
+	fake.Send(chatPacket(clientID+1, "$end"))
 	settle()
 	if sentChatContains(fake, "Game ending now !") {
 		t.Errorf("a $end from a client nobody logged in as ended the game")

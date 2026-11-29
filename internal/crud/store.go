@@ -222,7 +222,7 @@ func (h *Handler) insert(entity *Entity, values Values) (int64, error) {
 	}
 	var id int64
 	err := h.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("INSERT INTO " + entity.Table + " SET " + strings.Join(set, ", "), args...).Error; err != nil {
+		if err := tx.Exec("INSERT INTO "+entity.Table+" SET "+strings.Join(set, ", "), args...).Error; err != nil {
 			return err
 		}
 		return tx.Raw("SELECT LAST_INSERT_ID()").Scan(&id).Error

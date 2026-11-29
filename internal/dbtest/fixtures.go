@@ -99,19 +99,19 @@ func (s *Seed) ids(table string) map[string]int64 {
 
 // Group, Category, User, Forum, Topic, Post, ... are the ids Play assigned to the named fixtures, so a
 // suite can address /forums/1 or /users/3 the way the Java one does.
-func (s *Seed) Group(t *testing.T, alias string) int64 { return s.alias(t, "UserGroup", alias) }
-func (s *Seed) Category(t *testing.T, alias string) int64 { return s.alias(t, "Category", alias) }
+func (s *Seed) Group(t *testing.T, alias string) int64      { return s.alias(t, "UserGroup", alias) }
+func (s *Seed) Category(t *testing.T, alias string) int64   { return s.alias(t, "Category", alias) }
 func (s *Seed) Permission(t *testing.T, alias string) int64 { return s.alias(t, "Permission", alias) }
-func (s *Seed) User(t *testing.T, alias string) int64 { return s.alias(t, "User", alias) }
-func (s *Seed) Forum(t *testing.T, alias string) int64 { return s.alias(t, "Forum", alias) }
-func (s *Seed) Topic(t *testing.T, alias string) int64 { return s.alias(t, "Topic", alias) }
-func (s *Seed) Post(t *testing.T, alias string) int64 { return s.alias(t, "Post", alias) }
-func (s *Seed) Message(t *testing.T, alias string) int64 { return s.alias(t, "Message", alias) }
+func (s *Seed) User(t *testing.T, alias string) int64       { return s.alias(t, "User", alias) }
+func (s *Seed) Forum(t *testing.T, alias string) int64      { return s.alias(t, "Forum", alias) }
+func (s *Seed) Topic(t *testing.T, alias string) int64      { return s.alias(t, "Topic", alias) }
+func (s *Seed) Post(t *testing.T, alias string) int64       { return s.alias(t, "Post", alias) }
+func (s *Seed) Message(t *testing.T, alias string) int64    { return s.alias(t, "Message", alias) }
 func (s *Seed) Attachment(t *testing.T, alias string) int64 { return s.alias(t, "Attachment", alias) }
-func (s *Seed) Game(t *testing.T, alias string) int64 { return s.alias(t, "Game", alias) }
-func (s *Seed) Scenario(t *testing.T, alias string) int64 { return s.alias(t, "Scenario", alias) }
+func (s *Seed) Game(t *testing.T, alias string) int64       { return s.alias(t, "Game", alias) }
+func (s *Seed) Scenario(t *testing.T, alias string) int64   { return s.alias(t, "Scenario", alias) }
 func (s *Seed) PlayedGame(t *testing.T, alias string) int64 { return s.alias(t, "PlayedGame", alias) }
-func (s *Seed) Score(t *testing.T, alias string) int64 { return s.alias(t, "PlayedGameScore", alias) }
+func (s *Seed) Score(t *testing.T, alias string) int64      { return s.alias(t, "PlayedGameScore", alias) }
 
 func (s *Seed) alias(t *testing.T, table, name string) int64 {
 	t.Helper()

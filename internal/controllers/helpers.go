@@ -159,13 +159,13 @@ func postRow(ctx *web.Ctx, post models.Post, showTopic bool) (views.PostRow, err
 		return views.PostRow{}, err
 	}
 	row := views.PostRow{
-		Post:        post,
-		Poster:      poster,
-		PosterPosts: posts,
-		Attachments: attachments,
-		TopicID:     post.TopicID,
+		Post:         post,
+		Poster:       poster,
+		PosterPosts:  posts,
+		Attachments:  attachments,
+		TopicID:      post.TopicID,
 		TopicSubject: post.Subject.String,
-		ShowTopic:   showTopic,
+		ShowTopic:    showTopic,
 	}
 	if !showTopic {
 		return row, nil

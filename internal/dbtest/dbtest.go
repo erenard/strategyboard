@@ -57,24 +57,24 @@ func Config(t *testing.T, attachmentsDir string) config.Config {
 		name = DefaultDB
 	}
 	return config.Config{
-		FrameworkID:       "test",
-		ApplicationName:   "StrategyBoard",
-		Secret:            Secret,
-		Port:              0, // httptest binds its own port
-		AnonymousEmail:    "anonymous@domain.com",
-		PageSize:          10,
-		AttachmentsPath:   attachmentsDir,
-		OpenttdPassword:   "test",
-		AdminPortBase:     4977,
-		DB:                fmt.Sprintf("mysql://play:play@localhost/%s", name),
-		DBPoolSize:        5,
-		MailSMTP:          "mock",
-		MailFrom:          "root@strategyboard.net",
-		MailFromName:      "Strategy Board Notifier",
-		ReplyToName:       "Do not reply",
-		SessionName:       "strategyboard_session",
-		CrudPageSize:      30,
-		RememberMeDays:    30,
+		FrameworkID:     "test",
+		ApplicationName: "StrategyBoard",
+		Secret:          Secret,
+		Port:            0, // httptest binds its own port
+		AnonymousEmail:  "anonymous@domain.com",
+		PageSize:        10,
+		AttachmentsPath: attachmentsDir,
+		OpenttdPassword: "test",
+		AdminPortBase:   4977,
+		DB:              fmt.Sprintf("mysql://play:play@localhost/%s", name),
+		DBPoolSize:      5,
+		MailSMTP:        "mock",
+		MailFrom:        "root@strategyboard.net",
+		MailFromName:    "Strategy Board Notifier",
+		ReplyToName:     "Do not reply",
+		SessionName:     "strategyboard_session",
+		CrudPageSize:    30,
+		RememberMeDays:  30,
 	}
 }
 

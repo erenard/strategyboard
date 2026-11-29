@@ -56,9 +56,9 @@ const (
 
 // UserGroup names, from models/forum/UserGroup.java.
 const (
-	GroupNameAnonymous     = "Anonymous"
-	GroupNameGeneral       = "General"
-	GroupNameModerators    = "Moderators"
+	GroupNameAnonymous      = "Anonymous"
+	GroupNameGeneral        = "General"
+	GroupNameModerators     = "Moderators"
 	GroupNameAdministrators = "Admin"
 )
 
@@ -133,13 +133,13 @@ func (g Game) String() string { return g.Name }
 // Message is a private message between two users. The column is from_id, but "from" is a reserved
 // word in SQL, so every query aliases the table (see internal/queries).
 type Message struct {
-	ID       int64     `gorm:"column:id;primaryKey"`
-	Subject  string    `gorm:"column:subject"`
-	Content  string    `gorm:"column:content"`
-	At       time.Time `gorm:"column:at"`
-	Readed   Bit       `gorm:"column:readed"`
-	FromID   int64     `gorm:"column:from_id"`
-	ToID     int64     `gorm:"column:to_id"`
+	ID      int64     `gorm:"column:id;primaryKey"`
+	Subject string    `gorm:"column:subject"`
+	Content string    `gorm:"column:content"`
+	At      time.Time `gorm:"column:at"`
+	Readed  Bit       `gorm:"column:readed"`
+	FromID  int64     `gorm:"column:from_id"`
+	ToID    int64     `gorm:"column:to_id"`
 }
 
 func (Message) TableName() string { return "Message" }
@@ -149,7 +149,7 @@ func (m Message) String() string { return m.Subject }
 // Permission is one row per (group, category): the access level a user group has in a category.
 type Permission struct {
 	ID          int64 `gorm:"column:id;primaryKey"`
-	AccessLevel int `gorm:"column:accessLevel"`
+	AccessLevel int   `gorm:"column:accessLevel"`
 	CategoryID  int64 `gorm:"column:category_id"`
 	GroupID     int64 `gorm:"column:group_id"`
 }
@@ -196,11 +196,11 @@ type Post struct {
 	// column stays NULL and #{showPost ...} prints an empty topic line ("Home Page - "). sql.NullString
 	// reads NULL as "" and writes NULL back, which string cannot do either way.
 	Subject    sql.NullString `gorm:"column:subject"`
-	Content    string     `gorm:"column:content"`
-	PostedAt   time.Time  `gorm:"column:postedAt"`
-	EditedAt   *time.Time `gorm:"column:editedAt"` // NULL for the 87 posts never edited
-	PostedByID int64      `gorm:"column:postedBy_id"`
-	TopicID    int64      `gorm:"column:topic_id"`
+	Content    string         `gorm:"column:content"`
+	PostedAt   time.Time      `gorm:"column:postedAt"`
+	EditedAt   *time.Time     `gorm:"column:editedAt"` // NULL for the 87 posts never edited
+	PostedByID int64          `gorm:"column:postedBy_id"`
+	TopicID    int64          `gorm:"column:topic_id"`
 }
 
 func (Post) TableName() string { return "Post" }
@@ -266,11 +266,11 @@ func (id ScenarioID) TrainImage() string {
 
 // Topic is models.forum.Topic: only a flag set, a view counter and its forum.
 type Topic struct {
-	ID       int64  `gorm:"column:id;primaryKey"`
-	Views    int32  `gorm:"column:views"`
-	Hidden   Bit    `gorm:"column:hidden"`
-	Locked   Bit    `gorm:"column:locked"`
-	ForumID  int64  `gorm:"column:forum_id"`
+	ID      int64 `gorm:"column:id;primaryKey"`
+	Views   int32 `gorm:"column:views"`
+	Hidden  Bit   `gorm:"column:hidden"`
+	Locked  Bit   `gorm:"column:locked"`
+	ForumID int64 `gorm:"column:forum_id"`
 }
 
 func (Topic) TableName() string { return "Topic" }

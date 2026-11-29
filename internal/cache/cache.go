@@ -27,8 +27,8 @@ type Cache struct {
 }
 
 type entry struct {
-	value    any
-	expires  time.Time
+	value   any
+	expires time.Time
 }
 
 // New builds an empty cache.

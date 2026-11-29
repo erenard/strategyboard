@@ -80,7 +80,7 @@ type CrudListData struct {
 	Page  int
 	// PageSize is crud.pageSize.
 	PageSize int
-	NewHref string
+	NewHref  string
 }
 
 // CrudChoice is one option of a relation or enum field.
@@ -114,7 +114,7 @@ type CrudFieldView struct {
 	Checked bool
 	// Choices fills relation and enum selects. Required relations print (Please select a value),
 	// optional ones print (None).
-	Choices []CrudChoice
+	Choices  []CrudChoice
 	Required bool
 	// Multiple is a to-many relation: the select carries multiple="yes" and a preceding empty hidden
 	// input, and prints no (None) option.
