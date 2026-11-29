@@ -244,10 +244,43 @@ func (h *Handler) update(entity *Entity, id int64, values Values) error {
 	return h.DB.Exec("UPDATE "+entity.Table+" SET "+strings.Join(set, ", ")+" WHERE id = ?", args...).Error
 }
 
-// delete is object._delete(). A foreign key pointing at the row raises, which CRUD.delete() catches
+// DeleteRow is object._delete(). A foreign key pointing at the row raises, which CRUD.delete() catches
 // and turns into flash.error.
-func (h *Handler) delete(entity *Entity, id int64) error {
-	return h.DB.Exec("DELETE FROM "+entity.Table+" WHERE id = ?", id).Error
+//
+// cascadeSteps mirrors the CascadeType.ALL chains the entities declare, because the legacy schema has no
+// ON DELETE CASCADE: Forum.topics, Topic.posts, Category.forums and UserGroup.users have to be removed by
+// hand, deepest first, exactly as Hibernate orders the statements of one cascade. The whole cascade runs
+// in one transaction, so a refused parent rolls the children back too: Play's transaction is
+// rollback-only after the failed flush, and its suites assert that nothing is left removed.
+func (h *Handler) DeleteRow(entity *Entity, id int64) error {
+	return h.DB.Transaction(func(tx *gorm.DB) error {
+		for _, statement := range cascadeSteps[entity.Table] {
+			if err := tx.Exec(statement, id).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Exec("DELETE FROM "+entity.Table+" WHERE id = ?", id).Error
+	})
+}
+
+// cascadeSteps is the child tables of one entity, in the order their DELETEs are issued. The placeholder
+// is the id of the row being removed.
+var cascadeSteps = map[string][]string{
+	"Forum": {
+		"DELETE FROM Post WHERE topic_id IN (SELECT id FROM Topic WHERE forum_id = ?)",
+		"DELETE FROM Topic WHERE forum_id = ?",
+	},
+	"Topic": {
+		"DELETE FROM Post WHERE topic_id = ?",
+	},
+	"Category": {
+		"DELETE FROM Post WHERE topic_id IN (SELECT id FROM Topic WHERE forum_id IN (SELECT id FROM Forum WHERE category_id = ?))",
+		"DELETE FROM Topic WHERE forum_id IN (SELECT id FROM Forum WHERE category_id = ?)",
+		"DELETE FROM Forum WHERE category_id = ?",
+	},
+	"UserGroup": {
+		"DELETE FROM User WHERE group_id = ?",
+	},
 }
 
 // postedSet turns the form into "column = ?" assignments. A field whose parameter was never posted is

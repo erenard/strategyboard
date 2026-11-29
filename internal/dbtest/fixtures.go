@@ -128,6 +128,9 @@ func (s *Seed) alias(t *testing.T, table, name string) int64 {
 // each model type in turn.
 func insert(t *testing.T, g *gorm.DB, row any, alias string, into map[string]int64) int64 {
 	t.Helper()
+	if reflect.ValueOf(row).Kind() != reflect.Ptr {
+		t.Fatalf("dbtest: insert %s(%s): pass a pointer, GORM writes the primary key into the row", alias, reflect.TypeOf(row).Name())
+	}
 	if err := g.Create(row).Error; err != nil {
 		t.Fatalf("dbtest: insert %s(%s): %v", reflect.TypeOf(row).Elem().Name(), alias, err)
 	}
@@ -364,8 +367,11 @@ func LoadAttachments(t *testing.T, g *gorm.DB, s *Seed) {
 	// @Check(REPLYER), but its route has no forumId argument, so Profile.Security.check() falls back to
 	// Category 2 (Main Category), where the General group has reply permission.
 	modoTopic := insert(t, g, &models.Topic{ForumID: s.Forums["modoForum1"]}, "modoTopic", s.Topics)
-	modoPost := insert(t, g, post("Moderators topic", "First post of the moderators topic.", "2024-01-05",
-		s.Users["modo"], modoTopic), "modoPost", s.Posts)
+	// insert needs a pointer: GORM writes the primary key back into the row, so a value handed to it is
+	// unaddressable and panics inside reflect.
+	modoPostRow := post("Moderators topic", "First post of the moderators topic.", "2024-01-05",
+		s.Users["modo"], modoTopic)
+	modoPost := insert(t, g, &modoPostRow, "modoPost", s.Posts)
 
 	// 5: the attachment in that view-only forum.
 	attachment("viewOnlyForum", "view-only.txt", "probe-report.txt", "text/plain", "", 0, 12, "2024-01-05", modoPost, s.Users["bob"])

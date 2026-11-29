@@ -11,6 +11,10 @@
 // The schema is schema.sql, extracted from the production dump without its rows: no dump file, no Play,
 // and no jpa.ddl. MariaDB does not let the play user create a database, so the scratch database must
 // exist once per machine; Open says which command to run.
+//
+// Every package that uses it shares the one database, so the test binaries must not run at the same time
+// (make test passes -p 1): Reset drops and recreates the tables, which lands on the suite that is
+// mid-Load in another process.
 package dbtest
 
 import (

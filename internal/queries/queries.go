@@ -272,14 +272,13 @@ func (s *Store) MoveTopic(topicID, toForumID int64) error {
 	return s.g.Model(models.Topic{}).Where("id = ?", topicID).UpdateColumn("forum_id", toForumID).Error
 }
 
-// DeleteTopic removes the topic. The FKs from Post and Attachment are cascade-free in the legacy
-// schema, so the posts go first: Play's topic.delete() relied on Hibernate's CascadeType.ALL on the
-// posts collection.
+// DeleteTopic removes the topic. The FKs from Post and Attachment are cascade-free in the legacy schema,
+// so the posts go first: Play's topic.delete() relied on Hibernate's CascadeType.ALL on the posts
+// collection. The attachments of those posts are deliberately not removed - Attachment.post is a plain
+// @ManyToOne with no cascade, so Hibernate refused through Attachment.post_id and Play answered 500, and
+// a topic carrying an attachment is still undeletable here.
 func (s *Store) DeleteTopic(topicID int64) error {
 	return s.g.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Raw("DELETE FROM Attachment WHERE post_id IN (SELECT id FROM Post WHERE topic_id = ?)", topicID).Error; err != nil {
-			return err
-		}
 		if err := tx.Where("topic_id = ?", topicID).Delete(&models.Post{}).Error; err != nil {
 			return err
 		}

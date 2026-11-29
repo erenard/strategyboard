@@ -54,6 +54,7 @@ type Harness struct {
 	t      *testing.T
 	Server *webserver.Server
 	DB     *gorm.DB
+	Store  *queries.Store
 	Seed   *dbtest.Seed
 	Cfg    config.Config
 
@@ -107,7 +108,7 @@ func New(t *testing.T) *Harness {
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	return &Harness{
-		t: t, Server: server, DB: g, Seed: dbtest.Load(t, g), Cfg: cfg,
+		t: t, Server: server, DB: g, Store: store, Seed: dbtest.Load(t, g), Cfg: cfg,
 		Attachments: dir, Mail: sender, Supervisor: supervisor, client: client, baseURL: httpServer.URL,
 	}
 }

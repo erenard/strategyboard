@@ -332,7 +332,7 @@ func (h *Handler) Delete(ctx *web.Ctx, entity *Entity, id int64) error {
 	if object == nil {
 		return web.NotFound("No object found for id " + strconv.FormatInt(id, 10))
 	}
-	if err := h.delete(entity, id); err != nil {
+	if err := h.DeleteRow(entity, id); err != nil {
 		ctx.Error(i18n.T("crud.delete.error", entity.ModelName))
 		return web.Redirect("/admin/" + entity.ControllerName + "/" + strconv.FormatInt(id, 10))
 	}

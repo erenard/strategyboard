@@ -78,6 +78,20 @@ library, nested module), `internal/views/*.templ`, `parity/`, `deploy/`, `Makefi
   joined one — `OpenttdClientHandler` is only referenced from a commented-out line in `OpenttdService`).
   `TestLiveServerConnectionAndDegradation` covers the live half: connection, published state, a refused port, the
   gameserver dying (`SB_LADDER_SERVER_PID`), and goroutines returning to baseline.
+- **`crud.Handler.DeleteRow` replays Hibernate's cascades by hand.** The legacy schema has no
+  `ON DELETE CASCADE`: `Forum.topics`, `Topic.posts`, `Category.forums` and `UserGroup.users` are removed by
+  the statements in `cascadeSteps`, deepest first, inside one transaction — so a parent a foreign key refuses
+  rolls the children back too, which is what Play's rollback-only transaction did. `queries.DeleteTopic` does
+  **not** remove the attachments of those posts: `Attachment.post` is a plain `@ManyToOne` with no cascade, so
+  MariaDB refuses through `Attachment.post_id` and a topic carrying an attachment stays undeletable (Play
+  answered 500, Go answers the 404 page).
+- **`make test` runs `go test -p 1`.** `internal/dbtest` and `internal/suites` share the one scratch database
+  (`dbtest.DefaultDB`, `www_test`), whose tables `Reset` drops and recreates; a second package rebuilding the
+  schema while another is mid-`Load` raises Error 1050 and desyncs the ids the assertions pin.
+- **`dbtest.insert` needs a pointer.** GORM writes the primary key back into the row, so passing a struct
+  value panics inside `reflect` (`SetInt using unaddressable value`); the helper now fails with that message
+  instead. The fixture dates inherit the machine's zone from the MySQL driver, so a January fixture date reads
+  back as `01:00:00` — the same skew Play printed — while `Unix()` still carries the instant the fixture meant.
 - **Graceful shutdown waits for an in-flight `saveGame()`.** The rule writes the leaderboard rows on the robot's
   own goroutine, so SIGTERM can land between the `PlayedGame` row and its score rows; `Supervisor.Stop()` closes
   the connections, `AwaitPendingWrites(5s)` waits for the writes, and `Startup()` is refused afterwards. Play's
