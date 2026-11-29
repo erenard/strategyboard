@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	gsessions "github.com/gorilla/sessions"
 	"github.com/a-h/templ"
+	gsessions "github.com/gorilla/sessions"
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
 
@@ -52,11 +52,11 @@ const (
 
 // Result is the outcome of one request.
 type Result struct {
-	Kind      ResultKind
-	Status    int
-	Location  string
-	Component templ.Component
-	Body      []byte
+	Kind        ResultKind
+	Status      int
+	Location    string
+	Component   templ.Component
+	Body        []byte
 	ContentType string
 	// Message is the text Play passes to forbidden(msg) / notFound(msg). errors/403.html and
 	// errors/404.html ignore it; it is kept for the log.
@@ -136,11 +136,11 @@ type Services struct {
 
 // App is the dependency set every action reads: the Play app held these as statics.
 type App struct {
-	Config config.Config
-	DB     *gorm.DB
-	Store  *queries.Store
-	Auth   *auth.Manager
-	Pages  Pages
+	Config   config.Config
+	DB       *gorm.DB
+	Store    *queries.Store
+	Auth     *auth.Manager
+	Pages    Pages
 	Services Services
 
 	// Now is the clock the views read for Date.since(). Tests substitute a fixed instant so the
@@ -497,6 +497,10 @@ func (a *App) HandlerFunc(act Action) echo.HandlerFunc {
 			// which is what turns /forums into 200 and /forums/1 into 403 instead of a login page.
 			if !auth.HasUsername(ctx.Session) && e.Request().Method == http.MethodGet && asksViewer(act.Profiles) {
 				auth.SetUsername(ctx.Session, a.Config.AnonymousEmail)
+				// The lookup runs after the address is in the session, which is how Profile.Security.check()
+				// resolves it: with the production anonymous.email (empty) it finds the Anonymous row by its
+				// empty email column, and with %test.anonymous.email it finds the fixture's anonymous row.
+				ctx.User = a.userByEmail(auth.Username(ctx.Session))
 			}
 			if !auth.HasUsername(ctx.Session) {
 				// Secure.checkAccess(): no session at all. login() is a public static void action of
