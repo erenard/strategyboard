@@ -19,6 +19,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Defaults reproduce the values Play falls back to in the code (getProperty(key, default)).
@@ -86,6 +87,12 @@ type Config struct {
 
 	// RememberMeDays is secure.rememberme.duration: how long a rememberme cookie stays valid.
 	RememberMeDays int
+
+	// Now pins the clock the app reads, as an RFC3339 instant. It is a gate knob (SB_NOW), not a Play key:
+	// the leaderboard windows are [now - 1 month, now), so replaying a golden captured at an instant needs
+	// that instant, not whatever the wall clock says afterwards. Empty means the real clock, and a value
+	// that does not parse is ignored rather than fatal: a mistyped knob must not take a gate down.
+	Now string
 }
 
 // Load reads a configuration file, applies the framework id's keys, then the environment.
@@ -200,6 +207,8 @@ func (c *Config) apply(key, value string) {
 		if n, err := strconv.Atoi(value); err == nil {
 			c.RememberMeDays = n
 		}
+	case "now":
+		c.Now = value
 	}
 }
 
@@ -242,6 +251,16 @@ func qualified(key string) (id, name string, ok bool) {
 		return "", "", false
 	}
 	return id, name, true
+}
+
+// Clock returns the function the application reads the time with: the pinned instant when Now parses,
+// the real clock otherwise. Play has no such knob - it calls System.currentTimeMillis() - so this exists
+// only so a gate can replay an oracle captured at a known instant.
+func (c Config) Clock() func() time.Time {
+	if instant, err := time.Parse(time.RFC3339, c.Now); err == nil {
+		return func() time.Time { return instant }
+	}
+	return time.Now
 }
 
 // DSN is the go-sql-driver connection string for DB. Play's mysql://user:pass@host/database form is

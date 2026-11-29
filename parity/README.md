@@ -73,10 +73,18 @@ cannot match the oracle: the oracle was captured with no server behind Play and 
 staging renders the live game's map, dates, companies and revision. The admin round trip itself is the staging
 acceptance, checked separately: start/stop over the real admin protocol, and `/healthz` reporting goroutines.
 
+The leaderboard is a function of the clock, not only of the rows: `getLastMonthPlayerScores()` reads
+`[now - 1 month, now)`. The oracle is a snapshot of that window, so replaying it needs the instant it was taken,
+and a live clock drifts a game out of the window minutes after the capture - the totals of `/`, `/scores` and
+`/scores/exportCSV` then differ while nothing in the database moved. `staging.sh` exports `SB_NOW` (an RFC3339
+instant, `2026-11-29T06:34:34+01:00`, the time `capture-play.sh` wrote `test/golden/`), which `config.Config.Clock`
+turns into the app's clock. `parity.sh` needs no knob: Play and Go read their clocks in the same minute there.
+
     . /home/eric/www/tools/env.sh && make staging
 
-Knobs: `SB_DUMP` (dump path), `SB_SCRATCH`, `SB_PLAY_OUT`, `SB_GO_OUT`, `SB_SQL_DB`, `SB_STAGING`, `PLAY_BASE`,
-`GO_BASE`, `SB_BIN`, `SB_GO_CONF`.
+Knobs: `SB_DUMP` (dump path), `SB_SCRATCH`, `SB_PLAY_OUT`, `SB_GO_OUT`, `SB_SQL_DB`, `SB_STAGING`, `SB_NOW`,
+`PLAY_BASE`, `GO_BASE`, `SB_BIN`, `SB_GO_CONF`. `make staging` builds the binary first, and `SB_BIN` defaults to
+it rather than to the installed one, so the gate always exercises the tree it is run from.
 
 The database knob is `SB_SQL_DB`, not `SB_DB`: `SB_<KEY>` is how the binary overrides a config key, so `SB_DB`
 would reach `db` and a bare database name is not a valid DSN (`invalid DSN: missing the slash separating the

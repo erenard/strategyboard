@@ -52,7 +52,7 @@ parity:
 # The same gate against the staging binary and scratch database (www_staging). Play keeps serving production,
 # so the oracle is the committed test/golden/ instead of a fresh capture. staging.sh starts the staging binary
 # on :8081 when nothing is listening there, and stops it again on exit.
-staging:
+staging: build
 	bash parity/staging.sh
 
 # The nginx front-end: nginx -t on deploy/nginx.conf plus 20 checks driven through the proxy - pages, the

@@ -143,8 +143,10 @@ type App struct {
 	Pages    Pages
 	Services Services
 
-	// Now is the clock the views read for Date.since(). Tests substitute a fixed instant so the
-	// "16 years ago" cells stay deterministic.
+	// Now is the clock the views read for Date.since(), and the instant the leaderboard windows are built
+	// around - Java reads System.currentTimeMillis() for both. Tests substitute a fixed instant so the
+	// "16 years ago" cells stay deterministic, and SB_NOW pins it for a gate replaying a golden captured at
+	// an instant (config.Config.Clock).
 	Now func() time.Time
 }
 
@@ -157,7 +159,7 @@ func New(cfg config.Config, g *gorm.DB, manager *auth.Manager, pages Pages, serv
 		Auth:     manager,
 		Pages:    pages,
 		Services: services,
-		Now:      time.Now,
+		Now:      cfg.Clock(),
 	}
 }
 
