@@ -35,6 +35,7 @@ const (
 	defaultSessionName      = "strategyboard_session"
 	defaultCrudPageSize     = 30
 	defaultRememberMeDays   = 30
+	defaultAdminPortBase    = 3977
 	empty                   = ""
 )
 
@@ -58,6 +59,11 @@ type Config struct {
 
 	// OpenttdPassword is the admin password of the dedicated servers (was openttd.password).
 	OpenttdPassword string
+
+	// AdminPortBase is the first of the five admin ports the robot connects to: 3977 in production,
+	// with +100 per entry (Artic 3977, Desertic 4077, HighSpeed 4177, Steam 4277, Toyland 4377). Staging
+	// sets 4977 so the Go robot never opens a port Play's robot still holds before the cutover.
+	AdminPortBase int
 
 	// DB is the connection string: Play's mysql://user:pass@host/database, or a Go DSN.
 	DB string
@@ -124,6 +130,9 @@ func Load(path, frameworkID string) (Config, error) {
 		ReplyToName:      defaultReplyToName,
 		DBPoolSize:       defaultDBPoolSize,
 		SessionName:      defaultSessionName,
+		CrudPageSize:     defaultCrudPageSize,
+		RememberMeDays:   defaultRememberMeDays,
+		AdminPortBase:    defaultAdminPortBase,
 	}
 	if frameworkID == "" {
 		c.FrameworkID = defaultFrameworkID
@@ -163,6 +172,10 @@ func (c *Config) apply(key, value string) {
 		c.AttachmentsPath = value
 	case "openttd.password":
 		c.OpenttdPassword = value
+	case "openttd.adminport.base":
+		if n, err := strconv.Atoi(value); err == nil {
+			c.AdminPortBase = n
+		}
 	case "db":
 		c.DB = value
 	case "db.pool.maxSize":

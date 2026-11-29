@@ -6,6 +6,9 @@ set -u
 BASE=${GO_BASE:-http://localhost:9001}
 OUT=${SB_GO_OUT:-/tmp/opencode/go-out}
 SCRATCH=${SB_SCRATCH:-/tmp/opencode}
+# The database the logged-in captures insert their throwaway admin row into. Staging runs against
+# www_staging so a gate never writes to the database Play serves.
+DB=${SB_DB:-www}
 mkdir -p "$OUT"
 JAR=$SCRATCH/go-cookies.txt
 rm -f "$JAR"
@@ -72,7 +75,7 @@ cap openttd-start-get       /openttd/start/3
 cap openttd-stop-get        /openttd/stop/3
 
 # Logged-in captures against the same throwaway admin row golden.sh inserts.
-mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp www -e \
+mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp "$DB" -e \
   "insert into User(email,passwordHash,name,uuid,active,confirmed,group_id) values('golden@example.com','5ebe2294ecd0e0f08eab7690d2a6ee69','GoldenAdmin','GO01',b'1',b'1',1)" >/dev/null 2>&1
 rm -f "$JAR"
 # gorilla/csrf checks every POST, so the login needs the token the form renders; Play had none. The
@@ -102,4 +105,4 @@ cap messages-outbox-logged  /messages/outbox
 cap scores-export-logged    /scores/exportCSV
 cap openttd-logged          /openttd
 cap attachments-logged      /attachments/1
-mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp www -e "delete from User where email='golden@example.com'" >/dev/null 2>&1
+mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp "$DB" -e "delete from User where email='golden@example.com'" >/dev/null 2>&1

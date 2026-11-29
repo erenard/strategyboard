@@ -27,6 +27,7 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -89,6 +90,9 @@ func main() {
 		log.Printf("strategyboard: schema %s", fingerprint)
 	}
 
+	// The admin ports come from the configuration: production 3977..4377, staging 4977..5377 so the Go
+	// robot never opens a port Play's robot still holds (Phase 5 step 5).
+	robot.SetAdminPortBase(cfg.AdminPortBase)
 	supervisor := robot.NewSupervisor(cfg.OpenttdPassword, queries.New(g))
 
 	// The CSRF rejection reads the app's pages, so the closure is built before the app exists and reads
@@ -371,8 +375,11 @@ func (s *server) routes() {
 	})
 
 	// Go-only: systemd and nginx probe it. Play had nothing equivalent.
+	// Health probe for nginx and systemd. The goroutine count is there for the staging gate: the robot
+	// opens one connection and a few listener goroutines per scenario, so a start/stop cycle must bring
+	// the number back to where it was (migration plan, Phase 5 step 3).
 	s.echo.GET("/healthz", func(c echo.Context) error {
-		return c.String(http.StatusOK, "ok\n")
+		return c.String(http.StatusOK, fmt.Sprintf("ok goroutines=%d\n", runtime.NumGoroutine()))
 	})
 
 	// Catch all: * /{controller} and * /{controller}/{action}.

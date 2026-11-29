@@ -7,6 +7,9 @@ BASE=${PLAY_BASE:-http://localhost:9000}
 # The oracle by default; parity.sh points it at a scratch directory so a verification run never dirties
 # the committed goldens.
 OUT=${SB_PLAY_OUT:-$REPO/test/golden}
+# The database the logged-in captures insert their throwaway admin row into. Staging runs against
+# www_staging so a gate never writes to the database Play serves.
+DB=${SB_DB:-www}
 SCRATCH=${SB_SCRATCH:-/tmp/opencode}
 mkdir -p "$OUT"
 JAR=$SCRATCH/golden-cookies.txt
@@ -75,7 +78,7 @@ cap openttd-stop-get        /openttd/stop/3
 
 # logged-in captures against a throwaway admin row, deleted afterwards: the dump has no account whose
 # password is known, and the dev DB keeps the production hashes.
-mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp www -e \
+mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp "$DB" -e \
   "insert into User(email,passwordHash,name,uuid,active,confirmed,group_id) values('golden@example.com','5ebe2294ecd0e0f08eab7690d2a6ee69','GoldenAdmin','GO01',b'1',b'1',1)" >/dev/null 2>&1
 rm -f "$JAR"
 curl -s -b "$JAR" -c "$JAR" -d 'username=golden@example.com&password=secret&remember=false' "$BASE/login" -o /dev/null
@@ -101,4 +104,4 @@ cap messages-outbox-logged  /messages/outbox
 cap scores-export-logged    /scores/exportCSV
 cap openttd-logged          /openttd
 cap attachments-logged      /attachments/1
-mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp www -e "delete from User where email='golden@example.com'" >/dev/null 2>&1
+mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp "$DB" -e "delete from User where email='golden@example.com'" >/dev/null 2>&1

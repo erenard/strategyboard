@@ -33,19 +33,31 @@ type RobotConfiguration struct {
 	ScenarioID int64
 }
 
-// The five entries, in the Java declaration order: ARTIC, DESERTIC, HIGH_SPEED, STEAM, TOYLAND.
-var (
-	Artic     = RobotConfiguration{AdminPort: 3977, ScenarioID: 3}
-	Desertic  = RobotConfiguration{AdminPort: 4077, ScenarioID: 4}
-	HighSpeed = RobotConfiguration{AdminPort: 4177, ScenarioID: 1}
-	Steam     = RobotConfiguration{AdminPort: 4277, ScenarioID: 5}
-	Toyland   = RobotConfiguration{AdminPort: 4377, ScenarioID: 2}
-)
+// The five entries in the Java declaration order: ARTIC, DESERTIC, HIGH_SPEED, STEAM, TOYLAND. Only the
+// scenario ids are fixed; the ports move with the base, because staging runs its own gameservers beside
+// Play's and must never open one of the ports Play's robot holds (migration plan, Phase 5 step 5).
+var scenarioIDs = []int64{3, 4, 1, 5, 2}
+
+// adminPortBase is config.AdminPortBase: 3977 in production (Artic 3977, Desertic 4077, HighSpeed 4177,
+// Steam 4277, Toyland 4377), 4977 on staging.
+var adminPortBase = 3977
+
+// SetAdminPortBase moves the five admin ports to base + 100 per entry. It is called once at startup,
+// before any configuration is read; a non-positive base is ignored.
+func SetAdminPortBase(base int) {
+	if base > 0 {
+		adminPortBase = base
+	}
+}
 
 // Configurations is RobotConfiguration.values(): the five entries in declaration order, which is what
 // openttd.Openttd.index() reads to build its five status boxes.
 func Configurations() []RobotConfiguration {
-	return []RobotConfiguration{Artic, Desertic, HighSpeed, Steam, Toyland}
+	configurations := make([]RobotConfiguration, len(scenarioIDs))
+	for i, scenarioID := range scenarioIDs {
+		configurations[i] = RobotConfiguration{AdminPort: adminPortBase + i*100, ScenarioID: scenarioID}
+	}
+	return configurations
 }
 
 // ConfigurationForScenario is RobotConfiguration.fromScenarioId(): nil for an id no server runs.

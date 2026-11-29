@@ -1,9 +1,9 @@
 status: 200
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
-Date: Sat, 28 Nov 2026 16:43:55 GMT
-Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:55 GMT; Path=/
-Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:55 GMT; Path=/
+Date: Sun, 29 Nov 2026 05:34:34 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
 Set-Cookie: PLAY_SESSION=1460a247c6f6984eab4a138820a0b1deb5571525-username=golden%40example.com; Path=/
 Cache-Control: no-cache
 Content-Length: 2802

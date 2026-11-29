@@ -65,8 +65,13 @@ session.name=strategyboard_session
 
 # OpenTTD
 # ~~~~~
-# Must match admin_pass of the gameserver the robot connects to (openttd/openttd.cfg).
+# Must match admin_password of the gameserver the robot connects to (openttd/secrets.cfg).
 openttd.password=REPLACE_WITH_THE_GAMESERVER_ADMIN_PASS
+
+# First of the five admin ports the robot connects to; the other four are +100 each. Production uses the
+# gameservers already listening on 3977..4377. Staging sets 4977 so the Go robot never opens a port the
+# running Play robot holds.
+openttd.adminport.base=3977
 
 # Test mode
 # ~~~~~

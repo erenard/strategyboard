@@ -1,10 +1,10 @@
 status: 200
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
-Date: Sat, 28 Nov 2026 16:43:52 GMT
-Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:52 GMT; Path=/
-Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:52 GMT; Path=/
-Set-Cookie: PLAY_SESSION=ba5545f64d085c20c6c6a3a872401a7adef18deb-___AT=a185fa50b17b3dc8bef54f514469a8691a721247&username=; Path=/
+Date: Sun, 29 Nov 2026 05:34:33 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:33 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:33 GMT; Path=/
+Set-Cookie: PLAY_SESSION=18e8099cdffe67f778f4a9af21c0f62e472ba5ab-___AT=5826d048ebc2ccbae42f56b8f9820db4119dff36&username=; Path=/
 Cache-Control: no-cache
 Content-Length: 5121
 
@@ -65,7 +65,7 @@ Content-Length: 5121
                 <p class="subtitle is-6">Please enter you email address and password.</p>
             </div>
                                     <form action="/login" method="post" accept-charset="utf-8" enctype="application/x-www-form-urlencoded" >
-<input type="hidden" name="authenticityToken" value="a185fa50b17b3dc8bef54f514469a8691a721247"/>
+<input type="hidden" name="authenticityToken" value="5826d048ebc2ccbae42f56b8f9820db4119dff36"/>
         <div class="field">
         <label class="label" for="username">Email</label>
         <div class="control">

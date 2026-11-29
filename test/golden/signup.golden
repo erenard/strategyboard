@@ -1,9 +1,9 @@
 status: 200
 HTTP/1.1 200 OK
 Content-Type: text/html; charset=utf-8
-Date: Sat, 28 Nov 2026 16:43:52 GMT
-Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:52 GMT; Path=/
-Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sat, 28 Nov 2026 16:43:52 GMT; Path=/
+Date: Sun, 29 Nov 2026 05:34:34 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
 Set-Cookie: PLAY_SESSION=c90826adab099fecb7c8a42993c3008824204fff-username=; Path=/
 Cache-Control: no-cache
 Content-Length: 5384
@@ -92,9 +92,9 @@ Content-Length: 5384
     <div class="field">
         <label class="label" for="code">Please type this: </label>
         <div class="control">
-            <img src="/captcha?id=2d0eaeac-a7b2-4ebc-8f63-dfeb7cbe0f30" />
+            <img src="/captcha?id=9d2ff8eb-79b0-413c-9d0d-dce8c980a80a" />
             <input type="text" name="code" id="code" size="18" value="" class="input" placeholder="Captcha"/>
-            <input type="hidden" name="uuid" value="2d0eaeac-a7b2-4ebc-8f63-dfeb7cbe0f30" />
+            <input type="hidden" name="uuid" value="9d2ff8eb-79b0-413c-9d0d-dce8c980a80a" />
         </div>
             </div>
     <button type="submit" class="button is-primary">Signup</button>

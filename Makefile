@@ -34,8 +34,10 @@ build:
 	CGO_ENABLED=0 $(GO) build -trimpath -tags netgo -ldflags="$(LDFLAGS)" -o $(BIN) ./cmd/strategyboard
 
 # The AdminCmd gamescript tar the gameserver loads (openttd/game/AdminCmd-v1.tar).
+# make_tar.py moves the tar into ../../openttd/game, so that directory must exist first: without it
+# mv renames the tar *to* openttd/game and the gameserver finds no gamescript.
 gamescript:
-	. $(ENV) && cd src/squirrel && python make_tar.py
+	. $(ENV) && mkdir -p openttd/game && cd src/squirrel && python make_tar.py
 
 # Golden parity gate: Play on :9000 and the Go binary on :9001, each against a freshly restored dump.
 # See parity/README.md for what the comparator ignores and why.

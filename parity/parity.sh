@@ -13,9 +13,12 @@ SCRATCH=${SB_SCRATCH:-/tmp/opencode}
 export SB_SCRATCH
 export SB_PLAY_OUT=$SCRATCH/play-out
 export SB_GO_OUT=$SCRATCH/go-out
+# The database both passes read. Production gate: www. Staging gate: www_staging, so the gate never
+# touches the rows Play serves.
+export SB_DB=${SB_DB:-www}
 
 restore() {
-  mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp www < "$DUMP"
+  mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp "$SB_DB" < "$DUMP"
 }
 
 restore

@@ -30,6 +30,7 @@ By construction, never content:
 | ` />` on void elements | Play writes XML-style `<input .../>`, templ writes `<input ...>` |
 | the CSRF hidden input | Play's field is `authenticityToken`, Go's is `authenticity_token` (gorilla/csrf), and Play's `#{form}` tag emits its own token |
 | `/captcha?id=<uuid>`, `!login <code>`, `name="uuid" value="..."` | regenerated per request by both sides (`Codec.UUID()` / `auth.UUID()`); compared as placeholders |
+| `localhost:<port>` in headers and bodies | the same server seen from another port: Play on :9000, the Go binary on :9001, staging on :8081 |
 
 Rewritten rather than ignored, because D-2 deliberately changed them:
 
@@ -39,11 +40,12 @@ Rewritten rather than ignored, because D-2 deliberately changed them:
   500→200, `attachments-logged` 500→404, and the four legacy GET mutations 403→405. Their bodies are not
   compared.
 - `captcha` is a generated image in both implementations; only the shape is compared.
-- the OpenTTD best-game tables (`Player` / `Score` / `Since`) are re-sorted before comparison, so rows that
-  share a score are compared as a set. Play's query is `group by s.user order by ma desc` and never breaks a
-  tie: MariaDB answers with whatever its group scan produced, and that order changes when a dump restore
-  rebuilds the tables. Go pins the tie with `s.user_id DESC` (see `BestGamesForScenario`). Rows with
-  different scores keep their order.
+- the OpenTTD best-game tables (`Player` / `Score` / `Since`) are compared by their score sequence, and their
+  rows apart. Play's query is `group by s.user order by ma desc` and never breaks a tie, so a `LIMIT 10`
+  boundary landing inside a tied group decides which players appear — and that order changes when a dump
+  restore rebuilds the tables. Go pins the tie with `s.user_id DESC` (see `BestGamesForScenario`). A wrong
+  score sequence is a failure; rows sharing a score are compared as a set, and a set that differs at the
+  boundary is recorded as a deviation, because Play's page is genuinely nondeterministic there.
 
 Mutable columns (`Topic.views`) are pinned only because both passes start from the same dump; refreshing the
 oracle after a restore keeps them at the dump's values.
@@ -58,4 +60,20 @@ committed `test/golden/`, so a verification run never dirties the oracle. Refres
 normally changes only the `Date`/`Set-Cookie` timestamps; commit it when Play's output genuinely changed —
 the rolling month window moving a leaderboard row is the usual reason.
 
-Knobs: `SB_DUMP` (dump path), `SB_SCRATCH`, `SB_PLAY_OUT`, `SB_GO_OUT`, `PLAY_BASE`, `GO_BASE`.
+## The staging gate
+
+`parity/staging.sh` runs the Go binary alone — Play keeps compiling and serving production, so the oracle is
+the committed `test/golden/` instead of a fresh capture. It needs a staging binary (`GO_BASE`, default
+:8081) and a scratch database, `www_staging` by default (`SB_DB`), loaded from the same dump.
+
+The staging gameservers sit on the parallel admin port set 4977..5377 (`openttd.adminport.base=4977`), so the
+Go robot never opens a port the running Play robot holds. `SB_STAGING=1` tells the comparator the OpenTTD pages
+cannot match the oracle: the oracle was captured with no server behind Play and says "Server is down :(", while
+staging renders the live game's map, dates, companies and revision. The admin round trip itself is the staging
+acceptance, checked separately: start/stop over the real admin protocol, and `/healthz` reporting goroutines.
+
+    mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp www_staging < /home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql
+    GO_BASE=http://localhost:8081 bash parity/staging.sh
+
+Knobs: `SB_DUMP` (dump path), `SB_SCRATCH`, `SB_PLAY_OUT`, `SB_GO_OUT`, `SB_DB`, `SB_STAGING`, `PLAY_BASE`,
+`GO_BASE`.
