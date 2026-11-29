@@ -523,9 +523,10 @@ func legacyEntries(handler *crud.Handler) map[string]legacyEntry {
 	out["openttd.scores.exportAsCSV"] = checked("openttd.Scores", auth.ProfileModerator, controllers.ExportScoresCSV)
 
 	// controllers.CRUD.index() forbids: its getControllerClass() is controllers.CRUD itself. Its other
-	// actions resolve ObjectType.get(CRUD.class) to null and answer 404.
-	out["crud.index"] = legacyEntry{controller: "CRUD", profiles: []string{auth.ProfileAdministrator},
-		handle: func(ctx *web.Ctx) error { return web.Forbidden("crud.index") }}
+	// actions resolve ObjectType.get(CRUD.class) to null and answer 404. controllers.CRUD carries no
+	// @With(Secure.class) and no @Check, and Profile is not inherited, so nothing runs before the guard:
+	// an anonymous visitor is not sent to /login and gets 403 like everybody, with no url flash.
+	out["crud.index"] = exempt("CRUD", func(ctx *web.Ctx) error { return web.Forbidden("crud.index") })
 
 	for i := range crud.Entities {
 		entity := &crud.Entities[i]

@@ -83,6 +83,12 @@ probe run against the real framework, and the probe was deleted afterwards. Wher
 Category rows stay covered by `ForumModelsTest` and the CRUD handler by `CrudAdminCategoriesTest`. The batch log in
 `/home/eric/.opencode/plan/MIGRATION_PLAN.md` records the drop with the rest of the deviations.
 
+`ExportScoresCsvGeneratorTest` (6 tests) is the other suite with no counterpart: its subject is
+`tasks/ExportScoresCsvGenerator`, whose only caller is `openttd.Scores.exportAsCSV()`, and decision D-4 leaves that action
+unrouted - `conf/routes` declares `GET /scores/{period}` first, so the url of the Export as CSV link lands in `show()` in
+Play and in Go alike. The unstarted `FutureTask`, `hasMoreData()` and the private `exportAsCsv()` are not ported, so nothing
+in Go can reach the state those tests pin; `ScoresExportCsvTest` covers the two paths that do reach an action.
+
 ## Defects the tests pinned (application code left as it is)
 
 `app/openttd/OpenttdService.java`:
