@@ -167,6 +167,11 @@ func main() {
 	// The robots hold TCP connections to the dedicated servers: closing them first keeps the process
 	// from waiting on a listener the gameserver never disconnects from.
 	supervisor.Stop()
+	// An ended game's saveGame() runs on the robot's own goroutine and may still be between the PlayedGame
+	// row and its score rows; Play's JVM exit rolled that transaction back, Go must finish it.
+	if !supervisor.AwaitPendingWrites(5 * time.Second) {
+		log.Printf("strategyboard: an in-flight saveGame did not finish within 5s")
+	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {

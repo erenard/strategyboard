@@ -67,6 +67,26 @@ library, nested module), `internal/views/*.templ`, `parity/`, `deploy/`, `Makefi
   4977 so the Go robot never opens a port Play's robot holds before the cutover.
 - `make gamescript` must run with `openttd/game/` existing (the Makefile creates it): `make_tar.py` `mv`s the tar
   into that directory, and without it `mv` renames the tar *to* `openttd/game` and the gameserver finds no script.
+- **`make ladder` is the live integration ladder** (`deploy/ladder.sh`): restores the dump, derives its config
+  from the staging one with `openttd.adminport.base` on the gameserver it starts from
+  `openttd/openttd.cfg` (**no `-t`**: the library's protocol suite pins the cfg's 1950 start year), runs
+  `go test ./internal/robot/`, restores again. Its two tests skip unless `SB_LADDER=1`.
+  `TestRoundTripThroughAdminPackets` drives the leaderboard round trip through `server.FakeAdminServer` with the
+  packets a server really sends — **chat typed on an admin connection is relayed to admins as console text, not as
+  a `ChatEvent`**, so the rules cannot be driven from a live admin connection; a real game client is out of reach
+  too (the vendored client does not answer OpenTTD 15.3's `PACKET_SERVER_AUTHENTICATION_REQ`, and Play never
+  joined one — `OpenttdClientHandler` is only referenced from a commented-out line in `OpenttdService`).
+  `TestLiveServerConnectionAndDegradation` covers the live half: connection, published state, a refused port, the
+  gameserver dying (`SB_LADDER_SERVER_PID`), and goroutines returning to baseline.
+- **Graceful shutdown waits for an in-flight `saveGame()`.** The rule writes the leaderboard rows on the robot's
+  own goroutine, so SIGTERM can land between the `PlayedGame` row and its score rows; `Supervisor.Stop()` closes
+  the connections, `AwaitPendingWrites(5s)` waits for the writes, and `Startup()` is refused afterwards. Play's
+  JVM exit killed the thread and rolled the transaction back, so this wait is a Go-only addition.
+- **`Supervisor.Shutdown()` re-shuts the robot down until its listener loop ends** (`disconnect()`). Java's
+  `run()` sets the running flag on the listener thread, so a `shutdown()` that lands before that line leaves the
+  loop reconnecting forever — `join(5000)` times out and `isConnected()` stays true. Go schedules the goroutine
+  later than `Thread.start()`, so the race is easy to hit: start then stop in the same breath is what the
+  moderation box does. A second shutdown lands after `run()` has passed its entry line, so the loop breaks.
 - `/healthz` answers `ok goroutines=<n>`; `deploy/boot-test.sh` is the process-level stand-in for
   `systemctl start`/`stop` (systemd runs offline in this container), and `deploy/cutover.md` is the ordered
   Phase 6 procedure — install, stop Play (which releases admin ports 3977..4377 for the Go robot), start the

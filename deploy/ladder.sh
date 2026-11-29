@@ -89,7 +89,8 @@ fi
 
 . "$ENV"
 SB_LADDER=1 SB_LADDER_CONF="$CONF" SB_LADDER_ADMIN_PORT="$ADMIN_PORT" \
-  SB_LADDER_SERVER_LOG="$SERVER_LOG" go test -count=1 ./internal/robot/
+  SB_LADDER_SERVER_PID="${SERVER_PID:-}" SB_LADDER_SERVER_LOG="$SERVER_LOG" \
+  go test -count=1 ./internal/robot/
 
 # Leave the scratch database as the dump has it.
 restore

@@ -77,6 +77,7 @@ type Supervisor struct {
 	robots   map[int64]*admin.OpenttdAdmin
 	password string
 	service  *Service
+	stopped  bool
 }
 
 // NewSupervisor builds the handler and wires the service into ExternalServices, as Java's private
@@ -118,6 +119,11 @@ func (s *Supervisor) Startup(scenarioID int64) {
 	if configuration == nil {
 		return // fromScenarioId() answers null, and Java's c.adminPort would have raised NPE
 	}
+	if s.stopped {
+		// Stop() is the process leaving: reopening a connection here would be a connection nobody owns,
+		// so endGame()'s startup() call is refused while the binary shuts down.
+		return
+	}
 	c := core.NewConfiguration()
 	c.AdminPort = configuration.AdminPort
 	c.Password = s.password
@@ -150,23 +156,64 @@ func (s *Supervisor) Restart(scenarioID int64) {
 	}
 }
 
-// Shutdown is shutdown(scenarioId). The robot stays in the map, as Java's does: isRunning() then reads
-// its socket state, and startup() replaces the entry anyway.
-func (s *Supervisor) Shutdown(scenarioID int64) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if r := s.robots[scenarioID]; r != nil {
+// disconnect is shutdown(), asked again until the listener loop really ended. Java's run() sets the
+// running flag on the listener thread itself, so a shutdown() that lands before that line leaves the
+// loop reconnecting forever: join(5000) times out and isConnected() stays true. Go schedules the
+// goroutine later than Thread.start() does, which makes the race easy to hit - Startup() followed by
+// Shutdown() in the same breath is exactly what the moderation box's start/stop buttons do. A second
+// shutdown lands after run() has passed its entry line, so the loop breaks; three rounds bound it.
+func disconnect(r *admin.OpenttdAdmin) {
+	for round := 0; round < 3 && r.IsConnected(); round++ {
 		r.Shutdown()
 	}
 }
 
-// Stop closes every robot. Play had no such call: the JVM died with the server. Go's process has to
-// leave the connections behind cleanly.
-func (s *Supervisor) Stop() {
+// Shutdown is shutdown(scenarioId). The robot stays in the map, as Java's does: isRunning() then reads
+// its socket state, and startup() replaces the entry anyway. The mutex is held across the disconnect,
+// as Java's synchronized handler holds it through shutdown(): a start and a stop issued together must
+// not interleave, and Java's join(5000) blocks the readers for the same moment.
+func (s *Supervisor) Shutdown(scenarioID int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r := s.robots[scenarioID]; r != nil {
+		disconnect(r)
+	}
+}
+
+// Stop closes every robot and refuses further connections: the process is leaving. Play had no such
+// call - the JVM died with the server - so Go's shutdown has to be the one that leaves nothing behind.
+//
+// The robots are shut down outside the mutex: a rule goroutine mid-dispatch may still be asking for it
+// (endGame() -> isRunning()), and a robot's shutdown waits for that thread's own loop to end. Java held
+// the monitor through shutdown() and bounded the wait; releasing the mutex here keeps a stopping process
+// from stalling one that is still serving requests.
+func (s *Supervisor) Stop() {
+	s.mu.Lock()
+	s.stopped = true
+	robots := make([]*admin.OpenttdAdmin, 0, len(s.robots))
 	for _, r := range s.robots {
-		r.Shutdown()
+		robots = append(robots, r)
+	}
+	s.mu.Unlock()
+	for _, r := range robots {
+		disconnect(r)
+	}
+}
+
+// AwaitPendingWrites blocks until the saveGame() calls in flight have written their rows, or until the
+// timeout passes. A rule's saveGame runs on the connection's own goroutine, so SIGTERM can arrive while
+// it is between the PlayedGame row and its PlayedGameScore rows; the graceful shutdown waits for it.
+func (s *Supervisor) AwaitPendingWrites(timeout time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		s.service.writes.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		return false
 	}
 }
 
@@ -194,6 +241,10 @@ type Service struct {
 	mu        sync.Mutex
 	gameInfo  map[int64]*netadmin.GameInfo
 	startDate map[int64]time.Time
+
+	// writes counts the saveGame() calls in flight, so Supervisor.AwaitPendingWrites can hold the
+	// process until the leaderboard rows of an ended game are all written.
+	writes sync.WaitGroup
 }
 
 func NewService(store *queries.Store) *Service {

@@ -31,10 +31,12 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"com.openttd/network/constant"
+	"com.openttd/robot/model"
 	"com.openttd/server"
 	"gorm.io/gorm"
 
@@ -93,6 +95,14 @@ func settle() {
 func hexHash(password string) string {
 	sum := md5.Sum([]byte(password))
 	return hex.EncodeToString(sum[:])
+}
+
+func pidInt(value string) int {
+	pid, err := strconv.Atoi(value)
+	if err != nil {
+		panic(fmt.Sprintf("SB_LADDER_SERVER_PID is not a pid: %q", value))
+	}
+	return pid
 }
 
 // chatLines is the chat the robot sent, oldest first: ADMIN_PACKET_ADMIN_CHAT with the action and the
@@ -226,6 +236,15 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 	supervisor := robot.NewSupervisor(cfg.OpenttdPassword, store)
 	t.Cleanup(supervisor.Stop)
 
+	// The rows this test writes, cleaned up before the assertions that could fail: the score rows hold
+	// the fixture user, so deleting the user first is a FK failure (SQL state 23000), which AGENTS.md
+	// warns about. newestBefore is the id the scratch database had for this scenario when the test began.
+	var newestBefore int64
+	if err := g.Model(models.PlayedGame{}).Where("scenario_id = ?", scenarioID).
+		Select("COALESCE(MAX(id), 0)").Scan(&newestBefore).Error; err != nil {
+		t.Fatalf("reading the newest PlayedGame of scenario %d: %v", scenarioID, err)
+	}
+
 	// A confirmed administrator: group 1 carries the admin flag "$end" gates on, and the uuid is the
 	// token "!login" resolves.
 	user, err := store.CreateUser(fmt.Sprintf("ladder-%d@example.invalid", time.Now().UnixNano()),
@@ -234,11 +253,12 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 		t.Fatalf("fixture user: %v", err)
 	}
 	t.Cleanup(func() {
+		g.Where("user_id = ?", user.ID).Delete(models.PlayedGameScore{})
+		g.Where("scenario_id = ? AND id > ?", scenarioID, newestBefore).Delete(models.PlayedGame{})
 		g.Where("id = ?", user.ID).Delete(models.User{})
 	})
 
 	idle := runtime.NumGoroutine()
-	started := time.Now()
 
 	supervisor.Startup(scenarioID)
 	fake.Handshake()
@@ -326,17 +346,13 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 
 	var game models.PlayedGame
 	await(t, "the PlayedGame row of the ended game", 15*time.Second, func() bool {
-		if err := g.Where("scenario_id = ? AND end >= ?", scenarioID, started).
+		if err := g.Where("scenario_id = ? AND id > ?", scenarioID, newestBefore).
 			Order("id desc").First(&game).Error; err != nil {
 			return false
 		}
 		return game.ID > 0 && !game.End.Before(game.Begin)
 	})
 	gameID := game.ID
-	t.Cleanup(func() {
-		g.Where("playedGame_id = ?", gameID).Delete(models.PlayedGameScore{})
-		g.Where("id = ?", gameID).Delete(models.PlayedGame{})
-	})
 
 	var score models.PlayedGameScore
 	if err := g.Where("playedGame_id = ?", gameID).First(&score).Error; err != nil {
@@ -377,9 +393,102 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 		return !supervisor.IsRunning(scenarioID)
 	})
 	supervisor.Stop()
+	if !supervisor.AwaitPendingWrites(5 * time.Second) {
+		t.Errorf("the round trip's saveGame was still in flight when the supervisor stopped")
+	}
 	time.Sleep(2 * time.Second)
 	if after := runtime.NumGoroutine(); after > idle+2 {
 		t.Errorf("the round trip left goroutines behind: %d now, %d before any connection", after, idle)
+	}
+}
+
+// TestShutdownWaitsForAnInFlightSaveGame is the graceful shutdown's second half: SIGTERM closes the
+// robots while saveGame() is still writing, and the process must not exit before the leaderboard rows
+// are all there. Play never had this problem - the JVM's exit killed the thread with the transaction,
+// which rolled back - so Go's shutdown adds the wait.
+func TestShutdownWaitsForAnInFlightSaveGame(t *testing.T) {
+	if os.Getenv("SB_LADDER") != "1" {
+		t.Skip("opt-in: needs the scratch database named by SB_LADDER_CONF, see deploy/ladder.sh")
+	}
+	store, g, cfg := openStore(t)
+	supervisor := robot.NewSupervisor(cfg.OpenttdPassword, store)
+
+	owned := func(userID int64, accomplishment float64) model.GamePlayer {
+		player := model.NewGamePlayer()
+		external := model.NewExternalUser()
+		external.SetId(userID)
+		external.SetName("LadderAdmin")
+		player.SetExternalUser(external)
+		player.SetAccomplishment(accomplishment)
+		player.SetDuration(1)
+		// GamePlayer travels by value, as TimerObjective's saveGame() appends it.
+		return *player
+	}
+
+	var newestBefore int64
+	if err := g.Model(models.PlayedGame{}).Where("scenario_id = ?", scenarioID).
+		Select("COALESCE(MAX(id), 0)").Scan(&newestBefore).Error; err != nil {
+		t.Fatalf("reading the newest PlayedGame of scenario %d: %v", scenarioID, err)
+	}
+	var ids []int64
+	for _, name := range []string{"LadderAdmin", "LadderSecond"} {
+		user, err := store.CreateUser(fmt.Sprintf("ladder-%s@example.invalid", name),
+			hexHash("ladder"), name, 3)
+		if err != nil {
+			t.Fatalf("fixture user %s: %v", name, err)
+		}
+		ids = append(ids, user.ID)
+	}
+	// Registered before the assertions: the score rows hold the fixture users, so they go first.
+	t.Cleanup(func() {
+		g.Where("user_id IN ?", ids).Delete(models.PlayedGameScore{})
+		g.Where("scenario_id = ? AND id > ?", scenarioID, newestBefore).Delete(models.PlayedGame{})
+		for _, id := range ids {
+			g.Where("id = ?", id).Delete(models.User{})
+		}
+	})
+
+	started := time.Now()
+
+	saved := make(chan struct{})
+	go func() {
+		supervisor.Service().SaveGame(scenarioID, []model.GamePlayer{
+			owned(ids[0], 400), owned(ids[1], 250),
+		})
+		close(saved)
+	}()
+
+	// The order main.go's SIGTERM path uses: close the connections, then wait for the writes.
+	supervisor.Stop()
+	if !supervisor.AwaitPendingWrites(10 * time.Second) {
+		t.Fatalf("the shutdown gave up on an in-flight saveGame: the rows may be half written")
+	}
+	<-saved
+
+	var game models.PlayedGame
+	await(t, "the PlayedGame row of the save that crossed the shutdown", 10*time.Second, func() bool {
+		return g.Where("scenario_id = ? AND id > ?", scenarioID, newestBefore).
+			Order("id desc").First(&game).Error == nil
+	})
+	var scores []models.PlayedGameScore
+	if err := g.Where("playedGame_id = ?", game.ID).Find(&scores).Error; err != nil {
+		t.Fatalf("the PlayedGameScore rows of game %d: %v", game.ID, err)
+	}
+	if len(scores) != 2 {
+		t.Fatalf("game %d carries %d score rows, expected one per logged-in CEO", game.ID, len(scores))
+	}
+	// MariaDB keeps DATETIME to the second, so the row's begin is the second the write landed in.
+	if game.End.Before(game.Begin) || game.Begin.Before(started.Add(-2*time.Second)) {
+		t.Errorf("the game row spans %s -> %s, started at %s",
+			game.Begin.Format(time.RFC3339), game.End.Format(time.RFC3339), started.Format(time.RFC3339))
+	}
+
+	// A connection opened after Stop() is refused: endGame()'s startup() must not leave a robot nobody
+	// owns behind while the process is leaving.
+	supervisor.Startup(scenarioID)
+	settle()
+	if supervisor.IsRunning(scenarioID) {
+		t.Errorf("Startup() opened a connection after Stop()")
 	}
 }
 
@@ -443,6 +552,51 @@ func TestLiveServerConnectionAndDegradation(t *testing.T) {
 	if supervisor.IsRunning(downScenario) {
 		t.Logf("scenario %d reports running while retrying the refused port %d, as Play's isConnected() does",
 			downScenario, base+100)
+	}
+
+	// Repeated start/stop cycles: the supervisor is what the moderation box drives, so the cost of a
+	// click must not accumulate. Three cycles, then the baseline again.
+	for cycle := 1; cycle <= 3; cycle++ {
+		supervisor.Startup(scenarioID)
+		await(t, fmt.Sprintf("scenario %d connecting again (cycle %d)", scenarioID, cycle), 30*time.Second,
+			func() bool { return supervisor.IsRunning(scenarioID) && supervisor.SenderOf(scenarioID) != nil })
+		supervisor.Shutdown(scenarioID)
+		// The sender object stays in the robot after shutdown(), as Java's send field does; only the
+		// listener loop ends, which is what isRunning() reports.
+		await(t, fmt.Sprintf("scenario %d disconnecting (cycle %d)", scenarioID, cycle), 30*time.Second,
+			func() bool { return !supervisor.IsRunning(scenarioID) })
+	}
+
+	// The gameserver dies mid-game, last: after it there is nothing to reconnect to. isRunning() stays
+	// true while the loop retries the dead port - Java's isConnected() reads the loop's running flag too -
+	// and the last state the robot published stays in the service's map, as Play's gameInfoByScenario
+	// keeps its entry: the /openttd box keeps showing the last known numbers until a server answers again.
+	// What must stop is the clock: no new date arrives.
+	if pid := os.Getenv("SB_LADDER_SERVER_PID"); pid != "" {
+		if err := syscall.Kill(pidInt(pid), syscall.SIGTERM); err != nil {
+			t.Fatalf("killing the gameserver %s: %v", pid, err)
+		}
+		// A dedicated server answers SIGTERM with an emergency save before it closes the listener, so the
+		// port goes away a moment later.
+		await(t, "the gameserver's admin port closing", 30*time.Second, func() bool {
+			return !listening(strconv.Itoa(base))
+		})
+		if supervisor.IsRunning(scenarioID) {
+			t.Logf("gameserver killed: isRunning stays %v while the loop retries port %d, as Java's isConnected() does",
+				supervisor.IsRunning(scenarioID), base)
+		}
+		stale := supervisor.Service().GetGame(scenarioID)
+		if stale == nil {
+			t.Fatalf("the published state vanished when the gameserver died; Play keeps it in gameInfoByScenario")
+		}
+		time.Sleep(4 * time.Second)
+		after := supervisor.Service().GetGame(scenarioID)
+		if after.GetCurrentDate() != stale.GetCurrentDate() {
+			t.Errorf("the game state still moved after the gameserver died: %d -> %d",
+				stale.GetCurrentDate(), after.GetCurrentDate())
+		}
+	} else {
+		t.Log("SB_LADDER_SERVER_PID not set (the server was started outside deploy/ladder.sh): the kill is skipped")
 	}
 
 	supervisor.Shutdown(scenarioID)
