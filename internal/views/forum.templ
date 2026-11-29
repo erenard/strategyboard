@@ -1,0 +1,276 @@
+// The forum pages: app/views/forum/Forums/{index,show}.html and app/views/forum/Topics/{show,post,reply}.html.
+package views
+
+import (
+	"fmt"
+
+	"strategyboard/internal/i18n"
+	"strategyboard/internal/web"
+)
+
+// ForumsIndexPage is forum.Forums.index().
+templ ForumsIndexPage(p ForumsIndexData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    "Forums",
+		Subtitle: i18n.Plural(p.Posts, "post") + " in " + i18n.Plural(p.Topics, "topic"),
+		Body:     ForumsIndexBody(p),
+	})
+}
+
+templ ForumsIndexBody(p ForumsIndexData) {
+	for _, category := range p.Categories {
+		<div class="message">
+			<div class="message-header">
+				<p>@Text(category.Category.Name)</p>
+			</div>
+			<div class="table-container">
+				<table class="table is-striped is-fullwidth is-bordered">
+					<thead>
+						<tr>
+							<th>Forum</th>
+							<th>Last post</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range category.Forums {
+							<tr>
+								<td class="main">
+									<a href={ forumHref(row.Forum.ID) }>@Text(row.Forum.Name)</a>
+									<p class="light">
+										if row.FullCounts {
+											@plural(row.Posts, "post")
+											in
+											@plural(row.Topics, "topic")
+										} else {
+											@plural(row.VisiblePosts, "post")
+											in
+											@plural(row.VisibleTopics, "topic")
+										}
+									</p>
+									@Text(row.Forum.Description)
+								</td>
+								<td class="infos">
+									if row.LastPost != nil {
+										@since(p.Ctx, row.LastPost.PostedAt) <br/>
+										by <strong>@Text(row.LastPost.Poster.Name)</strong> (<a href={ topicPageHref(row.LastPost.ForumID, row.LastPost.TopicID, pageOf(row.LastPost.TopicPosts, p.Ctx.PageSize)) }>view</a>)
+									} else {
+										No post
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	}
+}
+
+// ForumShowPage is forum.Forums.show(). Play's (Un)lock was a GET link; D-2 makes it a POST form, so the
+// legacy GET answers 405. The hide form of Topics/show.html shows the same shape Play already used.
+templ ForumShowPage(p ForumShowData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    p.Forum.Name,
+		Subtitle: i18n.Plural(p.Posts, "post") + " in " + i18n.Plural(p.Topics, "topic"),
+		Body:     ForumShowBody(p),
+	})
+}
+
+templ ForumShowBody(p ForumShowData) {
+	<nav class="breadcrumb">
+		<ul>
+			<li><a href="/forums">Forums</a></li>
+			<li class="is-active">@Text(p.Forum.Name)</li>
+		</ul>
+	</nav>
+	<div class="buttons">
+		if p.Ctx.HasProfile("poster") && !bool(p.Forum.Locked) {
+			<a class="button is-info" href={ fmt.Sprintf("/forums/%d/newTopic", p.Forum.ID) }>Post a new topic</a>
+		}
+		if p.Ctx.HasProfile("moderator") {
+			<form action={ fmt.Sprintf("/forums/%d/lock", p.Forum.ID) } method="POST" accept-charset="utf-8">
+				@csrfField(p.Ctx)
+				<button class="button is-danger" type="submit">(Un)lock</button>
+			</form>
+		}
+	</div>
+
+	<div class="table-container">
+		@Pagination(p.Ctx, p.Page, p.Topics)
+	</div>
+
+	<div class="table-container block">
+		<table class="table is-striped is-fullwidth is-bordered">
+			<thead>
+				<tr>
+					<th>Topics</th>
+					<th>Posts</th>
+					<th>Views</th>
+					<th>Last Post</th>
+				</tr>
+			</thead>
+			for _, row := range p.TopicsOnPage {
+				<tr>
+					<td class="main">
+						<a href={ topicHref(row.Topic.ForumID, row.Topic.ID) }>@Text(row.Subject)</a>
+						if row.Posts > int64(p.Ctx.PageSize) {
+							&nbsp;<a class="last" href={ topicPageHref(row.Topic.ForumID, row.Topic.ID, pageOf(row.Posts, p.Ctx.PageSize)) }>last page</a>
+						}
+					</td>
+					<td class="infos count">
+						@Int(row.Posts)
+					</td>
+					<td class="infos count">
+						@Int(int64(row.Topic.Views))
+					</td>
+					<td class="infos">
+						if row.LastPost != nil {
+							@since(p.Ctx, row.LastPost.PostedAt) <br/>
+							by <strong>@Text(row.LastPost.Poster.Name)</strong> (<a href={ topicPageHref(row.Topic.ForumID, row.Topic.ID, pageOf(row.Posts, p.Ctx.PageSize)) }>view</a>)
+						}
+					</td>
+				</tr>
+			}
+		</table>
+	</div>
+}
+
+// TopicShowPage is forum.Topics.show(). The three moderation controls sit in the buttons block: Reply is
+// a GET link, (Un)lock becomes a POST form (D-2), and (Un)hide was already a POST form in Play.
+templ TopicShowPage(p TopicShowData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    p.Subject,
+		Subtitle: i18n.Plural(p.Posts, "post") + " by " + i18n.Plural(p.Voices, "user"),
+		Body:     TopicShowBody(p),
+	})
+}
+
+templ TopicShowBody(p TopicShowData) {
+	<nav class="breadcrumb">
+		<ul>
+			<li><a href="/forums">Forums</a></li>
+			<li><a href={ forumHref(p.Forum.ID) }>@Text(p.Forum.Name)</a></li>
+			<li class="is-active">@templ.Raw(p.Subject)</li>
+		</ul>
+	</nav>
+
+	@Pagination(p.Ctx, p.Page, p.Posts)
+
+	for _, row := range p.OnPage {
+		@ShowPost(row)
+	}
+
+	<div class="buttons">
+		if p.Ctx.HasProfile("replyer") && !bool(p.Topic.Locked) {
+			<a class="button is-info" href={ fmt.Sprintf("/forums/%d/topics/%d/reply", p.Forum.ID, p.Topic.ID) }>Reply</a>
+		}
+		if p.Ctx.HasProfile("moderator") {
+			<form action={ fmt.Sprintf("/forums/%d/topics/%d/lock", p.Forum.ID, p.Topic.ID) } method="POST" accept-charset="utf-8">
+				@csrfField(p.Ctx)
+				<button class="button is-danger" type="submit">(Un)lock</button>
+			</form>
+			<!-- hide is declared as POST in conf/routes, so it must be a form: a plain link is a GET
+			and falls through to the catch-all route, which renders the 404 page outside a transaction. -->
+			<form action={ fmt.Sprintf("/forums/%d/topics/%d/hide", p.Forum.ID, p.Topic.ID) } method="POST" accept-charset="utf-8">
+				@csrfField(p.Ctx)
+				<button class="button is-danger" type="submit">(Un)hide</button>
+			</form>
+		}
+	</div>
+}
+
+// TopicPostPage is forum.Topics.post(): the new-topic form. Play's #{error} paragraph sits after the
+// control, never on the input.
+templ TopicPostPage(p TopicPostData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    "New topic",
+		Subtitle: topicAuthorSubtitle(p.Ctx),
+		Body:     TopicPostBody(p),
+	})
+}
+
+templ TopicPostBody(p TopicPostData) {
+	<nav class="breadcrumb">
+		<ul>
+			<li><a href="/forums">Forums</a></li>
+			<li><a href={ forumHref(p.Forum.ID) }>@Text(p.Forum.Name)</a></li>
+			<li class="is-active">New topic</li>
+		</ul>
+	</nav>
+	<form id="post" action={ fmt.Sprintf("/forums/%d/topics", p.Forum.ID) } method="POST" accept-charset="utf-8">
+		@csrfField(p.Ctx)
+		<div class="field">
+			<label class="label" for="subject">Subject </label>
+			<div class="control">
+				<input type="text" name="subject" class="input" placeholder="Subject"/>
+			</div>
+			if p.Ctx.HasError("subject") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("subject"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label" for="content">Content </label>
+			<div class="control">
+				<textarea name="content" rows="8" class="textarea" id="contentText">@Text(p.Ctx.FlashGet("content"))</textarea>
+			</div>
+			if p.Ctx.HasError("content") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("content"))</p>
+			}
+		</div>
+		<div class="buttons">
+			<button type="submit" class="button is-info">Create this topic</button>
+			<a class="button is-primary" href={ forumHref(p.Forum.ID) }>Cancel</a>
+		</div>
+	</form>
+}
+
+// TopicReplyPage is forum.Topics.reply(). Play built the title by string concatenation, « included.
+templ TopicReplyPage(p TopicReplyData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    "Reply to «" + p.Subject + "»",
+		Subtitle: topicAuthorSubtitle(p.Ctx),
+		Body:     TopicReplyBody(p),
+	})
+}
+
+templ TopicReplyBody(p TopicReplyData) {
+	<nav class="breadcrumb">
+		<ul>
+			<li><a href="/forums">Forums</a></li>
+			<li><a href={ forumHref(p.Forum.ID) }>@Text(p.Forum.Name)</a></li>
+			<li><a href={ topicHref(p.Forum.ID, p.Topic.ID) }>@Text(p.Subject)</a></li>
+			<li class="is-active">@templ.Raw("Reply to «"+p.Subject+"»")</li>
+		</ul>
+	</nav>
+	<form action={ fmt.Sprintf("/forums/%d/topics/%d", p.Forum.ID, p.Topic.ID) } method="POST" accept-charset="utf-8">
+		@csrfField(p.Ctx)
+		<div class="field">
+			<label class="label" for="content">Content </label>
+			<div class="control">
+				<textarea name="content" rows="8" class="textarea" id="contentText">@Text(p.Ctx.FlashGet("content"))</textarea>
+			</div>
+			if p.Ctx.HasError("content") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("content"))</p>
+			}
+		</div>
+		<div class="buttons">
+			<button type="submit" class="button is-info">Post the reply</button>
+			<a class="button is-primary" href={ topicHref(p.Forum.ID, p.Topic.ID) }>Cancel</a>
+		</div>
+	</form>
+}
+
+// topicAuthorSubtitle is "by ${connectedUser.name}": the subtitle post.html and reply.html set from the
+// connected user. Play's #{get} stores the resolved text, so the name is escaped here rather than at the
+// point the layout prints it.
+func topicAuthorSubtitle(ctx *web.Ctx) string {
+	if ctx.Connected == nil {
+		return "by "
+	}
+	return "by " + escape(ctx.Connected.Name)
+}

@@ -1,0 +1,310 @@
+// Package robot is the in-process replacement for app/openttd/OpenttdAdminHandler and
+// app/openttd/OpenttdService (migration plan, D-12): the robot runs inside the Go binary through the
+// vendored com.openttd library, so no Java sidecar is needed.
+//
+// The supervisor holds one admin connection per scenario, keyed by scenario id, exactly as Java's
+// robots map. The service is the pair of interfaces the rules call out to - the leaderboard side and
+// the identity of the player behind a chat token - and is installed in com.openttd's process-wide
+// ExternalServices holder before any rule is built, because every rule captures the service in its
+// constructor.
+//
+// The five configurations are models.openttd.RobotConfiguration: scenario id to admin port. Their order
+// is the order /openttd renders the five server boxes.
+package robot
+
+import (
+	"fmt"
+	"sync"
+	"time"
+
+	"com.openttd/admin"
+	netadmin "com.openttd/network/admin"
+	"com.openttd/network/core"
+	"com.openttd/robot"
+	robotmodel "com.openttd/robot/model"
+	"com.openttd/robot/rule"
+
+	"strategyboard/internal/queries"
+)
+
+// RobotConfiguration is one entry of models.openttd.RobotConfiguration.
+type RobotConfiguration struct {
+	AdminPort  int
+	ScenarioID int64
+}
+
+// The five entries, in the Java declaration order: ARTIC, DESERTIC, HIGH_SPEED, STEAM, TOYLAND.
+var (
+	Artic     = RobotConfiguration{AdminPort: 3977, ScenarioID: 3}
+	Desertic  = RobotConfiguration{AdminPort: 4077, ScenarioID: 4}
+	HighSpeed = RobotConfiguration{AdminPort: 4177, ScenarioID: 1}
+	Steam     = RobotConfiguration{AdminPort: 4277, ScenarioID: 5}
+	Toyland   = RobotConfiguration{AdminPort: 4377, ScenarioID: 2}
+)
+
+// Configurations is RobotConfiguration.values(): the five entries in declaration order, which is what
+// openttd.Openttd.index() reads to build its five status boxes.
+func Configurations() []RobotConfiguration {
+	return []RobotConfiguration{Artic, Desertic, HighSpeed, Steam, Toyland}
+}
+
+// ConfigurationForScenario is RobotConfiguration.fromScenarioId(): nil for an id no server runs.
+func ConfigurationForScenario(scenarioID int64) *RobotConfiguration {
+	for _, c := range Configurations() {
+		if c.ScenarioID == scenarioID {
+			return &c
+		}
+	}
+	return nil
+}
+
+// Supervisor is OpenttdAdminHandler: the map of running robots, and the three operations the controllers
+// call. Java guarded the whole class with synchronized; the same mutex covers every method here.
+type Supervisor struct {
+	mu       sync.Mutex
+	robots   map[int64]*admin.OpenttdAdmin
+	password string
+	service  *Service
+}
+
+// NewSupervisor builds the handler and wires the service into ExternalServices, as Java's private
+// constructor does.
+func NewSupervisor(password string, store *queries.Store) *Supervisor {
+	s := &Supervisor{
+		robots:   map[int64]*admin.OpenttdAdmin{},
+		password: password,
+		service:  NewService(store),
+	}
+	s.service.supervisor = s
+	holder := robot.GetInstance()
+	holder.SetExternalGameService(s.service)
+	holder.SetExternalUserService(s.service)
+	return s
+}
+
+// Service is the ExternalGameService/ExternalUserService the rules read.
+func (s *Supervisor) Service() *Service { return s.service }
+
+// IsRunning is isRunning(scenarioId): a robot that has made a connection.
+func (s *Supervisor) IsRunning(scenarioID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.robots[scenarioID]
+	return r != nil && r.IsConnected()
+}
+
+// Startup is startup(scenarioId): open the admin connection and install the six rules on it.
+//
+// Java builds the rules right after robot.startup() and keeps them only in local variables: each one
+// registers itself as a listener on the facade's dispatcher, which is what keeps them alive. The same
+// holds here - New* registers, so nothing else has to hold the rule.
+func (s *Supervisor) Startup(scenarioID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	configuration := ConfigurationForScenario(scenarioID)
+	if configuration == nil {
+		return // fromScenarioId() answers null, and Java's c.adminPort would have raised NPE
+	}
+	c := core.NewConfiguration()
+	c.AdminPort = configuration.AdminPort
+	c.Password = s.password
+
+	r := admin.NewOpenttdAdmin(c)
+	s.robots[scenarioID] = r
+	r.Startup()
+
+	externalUsers := rule.NewExternalUsers(r)
+	lifeCycle := rule.NewCompanyLifeCycle(r, externalUsers)
+	lifeCycle.SetCheckLogin(false)
+	rule.NewCompanyPasswordRemainder(r)
+	rule.NewServerAnnouncer(r)
+	rule.NewTimerObjective(r, externalUsers, configuration.ScenarioID, 10)
+	rule.NewAdministration(r, externalUsers)
+	rule.NewExposeGameInfo(r, configuration.ScenarioID)
+}
+
+// Restart is restart(scenarioId): the rcon "restart" command, when a connection is open.
+func (s *Supervisor) Restart(scenarioID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.robots[scenarioID]
+	if r == nil {
+		return
+	}
+	send := r.GetSend()
+	if send != nil {
+		send.Rcon("restart")
+	}
+}
+
+// Shutdown is shutdown(scenarioId). The robot stays in the map, as Java's does: isRunning() then reads
+// its socket state, and startup() replaces the entry anyway.
+func (s *Supervisor) Shutdown(scenarioID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r := s.robots[scenarioID]; r != nil {
+		r.Shutdown()
+	}
+}
+
+// Stop closes every robot. Play had no such call: the JVM died with the server. Go's process has to
+// leave the connections behind cleanly.
+func (s *Supervisor) Stop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.robots {
+		r.Shutdown()
+	}
+}
+
+// SenderOf is the port's accessor for a robot's sender, nil when nothing is connected. It exists so a
+// test can drive an rcon command without going through a real server.
+func (s *Supervisor) SenderOf(scenarioID int64) *netadmin.NetworkAdminSender {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.robots[scenarioID]
+	if r == nil {
+		return nil
+	}
+	return r.GetSend()
+}
+
+// Service is OpenttdService: the leaderboard half and the identity half the rules call.
+//
+// Java opened a JPA transaction of its own in identifyUser(), saveGame() and endGame(), so these methods
+// must not be called from inside an ambient transaction; Go talks to the same database through the
+// store, which is transaction-free.
+type Service struct {
+	store      *queries.Store
+	supervisor *Supervisor
+
+	mu        sync.Mutex
+	gameInfo  map[int64]*netadmin.GameInfo
+	startDate map[int64]time.Time
+}
+
+func NewService(store *queries.Store) *Service {
+	return &Service{
+		store:     store,
+		gameInfo:  map[int64]*netadmin.GameInfo{},
+		startDate: map[int64]time.Time{},
+	}
+}
+
+// IdentifyUser is identifyUser(loginToken): User.findByUUID, then the ExternalUser the rules key their
+// company ownership on. nil when no account carries the token.
+func (s *Service) IdentifyUser(loginToken string) *robotmodel.ExternalUser {
+	user, err := s.store.UserByUUID(loginToken)
+	if err != nil || user == nil {
+		return nil
+	}
+	group, err := s.store.UserGroupByID(user.GroupID)
+	if err != nil {
+		group = nil
+	}
+	external := robotmodel.NewExternalUser()
+	external.SetAdmin(group != nil && bool(group.Admin))
+	external.SetId(user.ID)
+	external.SetName(user.Name)
+	return external
+}
+
+// GetGame is getGame(scenarioId): the last game state the robot published. nil before the first
+// ExposeGameInfo event, which is why /openttd answers "Server is down :(" for a server nobody started.
+func (s *Service) GetGame(scenarioID int64) *netadmin.GameInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.gameInfo[scenarioID]
+}
+
+// ExposeGame is exposeGame(scenarioId, gameState).
+func (s *Service) ExposeGame(scenarioID int64, gameState *netadmin.GameInfo) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.gameInfo[scenarioID] = gameState
+}
+
+// SaveGame is saveGame(scenarioId, gamePlayers): one PlayedGame row, then one PlayedGameScore per
+// logged-in CEO. Java filtered the players whose ExternalUser was set (a company with no owner is
+// "Pas de CEO") and dropped a user id that no longer resolves; both filters are kept.
+func (s *Service) SaveGame(scenarioID int64, gamePlayers []robotmodel.GamePlayer) {
+	type scored struct {
+		userID     int64
+		accomplish float64
+		duration   float64
+	}
+	kept := make([]scored, 0, len(gamePlayers))
+	for _, player := range gamePlayers {
+		external := player.GetExternalUser()
+		if external == nil {
+			continue
+		}
+		if external.GetId() == 0 {
+			continue
+		}
+		user, err := s.store.UserByID(external.GetId())
+		if err != nil || user == nil {
+			continue
+		}
+		kept = append(kept, scored{
+			userID:     user.ID,
+			accomplish: player.GetAccomplishment(),
+			duration:   player.GetDuration(),
+		})
+	}
+
+	s.mu.Lock()
+	begin, ok := s.startDate[scenarioID]
+	s.mu.Unlock()
+	if !ok {
+		begin = time.Now()
+	}
+
+	game, err := s.store.CreatePlayedGame(scenarioID, begin, time.Now())
+	if err != nil {
+		return // Java rolled the transaction back and logged nothing else
+	}
+	for _, row := range kept {
+		if err := s.store.CreatePlayedGameScore(game.ID, row.userID, row.accomplish, row.duration); err != nil {
+			return
+		}
+	}
+}
+
+// EndGame is endGame(scenarioId): restart the connection, shut it down if the restart left it running,
+// start a fresh one, and record the date the new game began.
+func (s *Service) EndGame(scenarioID int64) {
+	sup := s.supervisor
+	if sup == nil {
+		return
+	}
+	if sup.IsRunning(scenarioID) {
+		sup.Restart(scenarioID)
+	}
+	if sup.IsRunning(scenarioID) {
+		sup.Shutdown(scenarioID)
+	}
+	if !sup.IsRunning(scenarioID) {
+		sup.Startup(scenarioID)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.startDate[scenarioID] = time.Now()
+}
+
+// StartingDate is the date saveGame() uses as the begin date of the next PlayedGame: the moment
+// endGame() restarted the server, or "" of the map before that.
+func (s *Service) StartingDate(scenarioID int64) (time.Time, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.startDate[scenarioID]
+	return t, ok
+}
+
+// String names the supervisor in logs and error messages.
+func (s *Supervisor) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return fmt.Sprintf("robot supervisor: %d robots", len(s.robots))
+}

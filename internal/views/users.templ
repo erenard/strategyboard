@@ -1,0 +1,328 @@
+// The user pages: app/views/forum/Users/{index,show,profile,signup,forgottenEmail,forgottenPassword}.html
+// and app/views/forum/Messages/{inbox,outbox}.html.
+//
+// Every input is written literally rather than through one shared field component: Play's templates put
+// name, value, id, class and placeholder in different orders per page, and attribute order is not
+// whitespace a comparison may collapse.
+package views
+
+import (
+	"strategyboard/internal/i18n"
+	"strategyboard/internal/web"
+)
+
+// UsersIndexPage is forum.Users.index().
+templ UsersIndexPage(p UsersIndexData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    "Members",
+		Subtitle: i18n.Plural(p.Total, "user"),
+		Body:     UsersIndexBody(p),
+	})
+}
+
+templ UsersIndexBody(p UsersIndexData) {
+	@Pagination(p.Ctx, p.Page, p.Total)
+	<div class="table-container">
+		<table class="table is-striped is-fullwidth">
+			<thead>
+				<tr>
+					<th class="main">User name</th>
+					<th class="infos">Topics</th>
+					<th class="infos">Posts</th>
+					<th class="infos">Games</th>
+				</tr>
+			</thead>
+			for _, row := range p.Users {
+				<tr>
+					<td class="main">
+						<a href={ userHref(row.User.ID) }>@Text(row.User.Name)</a>
+					</td>
+					<td class="main">
+						@Int(row.Topics)
+					</td>
+					<td class="main">
+						@Int(row.Posts)
+					</td>
+					<td class="infos">
+						@Int(row.Games)
+					</td>
+				</tr>
+			}
+		</table>
+	</div>
+}
+
+// UserShowPage is forum.Users.show(). The recent blocks appear only when the user has games or posts.
+templ UserShowPage(p UserShowData) {
+	@Layout(Page{
+		Ctx:   p.Ctx,
+		Title: p.User.Name,
+		Subtitle: i18n.Plural(p.Games, "game") + ", " + i18n.Plural(p.Posts, "post") + " in " +
+			i18n.Plural(p.Topics, "topic"),
+		Body: UserShowBody(p),
+	})
+}
+
+templ UserShowBody(p UserShowData) {
+	<nav class="breadcrumb">
+		<ul>
+			<li><a href="/users">Members</a></li>
+			<li class="is-active">@templ.Raw(p.User.Name)</li>
+		</ul>
+	</nav>
+	if len(p.RecentGames) > 0 {
+		<h3>Recents games ...</h3>
+		@ShowRecentGames(p.Ctx, p.RecentGames)
+	}
+	if len(p.RecentPosts) > 0 {
+		<h3>Recents posts ...</h3>
+
+		for _, row := range p.RecentPosts {
+			@ShowPost(row)
+		}
+	}
+}
+
+// ProfilePage is forum.Users.profile(). conf/routes declares POST /profile, so the form posts. Play's
+// own page carries no CSRF token; Go's middleware checks every POST, so csrfField is added (D-2).
+templ ProfilePage(p ProfileData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    "My profile",
+		Subtitle: "Update your user information",
+		Body:     ProfileBody(p),
+	})
+}
+
+templ ProfileBody(p ProfileData) {
+	<form id="userform" action="/profile" method="POST" accept-charset="utf-8">
+		@csrfField(p.Ctx)
+		<div class="field">
+			<label class="label" for="password">Current password </label>
+			<div class="control">
+				<input type="password" name="password" class="input" placeholder="Please enter your password."/>
+			</div>
+			if p.Ctx.HasError("password") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("password"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label" for="email">Email, we will send you an email for confirmation. </label>
+			<div class="control">
+				<input type="email" name="email" value={ p.User.Email } class="input" placeholder="New email"/>
+			</div>
+			if p.Ctx.HasError("email") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("email"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label" for="email2">Email confirmation </label>
+			<div class="control">
+				<input type="email" name="email2" value={ p.User.Email } class="input" placeholder="New email"/>
+			</div>
+			if p.Ctx.HasError("email2") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("email2"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label" for="newPassword">New password, it must be at least 5 character long. </label>
+			<div class="control">
+				<input type="password" name="newPassword" value={ p.Ctx.FlashGet("newPassword") } class="input" placeholder="New password"/>
+			</div>
+			if p.Ctx.HasError("newPassword") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("newPassword"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label" for="newPassword2">New password confirmation </label>
+			<div class="control">
+				<input type="password" name="newPassword2" value={ p.Ctx.FlashGet("newPassword2") } class="input" placeholder="New password"/>
+			</div>
+			if p.Ctx.HasError("newPassword2") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("newPassword2"))</p>
+			}
+		</div>
+		<button type="submit" class="button is-info">Update</button>
+	</form>
+}
+
+// SignupPage is forum.Users.signup(). The captcha image is @{Application.captcha(uuid)}: the route is
+// GET /captcha, whose parameter is named id, so Play's reverse router answers /captcha?id=<uuid>.
+templ SignupPage(p SignupData) {
+	@Layout(Page{
+		Ctx:      p.Ctx,
+		Title:    "Signup",
+		Subtitle: "Please enter your user informations",
+		Body:     SignupBody(p),
+	})
+}
+
+templ SignupBody(p SignupData) {
+	<form id="userform" action="/signup" method="POST" accept-charset="utf-8">
+		@csrfField(p.Ctx)
+		<div class="field">
+			<label class="label" for="email">Email, we will send you an email for confirmation. </label>
+			<div class="control">
+				<input type="email" name="email" value={ p.Ctx.FlashGet("email") } id="email" class="input" placeholder="Email"/>
+			</div>
+			if p.Ctx.HasError("email") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("email"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label">Display name. </label>
+			<div class="control">
+				<input type="text" name="name" value={ p.Ctx.FlashGet("name") } id="name" class="input" placeholder="Name"/>
+			</div>
+			if p.Ctx.HasError("name") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("name"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label">Password, it must be at least 5 character long. </label>
+			<div class="control">
+				<input type="password" name="password" value={ p.Ctx.FlashGet("password") } id="password" class="input" placeholder="Password"/>
+			</div>
+			if p.Ctx.HasError("password") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("password"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label">Password confirmation. </label>
+			<div class="control">
+				<input type="password" name="password2" value={ p.Ctx.FlashGet("password2") } id="password2" class="input" placeholder="Password"/>
+			</div>
+			if p.Ctx.HasError("password2") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("password2"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label" for="code">Please type this: </label>
+			<div class="control">
+				<img src={ "/captcha?id=" + p.UUID }/>
+				<input type="text" name="code" id="code" size="18" value="" class="input" placeholder="Captcha"/>
+				<input type="hidden" name="uuid" value={ p.UUID }/>
+			</div>
+			if p.Ctx.HasError("code") {
+				<p class="help is-danger">@templ.Raw(p.Ctx.ErrorText("code"))</p>
+			}
+		</div>
+		<button type="submit" class="button is-primary">Signup</button>
+	</form>
+}
+
+// ForgottenEmailPage is forum.Users.forgottenEmail().
+templ ForgottenEmailPage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "Email retrieval",
+		Subtitle: "Please enter your pseudo and password.",
+		Body:     ForgottenEmailBody(rc),
+	})
+}
+
+templ ForgottenEmailBody(rc *web.Ctx) {
+	<form id="userform" action="/forgottenEmail" method="POST" accept-charset="utf-8">
+		@csrfField(rc)
+		<div class="field">
+			<label class="label" for="pseudo">Username </label>
+			<div class="control">
+				<input type="text" name="pseudo" class="input" placeholder="Username"/>
+			</div>
+			if rc.HasError("pseudo") {
+				<p class="help is-danger">@templ.Raw(rc.ErrorText("pseudo"))</p>
+			}
+		</div>
+		<div class="field">
+			<label class="label" for="password">Password </label>
+			<div class="control">
+				<input type="password" name="password" class="input" placeholder="Password"/>
+			</div>
+			if rc.HasError("password") {
+				<p class="help is-danger">@templ.Raw(rc.ErrorText("password"))</p>
+			}
+		</div>
+		<button type="submit" class="button is-info">Show my email</button>
+	</form>
+}
+
+// ForgottenPasswordPage is forum.Users.forgottenPassword().
+templ ForgottenPasswordPage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "Password retrieval",
+		Subtitle: "Please enter your email address.",
+		Body:     ForgottenPasswordBody(rc),
+	})
+}
+
+templ ForgottenPasswordBody(rc *web.Ctx) {
+	<form id="userform" action="/forgottenPassword" method="POST" accept-charset="utf-8">
+		@csrfField(rc)
+		<div class="field">
+			<label class="label" for="email">Email </label>
+			<div class="control">
+				<input type="email" name="email" value={ rc.FlashGet("email") } class="input" placeholder="Email"/>
+			</div>
+			if rc.HasError("email") {
+				<p class="help is-danger">@templ.Raw(rc.ErrorText("email"))</p>
+			}
+		</div>
+		<button class="button is-info" type="submit">Reset my password</button>
+	</form>
+}
+
+// MessagesPage is forum.Messages.inbox() and outbox(). Only inbox.html carries the h1 and the light
+// paragraph above the table.
+templ MessagesPage(p MessagesData) {
+	@Layout(Page{Ctx: p.Ctx, Title: p.User.Name, Subtitle: messagesSubtitle(p.Outbox), Body: MessagesBody(p)})
+}
+
+templ MessagesBody(p MessagesData) {
+	if !p.Outbox {
+		<h1 id="title">@Text(p.User.Name)</h1>
+		<p class="light">
+			<strong>Inbox</strong>
+		</p>
+	}
+	if p.Outbox {
+		<table>
+			<thead>
+				<tr>
+					<th class="main">To</th>
+					<th class="main">Subject</th>
+					<th class="infos">Since</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range p.Messages {
+					<tr>
+						<td class="main">@Text(row.To.Name)</td>
+						<td class="main">@Text(row.Subject)</td>
+						<td class="infos">@since(p.Ctx, row.At)</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	} else {
+		<table>
+			<thead>
+				<tr>
+					<th class="main">From</th>
+					<th class="main">Subject</th>
+					<th class="infos">Since</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range p.Messages {
+					<tr>
+						<td class="main">@Text(row.From.Name)</td>
+						<td class="main">@Text(row.Subject)</td>
+						<td class="infos">@since(p.Ctx, row.At)</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}

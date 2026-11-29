@@ -1,0 +1,34 @@
+# The Go binary as a systemd unit (Phase 5/6). `make build` produces a static binary; install it as
+# /usr/local/bin/strategyboard and the config as /etc/strategyboard.conf (see
+# conf/strategyboard.conf.example for the keys; the filled-in file is never committed).
+#
+# Secrets are not in this unit: SB_APPLICATION_SECRET, SB_DB_* and SB_OPENTTD_PASSWORD live in the env
+# file, which stays root-owned.
+[Unit]
+Description=StrategyBoard web app (Go)
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+ExecStart=/usr/local/bin/strategyboard --conf /etc/strategyboard.conf
+EnvironmentFile=/etc/strategyboard.env
+Restart=always
+RestartSec=2
+
+# No privileged port and no root: nginx fronts :80/:443, the binary listens on :8080.
+DynamicUser=yes
+# The upload directory must be writable by whichever user DynamicUser picks — give it that uid, or
+# replace DynamicUser with a fixed User=/Group= below.
+ReadWritePaths=/home/eric/www/upload
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+# The robot talks to the gameserver over TCP only.
+RestrictAddressFamilies=AF_INET AF_INET6
+LimitNOFILE=4096
+# The target is a low-memory binary; the cap makes an escape visible instead of silently growing.
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

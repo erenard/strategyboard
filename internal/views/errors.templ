@@ -1,0 +1,65 @@
+// The pages no action renders: app/views/errors/403.html, 404.html, 500.html and the login page.
+package views
+
+import (
+	"strategyboard/internal/web"
+)
+
+// ForbiddenBody is the paragraph of errors/403.html. Play's #{if connected} branch never runs: the page
+// is rendered by forbidden() with no render args, and "connected" is not a binding Play puts in scope,
+// so Groovy reads null and every 403 answers the plain sentence. The administrator sentence is not
+// reproduced, because Play never prints it.
+templ ForbiddenBody() {
+	<p>
+		Please <a href="/login">login</a>.
+	</p>
+}
+
+// NotFoundBody is the paragraph of errors/404.html. @{Application.index} reverse-routes to /.
+templ NotFoundBody() {
+	<p>
+	Please go back to the <a href="/">home page</a>.
+</p>
+}
+
+// ForbiddenPage is errors/403.html through main.html.
+templ ForbiddenPage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "Forbidden",
+		Subtitle: "You don't have the permission to access this page.",
+		Body:     ForbiddenBody(),
+	})
+}
+
+// NotFoundPage is errors/404.html through main.html. Its title is "Forbidden": the app carries the 403
+// title here too, and the parity keeps the mistake.
+templ NotFoundPage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "Forbidden",
+		Subtitle: "The forum, topic, or post you search does not exist !",
+		Body:     NotFoundBody(),
+	})
+}
+
+// InternalErrorPage is errors/500.html in production mode: the page Play's serve500() answers when the
+// exception is a PlayException, which every failure raised by an action is. The dev-mode
+// #{500 exception /} page, which prints the stack, is not ported: the binary runs in production mode.
+templ InternalErrorPage(id string) {
+	// templ lowercases a literal <!DOCTYPE html>, Play's errors/500.html does not: Raw keeps the bytes.
+	@templ.Raw("<!DOCTYPE html>")
+
+<html>
+    <head>
+        <title>Application error</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    </head>
+    <body>
+        <h1>Oops, an error occured</h1>
+        <p>
+            This exception has been logged with id <strong>@Text(id)</strong>.
+        </p>
+    </body>
+</html>
+}

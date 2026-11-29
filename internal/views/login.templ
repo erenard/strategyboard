@@ -1,0 +1,76 @@
+// app/views/Secure/login.html. The app shadows the module's template (app/views comes first in
+// TemplateLoader.load), so this is the page the login route answers.
+package views
+
+import (
+	"fmt"
+
+	"strategyboard/internal/web"
+)
+
+// LoginPage is the login form. Play wrapped it in #{form @authenticate()}, which emits the action of
+// module:secure's authenticate() plus the CSRF hidden input; Go's CSRF middleware checks every POST, so
+// csrfField carries the same input with the field name auth.CSRFField (Play's is authenticityToken).
+//
+// Secure.checkAccess() put flash.url in the session before rendering, and the module's own login page
+// would show it; this app template does not read flash.url, so the redirect target is not printed.
+templ LoginPage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "Login",
+		Subtitle: "Please enter you email address and password.",
+		Body:     LoginBody(rc),
+	})
+}
+
+templ LoginBody(rc *web.Ctx) {
+	if detail := rc.FlashGet("errorDetail"); detail != "" {
+		<div class="notification is-danger">@Text(detail)</div>
+	}
+	<form action="/login" method="post" accept-charset="utf-8" enctype="application/x-www-form-urlencoded">
+		@csrfField(rc)
+		<div class="field">
+			<label class="label" for="username">Email</label>
+			<div class="control">
+				<input type="email" name="username" value={ rc.FlashGet("email") } id="email" class="input" placeholder="Email"/>
+			</div>
+		</div>
+		<div class="field">
+			<label class="label" for="password">Password</label>
+			<div class="control">
+				<input type="password" name="password" value="" id="password" class="input" placeholder="Password"/>
+			</div>
+		</div>
+		<div class="field">
+			<label class="checkbox">
+				@rememberCheckbox(rc.FlashGet("remember") != "")
+				@Msg("secure.remember")
+			</label>
+		</div>
+		<button type="submit" id="signin" class="button is-primary">@Msg("secure.signin")</button>
+		<div class="dropdown is-hoverable">
+			<button type="button" class="button is-info">
+				I have forgotten !
+			</button>
+			<div class="dropdown-menu">
+				<div class="dropdown-content">
+					<a class="dropdown-item" href="/forgottenEmail">my email</a>
+					<a class="dropdown-item" href="/forgottenPassword">my password</a>
+				</div>
+			</div>
+		</div>
+	</form>
+	if uuid := rc.FlashGet("notconfirmed"); uuid != "" {
+		<a class="button is-warning" href={ fmt.Sprintf("/confirmation/%s", uuid) }>Resend me a confirmation email</a>
+	}
+}
+
+// rememberCheckbox is the remember box: Play prints checked="true" only when flash.remember is set, and
+// the attribute is quoted, so the input is written raw rather than through a templ conditional
+// attribute, which would render checked=true without the quotes.
+func rememberCheckbox(checked bool) templ.Component {
+	if checked {
+		return templ.Raw(`<input type="checkbox" name="remember" id="remember" value="true" checked="true">`)
+	}
+	return templ.Raw(`<input type="checkbox" name="remember" id="remember" value="true" >`)
+}

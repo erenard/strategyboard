@@ -7,6 +7,8 @@
 # Ignore Play! working directory #
 conf/application.conf
 conf/openttd
+# The Go binary's config: same machine-specific values and secrets, so it is never committed.
+conf/strategyboard.conf
 db
 eclipse
 lib
