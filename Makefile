@@ -10,7 +10,7 @@ ENV     ?= /home/eric/www/tools/env.sh
 BIN     ?= bin/strategyboard
 LDFLAGS := -s -w
 
-.PHONY: all gen vet test build gamescript parity staging install nginx-test boot-test check clean
+.PHONY: all gen vet test build gamescript parity staging ladder install nginx-test boot-test check clean
 
 all: gen vet test build
 
@@ -56,6 +56,13 @@ staging:
 # bound in this container, so the script derives a copy listening on :8090/:8443 (see its header).
 nginx-test:
 	bash deploy/nginx-test.sh
+
+# Live integration ladder: the robot's leaderboard round trip against the scratch database, and the
+# connection/degradation checks against a gameserver started from openttd/openttd.cfg. Skips are not
+# allowed here: ladder.sh restores the dump, starts the gameserver it needs and fails when either is
+# missing. See deploy/ladder.sh.
+ladder:
+	bash deploy/ladder.sh
 
 # The unit's behaviour without systemd (offline in this container): launches the installed binary as ExecStart
 # does and checks startup, the admin round trip, goroutine growth, RSS, and a clean SIGTERM. Needs a gameserver
