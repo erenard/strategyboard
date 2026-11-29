@@ -230,6 +230,28 @@ const (
 	ScenarioSteam     ScenarioID = 5
 )
 
+// ScenarioIDs is Scenario.Id.values(): the five constants in the order the enum declares them.
+var ScenarioIDs = []ScenarioID{ScenarioHighSpeed, ScenarioToyland, ScenarioArtic, ScenarioDesertic, ScenarioSteam}
+
+// Name is the enum constant's name, which Java prints through the enum's toString(). An id outside the five
+// has no constant, so it answers "" where Id.fromValue() answers null.
+func (id ScenarioID) Name() string {
+	switch id {
+	case ScenarioHighSpeed:
+		return "HighSpeed"
+	case ScenarioToyland:
+		return "Toyland"
+	case ScenarioArtic:
+		return "Artic"
+	case ScenarioDesertic:
+		return "Desertic"
+	case ScenarioSteam:
+		return "Steam"
+	default:
+		return ""
+	}
+}
+
 // Image is Scenario.getImage(): the scenario banner, falling back to the OpenTTD logo.
 func (id ScenarioID) Image() string {
 	switch id {

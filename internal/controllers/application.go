@@ -17,7 +17,7 @@ import (
 func Index(ctx *web.Ctx) error {
 	page := ctx.Page()
 
-	scores, err := ctx.Store.LastMonthPlayerScores(1, 10)
+	scores, err := ctx.Store.LastMonthPlayerScores(ctx.App.Now())
 	if err != nil {
 		return err
 	}

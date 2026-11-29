@@ -201,7 +201,8 @@ func Load(t *testing.T, g *gorm.DB) *Seed {
 			Active: models.Bit(true)},
 	}
 	for i, alias := range []string{"admin", "modo", "bob", "anonymous"} {
-		insert(t, g, &users[i], alias, s.Users)
+		id := insert(t, g, &users[i], alias, s.Users)
+		nullUUID(t, g, id)
 	}
 
 	// Forums 1..5: mainForum1, mainForum2, modoForum1, modoForum2, homePage.
@@ -262,7 +263,8 @@ func LoadIndex(t *testing.T, g *gorm.DB, s *Seed) {
 			Active: models.Bit(true), Confirmed: models.Bit(true)},
 	}
 	for i, alias := range []string{"indexUser", "newsAuthor"} {
-		insert(t, g, &users[i], alias, s.Users)
+		id := insert(t, g, &users[i], alias, s.Users)
+		nullUUID(t, g, id)
 	}
 
 	topic := models.Topic{ForumID: s.Forums["homePage"]}
@@ -333,7 +335,8 @@ func LoadScores(t *testing.T, g *gorm.DB, s *Seed) {
 			Active:       models.Bit(true),
 			Confirmed:    models.Bit(true),
 		}
-		insert(t, g, &user, alias, s.Users)
+		id := insert(t, g, &user, alias, s.Users)
+		nullUUID(t, g, id)
 	}
 }
 
@@ -390,6 +393,18 @@ func post(subject, content, date string, userID, topicID int64) models.Post {
 }
 
 func int32p(value int32) *int32 { return &value }
+
+// nullUUID writes the uuid column of a fresh user back as NULL. The data files never set uuid, so
+// Hibernate persisted NULL; GORM's Create writes "" for the zero value of the Go string, and "" is what
+// makes User.findByUUID("") and checkUuid("") answer a row that Java's find() does not. The application
+// itself keeps uuid a plain string: a NULL column scans back as "", and queries.SaveUser puts "" back as
+// NULL, which is what user.uuid = null does.
+func nullUUID(t *testing.T, g *gorm.DB, userID int64) {
+	t.Helper()
+	if err := g.Exec("UPDATE User SET uuid = NULL WHERE id = ?", userID).Error; err != nil {
+		t.Fatalf("dbtest: null uuid of user %d: %v", userID, err)
+	}
+}
 
 // day parses one of the YYYY-MM-DD dates the data files carry. Play parsed them as java.util.Date at
 // midnight, which is what Post.postedAt, Attachment.at and Message.at hold.

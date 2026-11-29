@@ -131,7 +131,7 @@ func OpenttdIndex(ctx *web.Ctx) error {
 	scores, ok := cachedPlayerScores(c, "lastMonthPlayerScores")
 	if !ok {
 		var err error
-		scores, err = ctx.Store.LastMonthPlayerScores(1, 10)
+		scores, err = ctx.Store.LastMonthPlayerScores(ctx.App.Now())
 		if err != nil {
 			return err
 		}

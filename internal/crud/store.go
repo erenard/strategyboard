@@ -248,8 +248,8 @@ func (h *Handler) update(entity *Entity, id int64, values Values) error {
 // and turns into flash.error.
 //
 // cascadeSteps mirrors the CascadeType.ALL chains the entities declare, because the legacy schema has no
-// ON DELETE CASCADE: Forum.topics, Topic.posts, Category.forums and UserGroup.users have to be removed by
-// hand, deepest first, exactly as Hibernate orders the statements of one cascade. The whole cascade runs
+// ON DELETE CASCADE: Forum.topics, Topic.posts, Category.forums and UserGroup.permissions have to be
+// removed by hand, deepest first, exactly as Hibernate orders the statements of one cascade. The whole cascade runs
 // in one transaction, so a refused parent rolls the children back too: Play's transaction is
 // rollback-only after the failed flush, and its suites assert that nothing is left removed.
 func (h *Handler) DeleteRow(entity *Entity, id int64) error {
@@ -279,7 +279,10 @@ var cascadeSteps = map[string][]string{
 		"DELETE FROM Forum WHERE category_id = ?",
 	},
 	"UserGroup": {
-		"DELETE FROM User WHERE group_id = ?",
+		// UserGroup.permissions is the only cascade the entity declares. User.group_id is a plain
+		// foreign key, so a group that still has a member is refused by MariaDB through User, exactly
+		// as Play's suite pins it.
+		"DELETE FROM Permission WHERE group_id = ?",
 	},
 }
 

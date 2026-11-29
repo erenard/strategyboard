@@ -710,11 +710,13 @@ func (s *Store) PlayerScores(from, to time.Time, page, pageSize int) ([]models.P
 	return out, nil
 }
 
-// LastMonthPlayerScores is PlayedGameScore.getLastMonthPlayerScores(1, 10): the home page and the
-// OpenTTD page mini leaderboards.
-func (s *Store) LastMonthPlayerScores(page, pageSize int) ([]models.PlayerScore, error) {
-	now := time.Now()
-	return s.PlayerScores(now.AddDate(0, -1, 0), now, page, pageSize)
+// LastMonthPlayerScores is PlayedGameScore.getLastMonthPlayerScores(): the last month, page 1 of 10. It
+// feeds the mini leaderboards of the home page and of the OpenTTD page.
+// Java drops the page and pageSize its signature takes and always asks for page 1 of 10, so the arguments
+// are gone here. Java reads its own System.currentTimeMillis() for the window; Go takes the app's clock, so
+// a gate can freeze it and the leaderboard totals match the instant the oracle was captured.
+func (s *Store) LastMonthPlayerScores(now time.Time) ([]models.PlayerScore, error) {
+	return s.PlayerScores(now.AddDate(0, -1, 0), now, 1, 10)
 }
 
 // ScoreCount is PlayedGameScore.count(from, to): the number of distinct players in the window.

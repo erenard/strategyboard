@@ -18,9 +18,11 @@
 package suites_test
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -157,6 +159,16 @@ func categoryForumCount(t *testing.T, db *gorm.DB, categoryID int64) int64 {
 		t.Fatalf("forums of category %d: %v", categoryID, err)
 	}
 	return count
+}
+
+// categoryForums is Category.getForums(page, pageSize): the forums of a category in insertion order.
+func categoryForums(t *testing.T, store *queries.Store, categoryID int64, page, pageSize int) []models.Forum {
+	t.Helper()
+	forums, err := store.CategoryForums(categoryID, page, pageSize)
+	if err != nil {
+		t.Fatalf("forums of category %d: %v", categoryID, err)
+	}
+	return forums
 }
 
 // lastPost turns queries.ErrNotFound, the store's "no row", into nil: Play's getLastPost() answers null.
@@ -398,4 +410,244 @@ func crudEntity(t *testing.T, controller string) *crud.Entity {
 	}
 	t.Fatalf("no CRUD entity named %s", controller)
 	return nil
+}
+
+// ~~~~~~~~~~~~ findAll of one table
+
+// allRows is Model.findAll(): every row of a table in id order. Play's findAll() carries no order by
+// and MariaDB answers the rows in the order the fixture file inserted them, which is the same sequence.
+func allRows[T any](t *testing.T, db *gorm.DB, table string) []T {
+	t.Helper()
+	var out []T
+	if err := db.Table(table).Order("id").Find(&out).Error; err != nil {
+		t.Fatalf("findAll of %s: %v", table, err)
+	}
+	return out
+}
+
+// rowName is the label of a related row: the name of Category, Forum, User and UserGroup, which is what
+// their toString() override prints.
+func rowName(t *testing.T, db *gorm.DB, table string, id int64) string {
+	t.Helper()
+	var name sql.NullString
+	if err := db.Table(table).Select("name").Where("id = ?", id).Scan(&name).Error; err != nil {
+		t.Fatalf("name of %s %d: %v", table, id, err)
+	}
+	return name.String
+}
+
+func groupName(t *testing.T, db *gorm.DB, groupID int64) string {
+	t.Helper()
+	return rowName(t, db, "UserGroup", groupID)
+}
+
+// groupIsAdmin is User.group.admin, the flag User.getCategories() short-circuits on. It lives on the
+// group, not on the user, so it has to be read out of UserGroup.
+func groupIsAdmin(t *testing.T, db *gorm.DB, groupID int64) bool {
+	t.Helper()
+	var group models.UserGroup
+	if err := db.Find(&group, groupID).Error; err != nil {
+		t.Fatalf("group %d: %v", groupID, err)
+	}
+	return bool(group.Admin)
+}
+
+// ~~~~~~~~~~~~ Permission rows (models/forum/Permission.java's toString())
+//
+// Java prints "group - accessLevel - category" by reading the two relations. Go's row holds only the
+// ids, so the label is joined here the way internal/crud/entities.go joins it for the admin list.
+func permissionLines(t *testing.T, db *gorm.DB, rows []models.Permission) string {
+	t.Helper()
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, groupName(t, db, row.GroupID)+" - "+strconv.Itoa(row.AccessLevel)+" - "+
+			rowName(t, db, "Category", row.CategoryID))
+	}
+	return "[" + strings.Join(out, ", ") + "]"
+}
+
+// permissionLabel is models.forum.Permission.toString() of one row: the same join permissionLines makes
+// for a list, without the brackets around it.
+func permissionLabel(t *testing.T, db *gorm.DB, row *models.Permission) string {
+	t.Helper()
+	return groupName(t, db, row.GroupID) + " - " + strconv.Itoa(row.AccessLevel) + " - " +
+		rowName(t, db, "Category", row.CategoryID)
+}
+
+// permissionCount is Permission.count() restricted to one group.
+func permissionCount(t *testing.T, db *gorm.DB, groupID int64) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Table("Permission").Where("group_id = ?", groupID).Count(&count).Error; err != nil {
+		t.Fatalf("permissions of group %d: %v", groupID, err)
+	}
+	return count
+}
+
+// permissionsFor is Permission.find("group = ?1 and category = ?2").fetch(): every grant of one pair,
+// which the fixtures never duplicate until a suite adds one.
+func permissionsFor(t *testing.T, db *gorm.DB, groupID, categoryID int64) []models.Permission {
+	t.Helper()
+	var out []models.Permission
+	if err := db.Where("group_id = ? AND category_id = ?", groupID, categoryID).Order("id").Find(&out).Error; err != nil {
+		t.Fatalf("permissions of group %d and category %d: %v", groupID, categoryID, err)
+	}
+	return out
+}
+
+// ~~~~~~~~~~~~ Message rows
+//
+// MessageTest prints subjects, not the entity label, and Message.id/subject/readed on one line. Java's
+// names() collapses whitespace with replaceAll("\\s+", " "); a null subject prints "null", where Go's
+// plain string reads back as "" - the difference is pinned in the suite.
+func subjectLines(rows []models.Message) string {
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, strings.Join(strings.Fields(row.Subject), " "))
+	}
+	return "[" + strings.Join(out, ", ") + "]"
+}
+
+func readedLines(rows []models.Message) string {
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, fmt.Sprintf("%d:%s:readed=%t", row.ID, row.Subject, bool(row.Readed)))
+	}
+	return "[" + strings.Join(out, ", ") + "]"
+}
+
+func readedCount(t *testing.T, db *gorm.DB, userID int64, readed bool) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Table("Message").Where("to_id = ? AND readed = ?", userID, readed).Count(&count).Error; err != nil {
+		t.Fatalf("readed messages of user %d: %v", userID, err)
+	}
+	return count
+}
+
+// ~~~~~~~~~~~~ PlayedGame rows
+
+// gameIds is BaseModelTest.gameIds(): the ids in the order the query returned them, "[3, 2, 1]".
+func gameIds(rows []models.PlayedGame) string { return idList(gameIDList(rows)) }
+
+func gameIDList(rows []models.PlayedGame) []int64 {
+	out := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, row.ID)
+	}
+	return out
+}
+
+// gameLines is BaseModelTest.gameLines(): "[3:HighSpeed Scenario scores=0]". The scenario name is looked
+// up because Go's row carries only scenario_id. scores= is always 0 here: Java's bags stay uninitialised
+// on the rows these queries return (getRecentsGames() selects s.playedGame, getLastPlayedGames() selects
+// the entity), so the score rows a game really has are asserted through countScores instead.
+func gameLines(t *testing.T, store *queries.Store, rows []models.PlayedGame) string {
+	t.Helper()
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		name := "null"
+		if scenario, err := store.ScenarioByID(row.ScenarioID); err != nil {
+			t.Fatalf("scenario %d of game %d: %v", row.ScenarioID, row.ID, err)
+		} else if scenario != nil {
+			name = scenario.String()
+		}
+		out = append(out, fmt.Sprintf("%d:%s scores=0", row.ID, name))
+	}
+	return "[" + strings.Join(out, ", ") + "]"
+}
+
+// countScores is the size a loaded PlayedGame.scores collection would answer.
+func countScores(t *testing.T, db *gorm.DB, gameID int64) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Table("PlayedGameScore").Where("playedGame_id = ?", gameID).Count(&count).Error; err != nil {
+		t.Fatalf("scores of game %d: %v", gameID, err)
+	}
+	return count
+}
+
+// newGame is BaseModelTest.newGame(): an hour long, ending at end.
+func newGame(t *testing.T, db *gorm.DB, scenarioID int64, end time.Time) int64 {
+	t.Helper()
+	return insert(t, db, &models.PlayedGame{ScenarioID: scenarioID, Begin: end.Add(-time.Hour), End: end})
+}
+
+// newScore is BaseModelTest.newScore(). The column keeps Java's typo, achivement.
+func newScore(t *testing.T, db *gorm.DB, gameID, userID int64, presenceRatio, achievement float64) int64 {
+	t.Helper()
+	return insert(t, db, &models.PlayedGameScore{
+		PlayedGameID: gameID, UserID: userID, PresenceRatio: presenceRatio, Achivement: achievement,
+	})
+}
+
+// daysAgo is BaseModelTest.daysAgo(): now minus days, so daysAgo(5) is five days in the past and a
+// negative argument is a date ahead of now.
+func daysAgo(days int) time.Time {
+	return time.Now().Add(-time.Duration(days) * 24 * time.Hour)
+}
+
+// epoch is what Java's calendar(0) becomes: the lower bound PlayedGameScore.getPlayerScores() uses when
+// its from argument is null.
+func epoch() time.Time { return time.Unix(0, 0) }
+
+// ~~~~~~~~~~~~ PlayerScore rows
+
+// scoreLines is BaseModelTest.scoreLines(): "[index=1 player=Score Player 01 id=5 points=280 games=2]".
+func scoreLines(rows []models.PlayerScore) string {
+	out := make([]string, 0, len(rows))
+	for i := range rows {
+		out = append(out, describeScore(&rows[i]))
+	}
+	return "[" + strings.Join(out, ", ") + "]"
+}
+
+// describeScore is BaseModelTest.describeScore(). Go holds the fields the aggregate fills as plain
+// values, so the two Java nulls are recognised by their zero values: an unset player is id 0, and an
+// unset gameCount is 0 because a real COUNT(*) is never 0. points is a sql.NullInt64, which is the one
+// field that keeps null as null.
+func describeScore(row *models.PlayerScore) string {
+	if row == nil {
+		return "null"
+	}
+	out := "index=" + strconv.FormatInt(row.Index, 10)
+	if row.Player.ID == 0 {
+		out += " player=null id=null"
+	} else {
+		out += " player=" + row.Player.Name + " id=" + strconv.FormatInt(row.Player.ID, 10)
+	}
+	if row.Points.Valid {
+		out += " points=" + strconv.FormatInt(row.Points.Int64, 10)
+	} else {
+		out += " points=null"
+	}
+	if row.GameCount == 0 {
+		out += " games=null"
+	} else {
+		out += " games=" + strconv.FormatInt(row.GameCount, 10)
+	}
+	return out
+}
+
+// bestLines is one line per row of PlayedGame.getBestPlayedGamesForScenarioId(). Java hands back
+// Object[] rows printed as "[PlayedGame[1], 100.0, Score Player 01]"; Go's queries.BestPlayedGame is a
+// typed row of the game and the aggregated achievement, printed as "game:achievement" with the achievement
+// in Java's Double.toString form. The player column the HQL grouped by has no counterpart:
+// controllers.helpers.bestGameRows resolves the winner of the picked game instead.
+func bestLines(rows []queries.BestPlayedGame) string {
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, fmt.Sprintf("%d:%s", row.Game.ID, doubleText(row.Achievement)))
+	}
+	return "[" + strings.Join(out, ", ") + "]"
+}
+
+// doubleText is Java's Double.toString(): always at least one digit after the decimal point, no more.
+// Go's FormatFloat drops the trailing ".0", so it is put back.
+func doubleText(value float64) string {
+	text := strconv.FormatFloat(value, 'f', -1, 64)
+	if !strings.Contains(text, ".") {
+		text += ".0"
+	}
+	return text
 }
