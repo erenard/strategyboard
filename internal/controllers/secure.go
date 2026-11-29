@@ -66,7 +66,7 @@ func SecureAuthenticate(ctx *web.Ctx) error {
 	auth.SetUsername(ctx.Session, username)
 	if rememberFormValue(ctx.FormValue("remember")) {
 		expiry := ctx.App.Now().Add(time.Duration(ctx.App.Config.RememberMeDays) * 24 * time.Hour)
-		ctx.App.Auth.RememberMe(ctx.Echo.Response(), username, expiry)
+		ctx.App.Auth.RememberMe(ctx.Echo.Response(), ctx.Request, username, expiry)
 	}
 
 	return redirectToOriginalURL(ctx)

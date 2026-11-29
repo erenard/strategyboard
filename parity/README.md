@@ -63,8 +63,9 @@ the rolling month window moving a leaderboard row is the usual reason.
 ## The staging gate
 
 `parity/staging.sh` runs the Go binary alone — Play keeps compiling and serving production, so the oracle is
-the committed `test/golden/` instead of a fresh capture. It needs a staging binary (`GO_BASE`, default
-:8081) and a scratch database, `www_staging` by default (`SB_DB`), loaded from the same dump.
+the committed `test/golden/` instead of a fresh capture. It starts the staging binary on `SB_GO_BASE` (:8081)
+when nothing listens there and stops it again on exit, and restores a scratch database, `www_staging` by default
+(`SB_SQL_DB`), from the same dump.
 
 The staging gameservers sit on the parallel admin port set 4977..5377 (`openttd.adminport.base=4977`), so the
 Go robot never opens a port the running Play robot holds. `SB_STAGING=1` tells the comparator the OpenTTD pages
@@ -72,8 +73,12 @@ cannot match the oracle: the oracle was captured with no server behind Play and 
 staging renders the live game's map, dates, companies and revision. The admin round trip itself is the staging
 acceptance, checked separately: start/stop over the real admin protocol, and `/healthz` reporting goroutines.
 
-    mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp www_staging < /home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql
-    GO_BASE=http://localhost:8081 bash parity/staging.sh
+    . /home/eric/www/tools/env.sh && make staging
 
-Knobs: `SB_DUMP` (dump path), `SB_SCRATCH`, `SB_PLAY_OUT`, `SB_GO_OUT`, `SB_DB`, `SB_STAGING`, `PLAY_BASE`,
-`GO_BASE`.
+Knobs: `SB_DUMP` (dump path), `SB_SCRATCH`, `SB_PLAY_OUT`, `SB_GO_OUT`, `SB_SQL_DB`, `SB_STAGING`, `PLAY_BASE`,
+`GO_BASE`, `SB_BIN`, `SB_GO_CONF`.
+
+The database knob is `SB_SQL_DB`, not `SB_DB`: `SB_<KEY>` is how the binary overrides a config key, so `SB_DB`
+would reach `db` and a bare database name is not a valid DSN (`invalid DSN: missing the slash separating the
+database name`). An exported `SB_DB` therefore breaks the server the gate is testing. `SB_DB` as an override must
+carry the whole `mysql://user:pass@host/name` URL.

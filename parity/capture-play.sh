@@ -9,7 +9,7 @@ BASE=${PLAY_BASE:-http://localhost:9000}
 OUT=${SB_PLAY_OUT:-$REPO/test/golden}
 # The database the logged-in captures insert their throwaway admin row into. Staging runs against
 # www_staging so a gate never writes to the database Play serves.
-DB=${SB_DB:-www}
+DB=${SB_SQL_DB:-www}
 SCRATCH=${SB_SCRATCH:-/tmp/opencode}
 mkdir -p "$OUT"
 JAR=$SCRATCH/golden-cookies.txt

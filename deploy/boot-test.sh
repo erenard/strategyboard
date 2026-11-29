@@ -13,7 +13,7 @@
 set -u
 BIN=${SB_BIN:-/usr/local/bin/strategyboard}
 CONF=${SB_CONF:-/etc/strategyboard.conf}
-DB=${SB_DB:-www_staging}
+DB=${SB_SQL_DB:-www_staging}
 BASE=${SB_BASE:-http://localhost:8081}
 ADMIN_PORT=${SB_ADMIN_PORT:-4977}
 SERVER_LOG=${SB_SERVER_LOG:-/tmp/opencode/stg1/server.log}

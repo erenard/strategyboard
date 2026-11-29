@@ -8,7 +8,7 @@ OUT=${SB_GO_OUT:-/tmp/opencode/go-out}
 SCRATCH=${SB_SCRATCH:-/tmp/opencode}
 # The database the logged-in captures insert their throwaway admin row into. Staging runs against
 # www_staging so a gate never writes to the database Play serves.
-DB=${SB_DB:-www}
+DB=${SB_SQL_DB:-www}
 mkdir -p "$OUT"
 JAR=$SCRATCH/go-cookies.txt
 rm -f "$JAR"

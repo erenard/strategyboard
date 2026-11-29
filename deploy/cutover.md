@@ -1,0 +1,55 @@
+# Cutover (Phase 6)
+
+One step, one commit: nginx's upstream moves from Play's `:9000` to the binary's `:8080`, and Play stops.
+Everything else - MariaDB, the dump, `/home/eric/www/upload`, the gameservers on 3977..4377 - is untouched by
+either side, so the flip has no data migration.
+
+## Before the flip
+
+1. Install the deployment files on the host: `make install` puts `/usr/local/bin/strategyboard` and
+   `/etc/systemd/system/strategyboard.service`. Copy `conf/strategyboard.conf.example` to
+   `/etc/strategyboard.conf` with the production values and the two secrets, owned by `eric` at 0600 (the unit
+   runs as `eric`, which is what makes a 0600 config readable). `chown eric:eric /etc/strategyboard.conf`.
+2. `systemctl daemon-reload` and `systemd-analyze verify strategyboard.service` - it must report nothing. Do
+   **not** enable it yet: while Play serves, the two servers would fight over the gameserver admin ports.
+3. Run the staging gates once more, on the same build that is going to be installed:
+   `make staging` and `bash deploy/nginx-test.sh`.
+4. Take a fresh dump of `www`. It is the data rollback point, not the code one - the leaderboard writes
+   `PlayedGame` rows continuously, so the dump right before the flip is the one worth keeping.
+
+## The flip
+
+1. **Stop Play.** On this box's dev server: `curl http://localhost:9000/@kill`. On the host, whatever unit or
+   wrapper runs it. This is what releases admin ports 3977..4377: Play's robot holds them and the Go robot takes
+   the same five gameservers over, so the two must never run at once.
+2. `systemctl enable --now strategyboard`. The binary listens on `http.port` (8080) and opens no admin socket
+   until somebody posts `/openttd/start/{id}`, so it is safe before nginx points at it.
+3. **Move nginx.** Replace the Play upstream in the `www.strategyboard.net` server block with
+   `deploy/nginx.conf`'s `proxy_pass http://127.0.0.1:8080;`, then `nginx -t && nginx -s reload`. Keep the
+   existing `ssl_certificate`/`ssl_certificate_key` and the http->https redirect; add
+   `proxy_set_header X-Forwarded-Proto $scheme;` if the block does not already have it.
+4. Smoke over the public hostname: `/`, `/forums`, `/forums/4` (200 for the anonymous group) and `/forums/1`
+   (403 by design), `/scores`, `/users`, `/login` with a real account, `/messages`, `/admin/`, an attachment
+   download, `/openttd` with the status boxes live, then `POST /openttd/start/3` and `POST /openttd/stop/3`.
+   `/healthz` should answer `ok goroutines=8` idle and `11` with one scenario connected.
+
+## Sessions
+
+Every logged-in visitor is anonymous again after the flip and must log in. Play's `PLAY_SESSION` cookie is JSON
+signed by `play.libs.Crypto`, and the Go cookie store is `gorilla/securecookie` under a different name
+(`strategyboard_session`) with a different format, so a Play cookie does not parse and is treated as no cookie.
+Plan decision D-15 accepts the forced re-login rather than trying to reproduce Play's encoding; the remember-me
+cookie is Go-shaped too, for the same reason.
+
+## Rollback
+
+Revert the nginx upstream and restart Play. The Java tree stays runnable until the retirement commit, so
+rollback is a config change, not a rebuild; if `lib/openttd-admin.jar` has already been deleted, `gradle jar` in
+`@openttd-admin/` rebuilds it (plan decision D-14). Restore the dump only if the Go side corrupted rows - the
+schema is the same tables, and the binary never runs a destructive migration (`jpa.ddl=none` equivalent).
+
+## Retirement (after the flip is confirmed stable)
+
+The commit that removes the legacy tree: `lib/openttd-admin.jar`, `app/`, `conf/` Play sources, `test/`, `tmp/`,
+the `modules/crud` and `modules/secure` symlinks, and the Play framework under `tools/`. `conf/application.conf`
+and `conf/strategyboard.conf` are untracked and disappear with the tree, never committed.

@@ -10,7 +10,7 @@ ENV     ?= /home/eric/www/tools/env.sh
 BIN     ?= bin/strategyboard
 LDFLAGS := -s -w
 
-.PHONY: all gen vet test build gamescript parity staging install check clean
+.PHONY: all gen vet test build gamescript parity staging install nginx-test check clean
 
 all: gen vet test build
 
@@ -44,10 +44,18 @@ gamescript:
 parity:
 	bash parity/parity.sh
 
-# The same gate against the staging binary and scratch database (www_staging) and scratch gameservers:
-# Play stays serving production, so the oracle is the committed test/golden/ instead of a fresh capture.
+# The same gate against the staging binary and scratch database (www_staging). Play keeps serving production,
+# so the oracle is the committed test/golden/ instead of a fresh capture. staging.sh starts the staging binary
+# on :8081 when nothing is listening there, and stops it again on exit.
 staging:
 	bash parity/staging.sh
+
+# The nginx front-end: nginx -t on deploy/nginx.conf plus 20 checks driven through the proxy - pages, the
+# embedded assets, the app's 404 page, client_max_body_size, the redirect's host, the Secure flag over http
+# and TLS, and gorilla's Origin/Referer rule for TLS POSTs. Needs nginx installed; privileged ports cannot be
+# bound in this container, so the script derives a copy listening on :8090/:8443 (see its header).
+nginx-test:
+	bash deploy/nginx-test.sh
 
 # Deployment layout (run as root): the binary, then the unit. It does not write /etc/strategyboard.conf
 # or /etc/strategyboard.env - those carry the secret key and the gameserver password and are never

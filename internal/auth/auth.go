@@ -19,6 +19,7 @@ import (
 	"crypto/sha1"
 	"encoding/gob"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -133,7 +134,14 @@ func New(cfg config.Config, failed CSRFFailed) *Manager {
 	}
 	if failed != nil {
 		options = append(options, csrf.ErrorHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			failed(w, r, "CSRF token not valid")
+			// gorilla answers every rejection through the same handler, and the reason is only readable
+			// from the request context: "referer not supplied" is a different problem from "CSRF token
+			// invalid", and the log line is the way an operator tells them apart.
+			message := csrf.FailureReason(r)
+			if message == nil {
+				message = errors.New("CSRF token not valid")
+			}
+			failed(w, r, message.Error())
 		})))
 	}
 	return &Manager{
@@ -151,8 +159,23 @@ func (m *Manager) Session(r *http.Request) (*gsessions.Session, error) {
 	return m.store.Get(r, m.name)
 }
 
-// Save writes the session back. securecookie sets HttpOnly itself.
+// SecureRequest reports whether the request arrived over TLS. Behind nginx the connection to the binary
+// is cleartext, so the scheme is carried by X-Forwarded-Proto - deploy/nginx.conf sets it from $scheme.
+// The binary cannot guess it from r.TLS, and a wrong answer either drops the Secure flag on a TLS session
+// or sets it on a plain-http one, which the browser then refuses to send back.
+func SecureRequest(r *http.Request) bool {
+	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+}
+
+// Save writes the session back. securecookie sets HttpOnly itself. Secure follows the scheme the request
+// arrived on; Play never set the flag, but Play's cookie is dropped at the cutover (D-15) and a session
+// established over TLS should not be replayed over plain http.
 func (m *Manager) Save(w http.ResponseWriter, r *http.Request, s *gsessions.Session) error {
+	// gorilla hands every session the store's Options pointer, so writing through it would race with
+	// another request's save and leak the TLS flag into a plain-http one. Copy before setting.
+	options := *s.Options
+	options.Secure = SecureRequest(r)
+	s.Options = &options
 	return m.store.Save(r, w, s)
 }
 
@@ -215,7 +238,7 @@ func (m *Manager) DropRememberMe(w http.ResponseWriter) {
 // username-expiry, signed with HMAC-SHA1 over the application secret. The shape is Play's so the login
 // form's checkbox keeps working, but the key is Go's own secret encoding, so a cookie written by Play
 // is not accepted (D-15).
-func (m *Manager) RememberMe(w http.ResponseWriter, username string, expiry time.Time) {
+func (m *Manager) RememberMe(w http.ResponseWriter, r *http.Request, username string, expiry time.Time) {
 	payload := fmt.Sprintf("%s-%d", username, expiry.Unix())
 	http.SetCookie(w, &http.Cookie{
 		Name:     "rememberme",
@@ -224,6 +247,7 @@ func (m *Manager) RememberMe(w http.ResponseWriter, username string, expiry time
 		Expires:  expiry,
 		MaxAge:   int(expiry.Sub(time.Now()).Seconds()),
 		HttpOnly: true,
+		Secure:   SecureRequest(r),
 	})
 }
 
@@ -260,7 +284,8 @@ func (m *Manager) Middleware(next echo.HandlerFunc) echo.HandlerFunc {
 		r := c.Request()
 		// gorilla refuses a mutating request with no Origin header unless it knows the transport is
 		// cleartext: without this marker a dev or staging POST answers 403 (ErrNoReferer / ErrBadReferer).
-		if r.TLS == nil && r.Header.Get("X-Forwarded-Proto") != "https" {
+		// Behind nginx the scheme is X-Forwarded-Proto, so the marker applies only to real plain http.
+		if !SecureRequest(r) {
 			r = csrf.PlaintextHTTPRequest(r)
 		}
 		guard.ServeHTTP(c.Response(), r)

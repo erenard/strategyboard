@@ -41,7 +41,21 @@ library, nested module), `internal/views/*.templ`, `parity/`, `deploy/`, `Makefi
 - `. /home/eric/www/tools/env.sh && make check` is `play check`; `make build` produces the static binary at
   `bin/strategyboard`. `make parity` (Play :9000 + Go :9001 against a restored dump) and `make staging` (Go only,
   against `www_staging`, diffed against the committed `test/golden/`) are the gates; `parity/README.md` says what
-  the comparator ignores and why.
+  the comparator ignores and why. **Both gates start the Go binary themselves** when nothing listens on their port
+  (`SB_BIN`, `SB_GO_CONF` name it) and stop it again on exit — only the golden gate needs Play dev running on :9000.
+- **`SB_<KEY>` overrides must be full values.** `SB_DB` replaces the `db` key verbatim, so it must carry a whole
+  `mysql://user:pass@host/name` URL; a bare database name fails at startup with `invalid DSN: missing the slash
+  separating the database name`, which takes down the server a gate is testing. The harness database knob is
+  therefore `SB_SQL_DB`, never `SB_DB`.
+- **TLS POSTs need an `Origin` or a same-origin `https` `Referer`.** gorilla/csrf enforces that on a mutating
+  request whose forwarded scheme is https; plain http is exempted by `auth.Manager.Middleware` marking the request
+  with `csrf.PlaintextHTTPRequest`. A bare curl POST over TLS answers 403, and the app log carries gorilla's
+  reason (`referer not supplied`, `referer invalid`), not a generic CSRF message. Cookies carry `Secure` only when
+  `X-Forwarded-Proto` (or `r.TLS`) says https.
+- nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives in a
+  non-init user namespace, so `bind(:80)` answers EACCES even as root and `nginx -t` on `deploy/nginx.conf` fails
+  at bind(), not on syntax. `make nginx-test` runs `deploy/nginx-test.sh`, which derives a copy listening on
+  :8090/:8443 (throwaway certificate) and drives 20 checks through the proxy; binding :80/:443 is the host's job.
 - **A dev run of the Go binary must set `SB_CONFIG`.** Without it `defaultConfPath()` uses `/etc/strategyboard.conf`
   when that file exists and `conf/strategyboard.conf` otherwise, so a deployment config left in `/etc/` silently
   points the dev server at the staging database and staging admin ports. `/etc/strategyboard.conf` is deliberately
@@ -54,7 +68,9 @@ library, nested module), `internal/views/*.templ`, `parity/`, `deploy/`, `Makefi
 - `make gamescript` must run with `openttd/game/` existing (the Makefile creates it): `make_tar.py` `mv`s the tar
   into that directory, and without it `mv` renames the tar *to* `openttd/game` and the gameserver finds no script.
 - `/healthz` answers `ok goroutines=<n>`; `deploy/boot-test.sh` is the process-level stand-in for
-  `systemctl start`/`stop` (systemd runs offline in this container).
+  `systemctl start`/`stop` (systemd runs offline in this container), and `deploy/cutover.md` is the ordered
+  Phase 6 procedure — install, stop Play (which releases admin ports 3977..4377 for the Go robot), start the
+  unit, move nginx's upstream, smoke the public hostname. The Java tree stays runnable until the retirement commit.
 
 ## Tests
 

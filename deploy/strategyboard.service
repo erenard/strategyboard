@@ -2,8 +2,9 @@
 # /usr/local/bin/strategyboard and the config as /etc/strategyboard.conf (see
 # conf/strategyboard.conf.example for the keys; the filled-in file is never committed).
 #
-# Secrets live in the config file, which is mode 0600 owned by User= below, and SB_APPLICATION_SECRET,
-# SB_DB_* and SB_OPENTTD_PASSWORD may override any key from the env file (root-owned 0600, read by systemd
+# Secrets live in the config file, which is mode 0600 owned by User= below, and SB_APPLICATION_SECRET, SB_DB (a
+# whole mysql:// URL, not a database name) and SB_OPENTTD_PASSWORD may override any key from the env file
+# (root-owned 0600, read by systemd
 # before it drops privileges). The "-" on the path (not on the key) makes a missing env file non-fatal:
 # every key it would carry is already in /etc/strategyboard.conf, so a host without one still starts.
 [Unit]
