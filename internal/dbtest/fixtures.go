@@ -166,10 +166,11 @@ func Load(t *testing.T, g *gorm.DB) *Seed {
 		insert(t, g, &groups[i], alias, s.Groups)
 	}
 
-	// Categories 1..2: moderatorsCategory first, mainCategory second.
+	// Categories 1..2: moderatorsCategory first, mainCategory second. data.yml carries no displayOrder for
+	// them, so the column stays NULL, which is what CRUD shows and validates against.
 	categories := []models.Category{
-		{Name: "Moderators Category", DisplayOrder: 0},
-		{Name: "Main Category", DisplayOrder: 0},
+		{Name: "Moderators Category"},
+		{Name: "Main Category"},
 	}
 	for i, alias := range []string{"moderatorsCategory", "mainCategory"} {
 		insert(t, g, &categories[i], alias, s.Categories)

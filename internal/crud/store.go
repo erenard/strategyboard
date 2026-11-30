@@ -114,7 +114,14 @@ func searchClause(entity *Entity, search string, fields []string) (string, []any
 	for _, column := range columns {
 		parts = append(parts, "LOWER("+column+") LIKE ?")
 	}
-	return strings.Join(parts, " OR "), []any{"%" + strings.ToLower(search) + "%"}
+	// One parameter per LIKE: JPAModelLoader.getSearchQuery binds the same lowercased keyword to every
+	// property, and the driver counts the placeholders, so the value is repeated.
+	value := "%" + strings.ToLower(search) + "%"
+	args := make([]any, len(columns))
+	for i := range args {
+		args[i] = value
+	}
+	return strings.Join(parts, " OR "), args
 }
 
 // cellsFor is the body of tags/crud/table.html: the overridden field list, or the single toString
@@ -215,8 +222,8 @@ func (h *Handler) find(entity *Entity, id int64) (*Object, error) {
 
 // insert is object._save() on a new object: an INSERT of the posted columns, then LAST_INSERT_ID() to
 // get the key Play reads from object._key(). Both run in one transaction so they share the connection.
-func (h *Handler) insert(entity *Entity, values Values) (int64, error) {
-	set, args := postedSet(entity, values)
+func (h *Handler) insert(entity *Entity, object *Object) (int64, error) {
+	set, args := objectSet(entity, object)
 	if len(set) == 0 {
 		return 0, fmt.Errorf("crud: no posted value for %s", entity.Table)
 	}
@@ -345,6 +352,64 @@ func postedSet(entity *Entity, values Values) ([]string, []any) {
 		default:
 			set = append(set, f.Column+" = ?")
 			args = append(args, values.Text(name))
+		}
+	}
+	return set, args
+}
+
+// objectSet is what Hibernate writes for an object CRUD.create() built itself: every column of the
+// entity, the posted value when the form sent one and the field initializer otherwise
+// (User.active = Boolean.TRUE). postedSet cannot be used here, because it skips a column whose parameter
+// is absent, and object._save() on a new object writes the initializers too.
+func objectSet(entity *Entity, object *Object) ([]string, []any) {
+	set := []string{}
+	args := []any{}
+	for _, f := range entity.Fields {
+		if f.Kind == KindUnknown || f.Column == "" {
+			continue
+		}
+		switch f.Kind {
+		case KindRelation:
+			key := object.Key[f.Name]
+			if key == 0 {
+				set = append(set, f.Column+" = ?")
+				args = append(args, nil)
+				continue
+			}
+			set = append(set, f.Column+" = ?")
+			args = append(args, key)
+		case KindBoolean:
+			set = append(set, f.Column+" = ?")
+			args = append(args, object.Bool[f.Name])
+		case KindNumber:
+			raw := object.Text[f.Name]
+			if raw == "" {
+				set = append(set, f.Column+" = ?")
+				args = append(args, nil)
+				continue
+			}
+			n, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				continue
+			}
+			set = append(set, f.Column+" = ?")
+			args = append(args, n)
+		case KindDate:
+			raw := object.Text[f.Name]
+			if raw == "" {
+				set = append(set, f.Column+" = ?")
+				args = append(args, nil)
+				continue
+			}
+			t, err := ParseDate(raw)
+			if err != nil {
+				continue
+			}
+			set = append(set, f.Column+" = ?")
+			args = append(args, t)
+		default:
+			set = append(set, f.Column+" = ?")
+			args = append(args, object.Text[f.Name])
 		}
 	}
 	return set, args

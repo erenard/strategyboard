@@ -262,6 +262,36 @@ func assertText(t *testing.T, got, want string) {
 	}
 }
 
+// assertNumber is assertEquals on a nullable int column. Java's field is an Integer, so NULL is a real
+// value here, not 0: Category.displayOrder is null for both fixture categories.
+func assertNumber(t *testing.T, got *int32, want int32) {
+	t.Helper()
+	if got == nil || *got != want {
+		t.Fatalf("number: got %v, want %d", got, want)
+	}
+}
+
+// assertNoNumber is Assert.assertNull on a nullable int column.
+func assertNoNumber(t *testing.T, got *int32) {
+	t.Helper()
+	if got != nil {
+		t.Fatalf("number: got %d, want null", *got)
+	}
+}
+
+// assertNoForeignKey is assertTrue(entity.relation == null): the FK column of the row is NULL. The model
+// types hold plain int64 keys, which read NULL as 0, so the column is read directly.
+func assertNoForeignKey(t *testing.T, db *gorm.DB, table string, id int64, column string) {
+	t.Helper()
+	var value sql.NullInt64
+	if err := db.Table(table).Select(column).Where("id = ?", id).Scan(&value).Error; err != nil {
+		t.Fatalf("read %s of %s %d: %v", column, table, id, err)
+	}
+	if value.Valid {
+		t.Fatalf("%s.%s of %d: got %d, want null", table, column, id, value.Int64)
+	}
+}
+
 // assertDeleted pins that no row with the id survives.
 func assertDeleted(t *testing.T, db *gorm.DB, table string, id int64) {
 	t.Helper()
@@ -309,6 +339,27 @@ func tableCount(t *testing.T, db *gorm.DB, table string) int64 {
 	var count int64
 	if err := db.Table(table).Count(&count).Error; err != nil {
 		t.Fatalf("count of %s: %v", table, err)
+	}
+	return count
+}
+
+// postCountOfTopic is Topic.getPostsCount() restricted to one topic: how many Post rows point at it.
+func postCountOfTopic(t *testing.T, db *gorm.DB, topicID int64) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Table("Post").Where("topic_id = ?", topicID).Count(&count).Error; err != nil {
+		t.Fatalf("count of posts of topic %d: %v", topicID, err)
+	}
+	return count
+}
+
+// countRowsWhere is a collection read of one relation column: how many rows of table carry that value.
+// Java reads the lazy @OneToMany collections inside a transaction; Go asks the database for the same set.
+func countRowsWhere(t *testing.T, db *gorm.DB, table, column string, value int64) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Table(table).Where(column+" = ?", value).Count(&count).Error; err != nil {
+		t.Fatalf("count of %s with %s = %d: %v", table, column, value, err)
 	}
 	return count
 }

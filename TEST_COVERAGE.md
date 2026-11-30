@@ -89,6 +89,35 @@ unrouted - `conf/routes` declares `GET /scores/{period}` first, so the url of th
 Play and in Go alike. The unstarted `FutureTask`, `hasMoreData()` and the private `exportAsCsv()` are not ported, so nothing
 in Go can reach the state those tests pin; `ScoresExportCsvTest` covers the two paths that do reach an action.
 
+## Ported to Go on `go-migration`
+
+Phase 7 step 2 replaces these suites with Go tests in `internal/suites/` (`package suites_test`, driven by
+`internal/apptest`, fixtures from `internal/dbtest`, one scratch database through `SB_TEST_DB`). The Java sources stay in
+`test/` until the Phase 7 cleanup commit, so an assertion can still be read side by side.
+
+| Java suite | Go file | Cases |
+| --- | --- | --- |
+| `CrudAdminUsersTest` | `crudadminusers_test.go` | 27 |
+| `CrudAdminForumsTest` | `crudadminforums_test.go` | 20 |
+| `CrudAdminCategoriesTest` | `crudadmincategories_test.go` | 18 |
+| `CrudAdminTopicsTest` | `crudadmintopics_test.go` | 21 |
+| `CrudAdminAttachmentsTest` | `crudadminattachments_test.go` | 21 |
+| `CrudAdminPermissionsTest` | `crudadminpermissions_test.go` | 19 |
+| `CrudAdminUserGroupsTest` | `crudadminusergroups_test.go` | 22 |
+| `CrudAdminPagesTest` | `crudadminpages_test.go` | 7 (its CRUD index case is `crudindex_test.go`) |
+
+The page, mutation, model, tag and role suites ported in batches 1-9 are listed batch by batch in
+`/home/eric/.opencode/plan/MIGRATION_PLAN.md`. `internal/suites` now holds **579 cases**, all green with
+`go test -p 1 ./...`; the `openttd` handler suites are covered by `internal/robot` and `deploy/ladder.sh` instead of a
+page suite, because the robot runs in-process in the Go binary (D-12).
+
+Three differences of the CRUD port are pinned rather than "improved", and each is asserted as such in its suite:
+a NULL `mimetype` prints `":filename"` where Java printed `"null:filename"`; `GET /admin/{entity}/{id}/zzz` answers the
+Go 404 page instead of Play's 500 from `NoSuchFieldException`; `GET /admin/admincategories` answers 200 with an empty
+`description` cell where Play raised `Cannot get property 'type' on null object` (the golden gate records the same pair).
+Sort and pagination links keep the tag's parameter order (`search, orderBy, order`, `page, search, orderBy, order`)
+rather than Play's argument-map iteration order.
+
 ## Defects the tests pinned (application code left as it is)
 
 `app/openttd/OpenttdService.java`:

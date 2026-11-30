@@ -225,16 +225,15 @@ func (h *Harness) PostFrom(path, referer string, fields []string) *Response {
 
 // Delete performs a DELETE. The CRUD module's delete form posts with x-http-method-override, which
 // Play's framework turned into DELETE; Go's route table declares DELETE directly.
+// Delete is BaseCrudTest's DELETE(url). Java sent a real DELETE request, which Play routed because the
+// framework had no CSRF token to check. Go does, and the token is read from a form body, which Go's
+// http.Request parses only for POST, PUT and PATCH, so the harness sends what the module's own delete
+// form sends: a POST carrying the token and ?x-http-method-override=DELETE, which Router honours and
+// crud.Dispatch turns into the delete action.
 func (h *Harness) Delete(path string) *Response {
 	h.t.Helper()
-	req, err := http.NewRequest(http.MethodDelete, h.URL(path), nil)
-	if err != nil {
-		h.t.Fatalf("apptest: %s: %v", path, err)
-	}
-	// The CSRF guard checks every mutating request, and the module's delete form carries the token.
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Body = io.NopCloser(strings.NewReader(auth.CSRFField + "=" + h.Token()))
-	return h.round(req, path)
+	body := url.Values{auth.CSRFField: {h.Token()}}
+	return h.sendBody(http.MethodPost, path+"?x-http-method-override=DELETE", "", body)
 }
 
 func (h *Harness) sendBody(method, path, referer string, body url.Values) *Response {

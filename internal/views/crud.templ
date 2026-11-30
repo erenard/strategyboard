@@ -139,7 +139,9 @@ templ crudSearch(p CrudListData) {
 	<form action={ p.ListHref } method="get" accept-charset="utf-8" enctype="application/x-www-form-urlencoded">
 		<input type="text" name="search" value={ p.Search }/> <input type="submit" value={ i18n.Get("crud.search") }/>
 		if p.Search != "" {
-			(@crudPageLink(p.ListHref, Msg("crud.list.totalSize", p.Total)))
+			(
+				@crudPageLink(p.ListHref, Msg("crud.list.totalSize", p.Total))
+			)
 		}
 	</form>
 }

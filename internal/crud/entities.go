@@ -81,7 +81,8 @@ var Entities = []Entity{
 			{Name: "displayOrder", Kind: KindNumber, Column: "displayOrder", Required: true},
 			{Name: "forums", Kind: KindUnknown},
 		},
-		Label: nameLabel,
+		Label:         nameLabel,
+		LabelProperty: "name",
 		Cells: map[string]func(*gorm.DB, map[string]any) string{
 			"description": func(*gorm.DB, map[string]any) string { return "" },
 			"forums":      categoryForums,
@@ -103,8 +104,9 @@ var Entities = []Entity{
 			{Name: "topics", Kind: KindUnknown},
 		},
 		// Forum.locked = Boolean.FALSE is the field initializer blank() shows.
-		Defaults: map[string]any{"locked": false},
-		Label:    nameLabel,
+		Defaults:      map[string]any{"locked": false},
+		Label:         nameLabel,
+		LabelProperty: "name",
 	},
 	{
 		Name:           "AdminPermissions",
@@ -153,7 +155,8 @@ var Entities = []Entity{
 			{Name: "permissions", Kind: KindUnknown},
 			{Name: "admin", Kind: KindBoolean, Column: "admin"},
 		},
-		Label: nameLabel,
+		Label:         nameLabel,
+		LabelProperty: "name",
 	},
 	{
 		Name:           "AdminUsers",
@@ -170,8 +173,9 @@ var Entities = []Entity{
 			{Name: "active", Kind: KindBoolean, Column: "active"},
 		},
 		// active = Boolean.TRUE, so the blank form shows the box checked (golden admin-users-new).
-		Defaults: map[string]any{"active": true, "confirmed": false},
-		Label:    nameLabel,
+		Defaults:      map[string]any{"active": true, "confirmed": false},
+		Label:         nameLabel,
+		LabelProperty: "name",
 	},
 }
 

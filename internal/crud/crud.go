@@ -90,6 +90,10 @@ type Entity struct {
 	// Label builds the text the breadcrumb and the default table column print. Play calls toString() on
 	// the entity; rows that need a joined name (Attachment, Permission) resolve it here.
 	Label func(db *gorm.DB, row map[string]any) string
+	// LabelProperty is the property toString() reads (Category, Forum, User and UserGroup print name).
+	// bind() re-computes the label from a posted value, because Play's breadcrumb prints toString() of
+	// the object Binder just mutated: a rejected save shows the name the form sent, not the stored one.
+	LabelProperty string
 	// Cells covers a list column the entity has no field for. Category asks for 'description' and
 	// 'forums', neither of which is a property.
 	Cells map[string]func(db *gorm.DB, row map[string]any) string
@@ -306,7 +310,7 @@ func (h *Handler) Create(ctx *web.Ctx, entity *Entity) error {
 	if failed {
 		return web.Render(views.CrudFormPage(h.formPage(ctx, entity, object, true, fields, i18n.Get("crud.hasErrors"))))
 	}
-	id, err := h.insert(entity, values)
+	id, err := h.insert(entity, object)
 	if err != nil {
 		return err
 	}
@@ -477,35 +481,48 @@ func (h *Handler) fields(entity *Entity, object *Object, posted *Values) []views
 // bind mirrors Binder.bindBean + validation.valid(object). Posted values are reflected into the object
 // first, because Play renders the bound object on the error path: a date field shows the date that was
 // posted, and a relation shows the posted key.
+//
+// A parameter that is absent from the body leaves the property alone - Binder binds only the parameters
+// it received - so on save() an unposted field keeps the value read from the row, and a create() keeps
+// the entity's own initializer. An empty value is a real parameter: the placeholder option of a relation
+// posts object.category.id="" and Binder resolves it to null, which clears the loaded value.
 func (h *Handler) bind(entity *Entity, object *Object, values Values) ([]views.CrudFieldView, bool) {
 	for _, f := range entity.Fields {
+		name := "object." + f.Name
+		if f.Kind == KindRelation {
+			name += ".id"
+		}
+		if !values.Posted(name) {
+			continue
+		}
 		switch f.Kind {
 		case KindRelation:
-			if k, ok := values.Key("object." + f.Name + ".id"); ok {
-				object.Key[f.Name] = k
-			} else {
-				object.Key[f.Name] = 0
-			}
+			key, _ := values.Key(name)
+			object.Key[f.Name] = key
 		case KindBoolean:
-			if values.Posted("object." + f.Name) {
-				object.Bool[f.Name] = values.Bool("object." + f.Name)
-			}
+			object.Bool[f.Name] = values.Bool(name)
 		case KindDate:
-			if raw := values.Text("object." + f.Name); raw != "" {
-				if t, err := ParseDate(raw); err == nil {
-					object.Text[f.Name] = DateValue(t)
-				}
-			} else {
+			raw := values.Text(name)
+			if raw == "" {
 				object.Text[f.Name] = ""
+				continue
+			}
+			if t, err := ParseDate(raw); err == nil {
+				object.Text[f.Name] = DateValue(t)
 			}
 		default:
-			object.Text[f.Name] = values.Text("object." + f.Name)
+			object.Text[f.Name] = values.Text(name)
 		}
+	}
+	// The breadcrumb prints object.toString(), which reads the property Binder mutated, so a rejected
+	// save shows the name the form posted rather than the stored one.
+	if entity.LabelProperty != "" && values.Posted("object."+entity.LabelProperty) {
+		object.Label = values.Text("object." + entity.LabelProperty)
 	}
 	fields := h.fields(entity, object, &values)
 	failed := false
 	for i, f := range entity.Fields {
-		message := validate(f, values)
+		message := validate(f, object, values)
 		if message == "" {
 			continue
 		}
@@ -526,45 +543,65 @@ func (h *Handler) bind(entity *Entity, object *Object, values Values) ([]views.C
 	return fields, failed
 }
 
-// validate is validation.valid() for one property. The message is the framework key, printed as-is
-// because tools/play-1.7.1 ships no framework messages file (see internal/i18n).
-func validate(f Field, values Values) string {
+// validate is validation.valid() plus the rejection Binder adds for a value it cannot parse. It reads the
+// bound object, not the form: on save() an unposted @Required property still holds the row's value, so
+// CrudAdminForumsTest's saveWithoutTheDisplayOrder passes validation, while on create() the same property
+// holds the entity's initializer (or null) and is reported.
+//
+// A posted value Binder could not turn into a number or a date is reported as validation.invalid and
+// leaves the property untouched, exactly as Binder.bind's failure does.
+func validate(f Field, object *Object, values Values) string {
+	// object's maps are keyed by the property name; the form parameter carries the object. prefix.
+	param := "object." + f.Name
+	if f.Kind == KindRelation {
+		param += ".id"
+	}
 	switch f.Kind {
 	case KindUnknown, KindBoolean:
 		return ""
 	case KindRelation:
-		if f.Required {
-			if _, ok := values.Key("object." + f.Name + ".id"); !ok {
-				return i18n.Get("validation.required")
-			}
+		if f.Required && object.Key[f.Name] == 0 {
+			return i18n.Get("validation.required")
 		}
 		return ""
 	case KindNumber:
-		raw := values.Text("object." + f.Name)
-		if raw == "" {
+		if values.Posted(param) {
+			if raw := values.Text(param); raw != "" {
+				if _, err := strconv.ParseInt(raw, 10, 64); err != nil {
+					return i18n.Get("validation.invalid")
+				}
+			}
+		}
+		if object.Text[f.Name] == "" {
 			if f.Required {
 				return i18n.Get("validation.required")
 			}
 			return ""
 		}
-		if _, err := strconv.ParseInt(raw, 10, 64); err != nil {
+		if _, err := strconv.ParseInt(object.Text[f.Name], 10, 64); err != nil {
 			return i18n.Get("validation.invalid")
 		}
 		return ""
 	case KindDate:
-		raw := values.Text("object." + f.Name)
-		if raw == "" {
+		if values.Posted(param) {
+			if raw := values.Text(param); raw != "" {
+				if _, err := ParseDate(raw); err != nil {
+					return i18n.Get("validation.invalid")
+				}
+			}
+		}
+		if object.Text[f.Name] == "" {
 			if f.Required {
 				return i18n.Get("validation.required")
 			}
 			return ""
 		}
-		if _, err := ParseDate(raw); err != nil {
+		if _, err := ParseDate(object.Text[f.Name]); err != nil {
 			return i18n.Get("validation.invalid")
 		}
 		return ""
 	default:
-		raw := values.Text("object." + f.Name)
+		raw := object.Text[f.Name]
 		if raw == "" {
 			if f.Required {
 				return i18n.Get("validation.required")
@@ -575,7 +612,9 @@ func validate(f Field, values Values) string {
 			return i18n.Get("validation.email")
 		}
 		if f.MaxSize > 0 && len([]rune(raw)) > f.MaxSize {
-			return i18n.T("validation.maxSize", f.MaxSize)
+			// Validation.Error.message() puts the field name at args[0] and the check's variables after
+			// it, so "Maximum size is %2$d" reads the size as the second argument.
+			return i18n.T("validation.maxSize", f.Name, f.MaxSize)
 		}
 		return ""
 	}

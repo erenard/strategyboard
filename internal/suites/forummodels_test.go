@@ -32,9 +32,9 @@ func TestCategoryFixtureRowsInIdOrder(t *testing.T) {
 	assertText(t, main.Name, "Main Category")
 
 	// data.yml never sets displayOrder, and Fixtures only writes the keys it finds, so Java keeps the
-	// @Required Integer null. Go reads the NULL column as 0, which is what a template prints as "0".
-	assertCount(t, moderators.DisplayOrder, 0)
-	assertCount(t, main.DisplayOrder, 0)
+	// @Required Integer null. Go stores and reads it the same way: the column stays NULL.
+	assertNoNumber(t, moderators.DisplayOrder)
+	assertNoNumber(t, main.DisplayOrder)
 
 	all, err := h.Store.AllCategories()
 	if err != nil {
@@ -144,11 +144,11 @@ func TestCategoriesForUserListsThePermittedCategories(t *testing.T) {
 func TestCategoryCreateProducesAnEmptyCategory(t *testing.T) {
 	h := apptest.New(t)
 
-	fresh := insert(t, h.DB, &models.Category{Name: "Fresh Category", DisplayOrder: 7})
+	fresh := insert(t, h.DB, &models.Category{Name: "Fresh Category", DisplayOrder: int32p(7)})
 	assertCount(t, fresh, 3)
 	row := mustRow[models.Category](t, h.DB, "Category", fresh)
 	assertText(t, row.Name, "Fresh Category")
-	assertCount(t, row.DisplayOrder, 7)
+	assertNumber(t, row.DisplayOrder, 7)
 
 	assertCount(t, categoryForumCount(t, h.DB, fresh), 0)
 	assertCount(t, categoryCount(t, h.Store, "Topic", fresh, false), 0)
@@ -168,7 +168,7 @@ func TestCategoryDeleteRemovesACategoryNothingPointsAt(t *testing.T) {
 	h := apptest.New(t)
 	handler := crudHandler(t, h)
 
-	fresh := insert(t, h.DB, &models.Category{Name: "Fresh Category", DisplayOrder: 7})
+	fresh := insert(t, h.DB, &models.Category{Name: "Fresh Category", DisplayOrder: int32p(7)})
 	if err := handler.DeleteRow(crudEntity(t, "admincategories"), fresh); err != nil {
 		t.Fatalf("delete of a fresh category: %v", err)
 	}

@@ -94,11 +94,13 @@ func (a Attachment) String() string {
 	return out
 }
 
-// Category is models.forum.Category.
+// Category is models.forum.Category. displayOrder is Java's Integer, and test/data.yml never sets it, so
+// the column stays NULL: CRUD.show renders an empty number field and a save that omits it fails @Required.
+// A plain int32 would read NULL as 0 and make both of those behave differently.
 type Category struct {
 	ID           int64  `gorm:"column:id;primaryKey"`
 	Name         string `gorm:"column:name"`
-	DisplayOrder int32  `gorm:"column:displayOrder"`
+	DisplayOrder *int32 `gorm:"column:displayOrder"` // NULL means "no order assigned"
 }
 
 func (Category) TableName() string { return "Category" }

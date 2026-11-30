@@ -388,7 +388,7 @@ func seedForumExtras(t *testing.T, h *apptest.Harness) {
 	// A topic with no post at all: counted by topicsCount, never listed, because both list queries join Post.
 	insert(t, h.DB, &models.Topic{ForumID: h.Seed.Forum(t, "mainForum1")})
 
-	empty := insert(t, h.DB, &models.Category{Name: "Empty Category", DisplayOrder: 7})
+	empty := insert(t, h.DB, &models.Category{Name: "Empty Category", DisplayOrder: int32p(7)})
 	insert(t, h.DB, &models.Permission{CategoryID: empty, GroupID: h.Seed.Group(t, "users"), AccessLevel: models.AccessView})
 
 	// The extra posts land in later seconds than every fixture date, so topic 1 stays the topic with a
