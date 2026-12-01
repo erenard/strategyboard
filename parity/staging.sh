@@ -1,8 +1,8 @@
 #!/usr/bin/bash
 # Staging gate: the Go binary alone, against www_staging and the scratch gameservers (admin ports
-# 4977..5377). Play keeps compiling and serving production, so the oracle here is the committed
-# test/golden/ rather than a fresh Play capture. Same rows: www_staging is a copy of the dump, and
-# the comparator ignores cookies, dates and lengths.
+# 4977..5377). The oracle is the committed test/golden/ — Play's responses captured on 2026-11-29 by
+# the now-retired capture-play.sh; Play is gone, so the goldens are frozen. Same rows: www_staging is
+# a copy of the dump, and the comparator ignores cookies, dates and lengths.
 #
 #
 # Runs against SB_GO_BASE (default :8081) and a restored www_staging; the staging binary is started here when
@@ -23,8 +23,7 @@ export SB_STAGING=1
 # The leaderboard is a function of the clock as much as of the rows: getLastMonthPlayerScores() asks for
 # [now - 1 month, now). The oracle is a snapshot taken at one instant, so replaying it needs that instant -
 # a live clock drifts a game out of the window and the totals differ. capture-play.sh wrote test/golden/ on
-# 2026-11-29 at 06:34 (+01:00); pinning SB_NOW to it makes the gate reproducible at any later date. Play and
-# Go read the same clock inside parity.sh, so the golden gate needs no knob.
+# 2026-11-29 at 06:34 (+01:00); pinning SB_NOW to it makes the gate reproducible at any later date.
 export SB_NOW=${SB_NOW:-2026-11-29T06:34:34+01:00}
 
 restore() {

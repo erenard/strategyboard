@@ -2,207 +2,147 @@
 
 ## What this is
 
-Legacy **Play Framework 1.7.1** (Java) web app — forums + OpenTTD game leaderboard (www.strategyboard.net). No Maven/Gradle/SBT; everything goes through the `play` CLI (framework unzipped in `/opt` on the server; locally in `/home/eric/www/tools/play-1.7.1`, see README).
+**StrategyBoard** (www.strategyboard.net) — forums + OpenTTD game leaderboard, in Go. One static
+binary (`cmd/strategyboard`): Echo + GORM on MariaDB, templ views (`internal/views/*.templ`), static
+assets embedded from `public/`, and the OpenTTD robot in process through the vendored `com.openttd`
+library (`src/go`, a nested module — see `src/go/UPSTREAM.md`). The legacy Play Framework 1.7.1 app
+was retired here; `test/golden/` pins its final behaviour and `MIGRATION_PLAN.md`
+(`/home/eric/.opencode/plan/MIGRATION_PLAN.md`) records the plan and the accepted deviations.
 
 ## Setup (things that are gitignored but required)
 
-- `conf/application.conf` is **not committed** — copy it from the server (per README). Without it nothing starts. Config is read via `Play.configuration.getProperty(...)`: `openttd.password`, `forum.pageSize`, `forum.attachments.path`, `anonymous.email`.
-- The copied file **must carry `%test.anonymous.email=anonymous@domain.com`** or the ladder fails: `test/data.yml` has a `models.forum.User(anonymous)` row at that address, `Profile.checkAccess()` puts it in the `PLAY_SESSION` cookie, and `Profile.Security.check("")` only asks whether the row exists. With the unqualified `anonymous.email` empty (the server's value) there is no anonymous row, every `@Check(Profile.VIEWER)` page answers 403, and 14 suites fail — `AnonymousTest`, `ErrorPagesTest`, `ForumsPageTest`, `LoginPageTest`, `MessagesPageTest`, `NotifierTemplatesTest`, `OpenttdPageTest`, `ScoresExportCsvTest`, `ScoresPageTest`, `SecureTagsTest`, `TagsCallersTest`, `TopicsPageTest`, `UsersPageTest` and the selenium `Forum` suite. Set only the `%test` id; keep `anonymous.email` empty so the dev pages stay anonymous-less like production.
-- **Source the toolchain env before any `play`/`java`/`ant`/`gradle` command**: `. /home/eric/www/tools/env.sh`. It exports `JAVA_HOME` (Temurin JDK 17), `PLAY_HOME`, `GRADLE_HOME` and activates the py3.11 venv that `play`'s shebang needs. Unsourced, Play runs on Fedora's OpenJDK 25 and **every request 500s** — Groovy 3.0.10 cannot read JDK 25 class files, so route/template compilation dies with `GroovyBugError ... Unsupported class file major version 69` (reported against `{module:crud}/conf/routes`, `{module:secure}/conf/routes`, `/app/views/errors/500.html`).
-- Never run `play dependencies` (nor `deps`, `--nosync`, `--forceCopy`) to install the `crud` and `secure` modules into `modules/` (declared in `conf/dependencies.yml`): it re-resolves `crud` from the retired Play 1 modules repo, deletes `tools/play-1.7.1/modules/crud`, and still exits 0. Instead symlink the modules bundled in the framework zip, with **absolute** targets (`ln -s "$PLAY_HOME/modules/crud" modules/crud` silently makes a dangling link when `PLAY_HOME` is unset):
-  ```
-  ln -s /home/eric/www/tools/play-1.7.1/modules/crud modules/crud
-  ln -s /home/eric/www/tools/play-1.7.1/modules/secure modules/secure
-  ```
-  `modules/` is git-ignored, so the symlinks are local-only state. If an entry is a plain text file rather than a symlink, module routes and `controllers.Secure` are missing — replace it with a symlink, never with `play dependencies`.
-- `lib/` must contain the separately-built OpenTTD jars (`com.openttd.network/robot/admin/client` packages). They come from another project — "build and add the openttd dependencies" (README). No jar is in this repo. Only `openttd-admin.jar` belongs in `lib/`; `openttd-robot.jar` shadows `com/openttd/robot/rule/*` constructor signatures.
-- Requires MariaDB with a `www` database and a `play` user (`db=mysql://play:play@localhost/www`). No systemd in the container: start it with `sudo tools/start-mariadb.sh` (TCP 3306).
-- Runtime directories must exist: `logs/` (log4j2 appender dir, resolved as `${sys:user.dir}/logs`; `play` also writes `logs/system.out`) and `/home/eric/www/upload`, plus `/home/eric/www/upload/test` for the `%test` id's `forum.attachments.path`.
+- **Source the toolchain env before any build command**: `. /home/eric/www/tools/env.sh` — puts Go 1.27
+  (`tools/go-1.27.4`, `GOPATH=/home/eric/www/tools/gopath`) on PATH.
+- **`conf/strategyboard.conf` is not committed** — copy `conf/strategyboard.conf.example` and fill in
+  `application.secret` and `openttd.password`. Without it nothing starts. In deployment the file lives at
+  `/etc/strategyboard.conf`.
+- Requires MariaDB with a `www` database and a `play` user (`db=mysql://play:play@localhost/www`). No
+  systemd in the container: start it with `sudo tools/start-mariadb.sh` (TCP 3306). The gates restore
+  the production dump `/home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql` (MariaDB 10.11,
+  `utf8mb3`, 13 tables, 1558 users, 227 topics, 711 posts, 33429 `PlayedGame`; the dump carries
+  `DROP TABLE` + `CREATE TABLE`, so a restore rebuilds the schema). Scratch databases: `www_test`
+  (unit suites), `www_staging` (gates).
+- Runtime directories must exist: `/home/eric/www/upload` (forum attachments), plus
+  `/home/eric/www/upload/test` for `--framework-id test`.
+- `public/` is the embedded asset tree (`assets.go` `go:embed all:public`) — **never delete it**, the
+  build breaks. `internal/assets/crud.css` is the CRUD module's stylesheet, copied because `go:embed`
+  refuses symlinked files.
+- `openttd/openttd.cfg` + `openttd/secrets.cfg` are the dedicated-server config the live tests use; the
+  gamescript tar, savegames and server logs under `openttd/` are generated.
 
 ## Commands
 
-Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder is `play check` → `play precompile` → `play run` → `play test` → `play auto-test`.
+Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder is
+`make all` (gen vet test build) → `make staging` → `make nginx-test` → `make boot-test` → `make ladder`.
 
-- `play run` — dev server; `play start` — prod. In DEV mode `curl http://localhost:9000/@kill` stops it (`server.pid` goes stale otherwise).
-- **Dev keeps whatever schema and rows are in `www`: `jpa.ddl=none`.** `conf/initial-data.yml` is a commented-out stub, so an empty database makes the first request 500s, and the schema is created lazily on that first request — any restore must run *after* one, or it gets wiped. The dev database now holds the **production dump**: `mysql_dump-www-2026-11-22-17h57.sql` (MariaDB 10.11, `utf8mb3`, 13 tables, 1558 users, 227 topics, 711 posts, 33429 `PlayedGame`) extracted to `/home/eric/backup/`, installed with `mariadb -uplay -pplay --socket=/var/run/mariadb/mariadb.sock www < /home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql`; the dump itself carries `DROP TABLE` + `CREATE TABLE`, so it rebuilds the schema and needs no `jpa.ddl`. Reinstall it after any test run, which recreates the schema from scratch. Row counts were verified by loading the same file into a scratch database (`www_verify`) and comparing per table — all 13 equal. Dev passwords are the dump's own hashes (`User.passwordHash` is `Codec.hexMD5` or `MD5.crypt`), not the MD5 of `secret` that `test/data.yml` writes, so curl logins only work with the real production passwords.
-- **Browsing the installed data needs `anonymous.email` empty.** `Profile.checkAccess()` puts `anonymous.email` in the session for a `@Check(VIEWER)` GET and `Security.check()` resolves it with `User.findByEmail(email)`. In the dump the Anonymous row (User id 1) has an **empty** email, so dev must use `anonymous.email=`; `anonymous.email=anonymous@domain.com` (the `test/data.yml` address) finds no row and every `@Check(VIEWER)` page — `/forums`, topics, `/users`, `/openttd`, `/scores` — answers 403. `%test.anonymous.email=anonymous@domain.com` stays as it is. With the dump's permissions the anonymous group has `Permission.view` (1) on category 2 (OpenTTD) and no row for category 1 (Special), so `/forums/4` is 200 and `/forums/1` is 403 by design.
-- **The dump has no attachment files.** Its 96 `Attachment` rows point at `forum.attachments.path` paths that are not in the archive (`2009/7/24/3636a98fc856493478a271218fea0995_18.png_`), and `forum.Attachments.download()` never checks existence — `new FileInputStream` on a missing file answers 500, not 404. `/attachments/{id}` is `@Check(REPLYER)`, so anonymously it redirects to `/login` and the missing file only shows once logged in.
-- `play test` — test runner UI at `localhost:9000/@tests` (can select a single suite); the first request also starts JPA/Hibernate and loads the schema. `play auto-test` — headless full run.
-- JPDA ports: 8001 (`play run`), 8002 (`play test` / `play auto-test`). Port 8000 is probed by something on the host and breaks the debugger handshake.
-- `play --version` is not a command (`Invalid command`); the banner prints `play! 1.7.1` plus a "latest release 1.11.0" notice — ignore it, the app stays on 1.7.1.
-- No CI, no linter/formatter config in this repo.
-
-## The Go rewrite (branch `go-migration`)
-
-The rewrite lives in the same tree: `cmd/strategyboard`, `internal/`, `src/go` (the vendored `com.openttd`
-library, nested module), `internal/views/*.templ`, `parity/`, `deploy/`, `Makefile`. See
-`/home/eric/.opencode/plan/MIGRATION_PLAN.md` for the plan and the recorded deviations.
-
-- `. /home/eric/www/tools/env.sh && make check` is `play check`; `make build` produces the static binary at
-  `bin/strategyboard`. `make parity` (Play :9000 + Go :9001 against a restored dump) and `make staging` (Go only,
-  against `www_staging`, diffed against the committed `test/golden/`) are the gates; `parity/README.md` says what
-  the comparator ignores and why. **Both gates start the Go binary themselves** when nothing listens on their port
-  (`SB_BIN`, `SB_GO_CONF` name it) and stop it again on exit — only the golden gate needs Play dev running on :9000.
-- **`SB_<KEY>` overrides must be full values.** `SB_DB` replaces the `db` key verbatim, so it must carry a whole
-  `mysql://user:pass@host/name` URL; a bare database name fails at startup with `invalid DSN: missing the slash
-  separating the database name`, which takes down the server a gate is testing. The harness database knob is
-  therefore `SB_SQL_DB`, never `SB_DB`.
-- **TLS POSTs need an `Origin` or a same-origin `https` `Referer`.** gorilla/csrf enforces that on a mutating
-  request whose forwarded scheme is https; plain http is exempted by `auth.Manager.Middleware` marking the request
-  with `csrf.PlaintextHTTPRequest`. A bare curl POST over TLS answers 403, and the app log carries gorilla's
-  reason (`referer not supplied`, `referer invalid`), not a generic CSRF message. Cookies carry `Secure` only when
-  `X-Forwarded-Proto` (or `r.TLS`) says https.
-- nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives in a
-  non-init user namespace, so `bind(:80)` answers EACCES even as root and `nginx -t` on `deploy/nginx.conf` fails
-  at bind(), not on syntax. `make nginx-test` runs `deploy/nginx-test.sh`, which derives a copy listening on
-  :8090/:8443 (throwaway certificate) and drives 20 checks through the proxy; binding :80/:443 is the host's job.
-- **A dev run of the Go binary must set `SB_CONFIG`.** Without it `defaultConfPath()` uses `/etc/strategyboard.conf`
-  when that file exists and `conf/strategyboard.conf` otherwise, so a deployment config left in `/etc/` silently
-  points the dev server at the staging database and staging admin ports. `/etc/strategyboard.conf` is deliberately
-  absent on this box; dev launches are
-  `SB_CONFIG=/home/eric/www/strategyboard/conf/strategyboard.conf bin/strategyboard --port 9001`.
-- `conf/strategyboard.conf` and `conf/strategyboard.conf.example`: the rewrite's config, Play's key names kept.
-  Only the example is committed; the filled-in file is untracked like `conf/application.conf`.
-- `openttd.adminport.base` (default 3977) sets the robot's five admin ports, base + 100 per entry. Staging uses
-  4977 so the Go robot never opens a port Play's robot holds before the cutover.
-- `make gamescript` must run with `openttd/game/` existing (the Makefile creates it): `make_tar.py` `mv`s the tar
-  into that directory, and without it `mv` renames the tar *to* `openttd/game` and the gameserver finds no script.
-- **`make ladder` is the live integration ladder** (`deploy/ladder.sh`): restores the dump, derives its config
-  from the staging one with `openttd.adminport.base` on the gameserver it starts from
+- Dev launch: `SB_CONFIG=/home/eric/www/strategyboard/conf/strategyboard.conf bin/strategyboard --port 9001`.
+  **`SB_CONFIG` must be set**: without it `defaultConfPath()` uses `/etc/strategyboard.conf` when that
+  file exists, so a deployment config left in `/etc/` silently points the dev server at the staging
+  database and staging admin ports. `/etc/strategyboard.conf` is deliberately absent on this box.
+  Flags: `--conf`, `--port`, `--framework-id test` (selects the `%test.*` keys). `/healthz` answers
+  `ok goroutines=<n>`; SIGTERM shuts down gracefully.
+- **`SB_<KEY>` overrides must be full values.** `SB_DB` replaces the `db` key verbatim, so it must carry
+  a whole `mysql://user:pass@host/name` URL; a bare database name fails at startup with `invalid DSN:
+  missing the slash separating the database name`. The harness database knob is therefore `SB_SQL_DB`
+  (scripts restore that scratch database), never `SB_DB`.
+- **TLS POSTs need an `Origin` or a same-origin `https` `Referer`.** gorilla/csrf enforces that on a
+  mutating request whose forwarded scheme is https; plain http is exempted by `auth.Manager.Middleware`
+  marking the request with `csrf.PlaintextHTTPRequest`. A bare curl POST over TLS answers 403, and the
+  app log carries gorilla's reason (`referer not supplied`, `referer invalid`). Cookies carry `Secure`
+  only when `X-Forwarded-Proto` (or `r.TLS`) says https.
+- `make gamescript` must run with `openttd/game/` existing (the Makefile creates it): `make_tar.py`
+  `mv`s the tar into that directory, and without it `mv` renames the tar *to* `openttd/game` and the
+  gameserver finds no script.
+- `openttd.adminport.base` (default 3977) sets the robot's five admin ports, base + 100 per entry.
+  Staging uses 4977 so the Go robot never opens a port another server holds.
+- nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives
+  in a non-init user namespace, so `bind(:80)` answers EACCES even as root. `make nginx-test` runs
+  `deploy/nginx-test.sh`, which derives a copy listening on :8090/:8443 (throwaway certificate) and
+  drives 20 checks through the proxy; binding :80/:443 is the host's job.
+- **`make staging` is the golden parity gate** (`parity/staging.sh`): Go alone against `www_staging`,
+  diffed against the committed `test/golden/` — Play's responses captured 2026-11-29, now frozen. It
+  starts the binary on :8081 when nothing listens there (`SB_BIN`, `SB_GO_CONF` name it — default
+  `/tmp/opencode/stg-go.conf`) and stops it again on exit. `SB_NOW` pins the clock the oracle was
+  captured at; `SB_STAGING=1` records the live gameserver's OpenTTD pages as deviations.
+- **`make ladder` is the live integration ladder** (`deploy/ladder.sh`): restores the dump, derives its
+  config from the staging one with `openttd.adminport.base` on the gameserver it starts from
   `openttd/openttd.cfg` (**no `-t`**: the library's protocol suite pins the cfg's 1950 start year), runs
-  `go test ./internal/robot/`, restores again. Its two tests skip unless `SB_LADDER=1`.
-  `TestRoundTripThroughAdminPackets` drives the leaderboard round trip through `server.FakeAdminServer` with the
-  packets a server really sends — **chat typed on an admin connection is relayed to admins as console text, not as
-  a `ChatEvent`**, so the rules cannot be driven from a live admin connection; a real game client is out of reach
-  too (the vendored client does not answer OpenTTD 15.3's `PACKET_SERVER_AUTHENTICATION_REQ`, and Play never
-  joined one — `OpenttdClientHandler` is only referenced from a commented-out line in `OpenttdService`).
-  `TestLiveServerConnectionAndDegradation` covers the live half: connection, published state, a refused port, the
-  gameserver dying (`SB_LADDER_SERVER_PID`), and goroutines returning to baseline.
-- **`crud.Handler.DeleteRow` replays Hibernate's cascades by hand.** The legacy schema has no
-  `ON DELETE CASCADE`: `Forum.topics`, `Topic.posts`, `Category.forums` and `UserGroup.users` are removed by
-  the statements in `cascadeSteps`, deepest first, inside one transaction — so a parent a foreign key refuses
-  rolls the children back too, which is what Play's rollback-only transaction did. `queries.DeleteTopic` does
-  **not** remove the attachments of those posts: `Attachment.post` is a plain `@ManyToOne` with no cascade, so
-  MariaDB refuses through `Attachment.post_id` and a topic carrying an attachment stays undeletable (Play
-  answered 500, Go answers the 404 page).
-- **`make test` runs `go test -p 1`.** `internal/dbtest` and `internal/suites` share the one scratch database
-  (`dbtest.DefaultDB`, `www_test`), whose tables `Reset` drops and recreates; a second package rebuilding the
-  schema while another is mid-`Load` raises Error 1050 and desyncs the ids the assertions pin.
-- **`dbtest.insert` needs a pointer.** GORM writes the primary key back into the row, so passing a struct
-  value panics inside `reflect` (`SetInt using unaddressable value`); the helper now fails with that message
-  instead. The fixture dates inherit the machine's zone from the MySQL driver, so a January fixture date reads
-  back as `01:00:00` — the same skew Play printed — while `Unix()` still carries the instant the fixture meant.
-- **Graceful shutdown waits for an in-flight `saveGame()`.** The rule writes the leaderboard rows on the robot's
-  own goroutine, so SIGTERM can land between the `PlayedGame` row and its score rows; `Supervisor.Stop()` closes
-  the connections, `AwaitPendingWrites(5s)` waits for the writes, and `Startup()` is refused afterwards. Play's
-  JVM exit killed the thread and rolled the transaction back, so this wait is a Go-only addition.
-- **`Supervisor.Shutdown()` re-shuts the robot down until its listener loop ends** (`disconnect()`). Java's
-  `run()` sets the running flag on the listener thread, so a `shutdown()` that lands before that line leaves the
-  loop reconnecting forever — `join(5000)` times out and `isConnected()` stays true. Go schedules the goroutine
-  later than `Thread.start()`, so the race is easy to hit: start then stop in the same breath is what the
-  moderation box does. A second shutdown lands after `run()` has passed its entry line, so the loop breaks.
-- `/healthz` answers `ok goroutines=<n>`; `deploy/boot-test.sh` is the process-level stand-in for
-  `systemctl start`/`stop` (systemd runs offline in this container), and `deploy/cutover.md` is the ordered
-  Phase 6 procedure — install, stop Play (which releases admin ports 3977..4377 for the Go robot), start the
-  unit, move nginx's upstream, smoke the public hostname. The Java tree stays runnable until the retirement commit.
+  `go test ./internal/robot/`, restores again. `TestRoundTripThroughAdminPackets` drives the leaderboard
+  round trip through `server.FakeAdminServer` — **chat typed on an admin connection is relayed to admins
+  as console text, not as a `ChatEvent`**, so the rules cannot be driven from a live admin connection; a
+  real game client is out of reach (the vendored client does not answer OpenTTD 15.3's
+  `PACKET_SERVER_AUTHENTICATION_REQ`, and the app never joined one).
+  `TestLiveServerConnectionAndDegradation` covers the live half: connection, published state, a refused
+  port, the gameserver dying (`SB_LADDER_SERVER_PID`), and goroutines returning to baseline.
+- `deploy/boot-test.sh` is the process-level stand-in for `systemctl start`/`stop` (systemd runs offline
+  in this container); it launches the *installed* binary (`sudo make install` first) with `SB_CONF` and
+  needs a gameserver behind `SB_ADMIN_PORT` (4977) whose console log shows `has connected`.
+  `deploy/cutover.md` is the ordered Phase 6 procedure — install, stop Play on the production host,
+  start the unit, move nginx's upstream, smoke the public hostname.
+- `tags` at the repo root is generated ctags output, untracked and gitignored — do not read or edit it.
 
 ## Tests
 
-- Unit tests extend `play.test.UnitTest` (Play's JUnit wrapper), e.g. `test/UserTest.java`; functional/page tests extend `BaseFunctionalTest` (`play.test.FunctionalTest`), e.g. `test/TopicsPageTest.java`. `test/controllers/Categories.java` is a test-only controller stand-in: test sources compile into the same class loader, so its actions become reversible through the catch-all routes — the application itself has no `Categories` controller.
-- Shared setup, and the suites that use it: `BaseFunctionalTest` (fixtures, `login()`) → `BaseForumViewTest` (whitespace-collapsed markup, flash, template helpers) → `BaseCrudTest` (the CRUD module's markup); `BaseModelTest` (typed row lookups, printers, `failure`/`causeChain`) → `BaseOpenttdTest` (reflective access to the handler singletons plus the fake robot/sender/client). The bases are abstract, so the testrunner never runs them: 61 `*Test.java` files in `test/`, 56 suites in `test-result/`.
-- `BaseForumViewTest` asserts the app's **Bulma** markup — `assertHeader` wants `<div class="block"> <h1 class="title is-3">…</h1> <p class="subtitle is-6">…</p> </div>`, `assertSuccessAlert`/`assertErrorAlert` want `notification is-success`/`is-danger`, `assertField`/`assertLabellessField` want `field` + `label` + `control` with the message in a separate `<p class="help is-danger">` (never on the input), `paginationBlock` slices `<nav class="pagination">`…`</nav>` and counts `pagination-link is-current`, `actionButtons` matches `<a class="button is-info|is-danger">` and `<form action="…" method="POST"> <button class="button is-info|is-danger">`. `formGroup()` is gone. `count()` counts a literal substring, so the per-post pins in `TopicsPageTest` count `<div class="message">`: counting `"message"` also matches `message-header` and `message-body` and reported three times the posts — that suite failed at HEAD, before the slate theme existed, so treat a bare `count("message", …)` as a bug in the needle, not a markup regression. The CRUD markup is the module's own (`crudHeader`, `crudField`, `crudFlash`) and stays in `BaseCrudTest`, used by the seven `CrudAdmin*Test` suites; `CrudAdminPagesTest` and `CrudIndexForbiddenTest` stay on `BaseForumViewTest`.
-- `test/*.test.html` are Selenium suites using Play template fixture tags (`#{fixture delete: ... /}` `#{fixture load: 'data.yml' /}`) — they need a working DB and a running test server, not plain JUnit.
-- Test data lives in `test/data.yml`; initial production data in `conf/initial-data.yml`. Several page tests load extra fixtures from `test/`: `Fixtures.loadModels("index-data.yml")`, `"scores-data.yml"`, `"openttd-data.yml"`, `"attachments-data.yml"`. **Never edit `test/data.yml` to make a test pass** — a new fixture goes in a new `test/*.yml` loaded by that suite. Like the other files in `test/`, a fixture file is rendered as a Play template before being parsed as YAML, so it must contain no play tag or `$` expression.
-- `BaseFunctionalTest.loadFixtures()` runs `Fixtures.deleteDatabase()` + `Fixtures.loadModels("data.yml")` in a transaction of its own before **every** method, so fixture ids restart at 1 per test: `Admin` is always id 1, `Bob` id 3, `test/openttd-data.yml` scenarios always take ids 1..5. Assertions may pin those ids.
-- Hidden **topics** only: `Forum` has no visibility flag, so every forum is listed, opened and writable at the level its `Permission` row grants. `Topic.hidden` is what refuses below `Permission.moderate`, resolved **per category** because `Permission` is one row per `(group, category)`: the Moderators group holds `Permission.moderateMain` = 4 in Main Category (it reads and hides topics there) but only `Permission.postModerators` = 3 in Moderators Category (it refuses there), and the administrator passes every category through `UserGroup.admin`. `forum.Forums.index()` takes `Category.getVisibleTopicsCount()` / `getVisiblePostsCount()` for a category whose level is below moderate, and `forum.Forums.show()` takes `Forum.getVisibleTopics()` there.
-- **Test mode** (the official Play 1.x flow — the docs stop at 1.5.x): `play test` sets the framework id `test`, so `%test.*` keys in `application.conf` apply (`%test.db`, `%test.jpa.ddl=create`, `%test.mail.smtp=mock`, `%test.application.mode=dev`, `%test.jpda.port=8002`, `%test.forum.attachments.path`, `%test.anonymous.email`), `test/` is added to `Play.javaPath` only in test mode, and Play auto-loads the framework's `testrunner` module as `_testrunner`. That module has **no `conf/routes`**: the runner routes come from `TestRunnerPlugin.onRoutesLoaded()` — `/@tests`, `/@tests.list`, `GET|POST /@tests/{<.*>test}`, `/@tests/emails`, `/@tests/cache`. They are prepended, so they win over the app's catch-all route.
-- **`play auto-test`** = test server + `play.modules.testrunner.FirePhoque` (htmlunit, classpath `modules/testrunner/conf` + `lib/play-testrunner.jar` + `firephoque/*.jar`): `GET /@tests.list` → `GET /@tests/init` (clears `test-result/`) → each `GET /@tests/<test>.class` (selenium suites go through `/public/test-runner/selenium/TestRunner.html`) → `GET /@tests/end?result=passed|failed`, which writes **`test-result/result.passed` or `result.failed`** — that marker is the pass/fail signal, plus one `<test>.passed.html` and `TEST-<test>.xml` per suite and `test-result/application.log`. Flags: `--unit`, `--functional`, `--selenium`, `--timeout=N`; knobs `%test.webclient.timeout` and `%test.headlessBrowser`. FirePhoque prints its per-suite `PASSED/FAILED` lines to the CLI, not to `logs/`, and **always exits 0**: the wrapper only checks the marker, so `play auto-test` exits 1 when `result.failed` exists (and prints `~ Some tests have failed`) and 0 with `~ All tests passed` when `result.passed` exists.
-- The suite is 56 Java suites (659 tests) + 2 selenium suites (`Application.test.html`, `Forum.test.html`) and takes ~52 s wall clock, so `--timeout` and `%test.headlessBrowser` are not needed. Only the Java suites get a `TEST-<suite>.xml` (56); the selenium suites get `<test>.passed.html`, so 58 markers vs 56 XML files is normal. See `TEST_COVERAGE.md` for what each suite covers, the defects pinned in application code and the branches left uncovered on purpose.
-- **`ScenarioModelTest` and the suite after it can fail as a pair.** The leaderboard suite leaves row locks behind, and the next suite's `Fixtures.deleteDatabase()` reports SQL state `23000` ("Cannot delete or update a parent row", FK `www.PlayedGame.scenario_id` → `Scenario`) then `40001` ("Deadlock found") in `test-result/application.log`; `ScenarioModelTest` then times out (~1m52s) with no `TEST-*.xml`, and `ScoresExportCsvTest` reports fixture errors — "duplicate id 'users' for type models.forum.UserGroup", "No previous reference found for object of type forum" — instead of an assertion failure. Rerun `play auto-test` before blaming the change under test; the pair is leftover locks, not a defect.
-- **`play.test.FunctionalTest` never goes through `PlayHandler`.** It calls `Router.route()` + `ActionInvoker.invoke()` on the test thread, so a `NotFound` raised while routing (`/no/controller/here`, or an unknown controller through the catch-all) escapes as an exception instead of becoming a 404, and no `serve404()`/`serve500()` page is produced. A `NotFound` thrown *inside* an action (`notFoundIfNull()`) is applied and does answer 404. Behaviours that depend on the HTTP layer must be checked with curl against `play run`/`play test`.
-- **The 404 page renders with no EntityManager.** `PlayHandler.serve404()` renders `app/views/errors/404.html` — and `main.html`, with its `#{secure.check}` tags — outside any controller, so no JPA interceptor ran: `Profile.Security.check()` wraps `User.findByEmail()` in a `try` and answers false, which is what keeps an unmatched route at 404 instead of 500. To assert that page in a test, render it outside a transaction (`BaseForumViewTest.renderViewWithoutEntityManager`) and pass `args.put("connectedUser", null)`: handing it a `User` makes `main.html` read `connectedUser.newMessagesCount`, which needs an EntityManager.
-- **Play enhances every controller.** `ControllersEnhancer` inserts an auto-redirect in front of each public `static void` action: calling another controller's action from inside an action never runs it — it turns into `redirect("Application.index")`, a 302 to that action's reverse-routed url. So `Application.index(null)` from `forum.Users.profile()` answers 302 to `/`, not a rendered home page. `PropertiesEnhancer` also turns field reads into property reads, which is why a null receiver surfaces as `NullPointerException: Try to read email on null object models.forum.User`.
-- `play auto-test` is destructive: it deletes `tmp/` and `test-result/` at start, and `%test.jpa.ddl=create` drops and recreates the whole `www` schema every run.
-
-### Test sources are compiled by Eclipse JDT, not javac
-
-`play check` never compiles `test/` (test sources join `Play.javaPath` only in test mode), and Play's
-`ApplicationCompiler` uses `org.eclipse.jdt.core` at compliance `java.source` — default `"11"`
-(`ApplicationCompiler.JAVA_SOURCE_DEFAULT_VERSION`). JDT is stricter than javac about generic inference:
-`GenericModel.findById()` and `findAll()` are declared `<T extends JPABase> T`, so JDT infers `JPABase` even
-inside a lambda and rejects `for (PlayedGameScore score : PlayedGameScore.findAll())`
-(`Type mismatch: cannot convert from element type JPABase to PlayedGameScore`) and a field access on
-`PlayedGame.findById(1L)` (`begin cannot be resolved or is not a field`). Declare a typed local first
-(`List<PlayedGameScore> scores = PlayedGameScore.findAll()`) or cast
-(`(PlayedGame) PlayedGame.findById(id)`); javac passing is not proof. One uncompilable test file makes
-`GET /@tests.list` answer 500 and takes the whole runner down — the reason appears in
-`test-result/application.log` as `Compilation error (In /test/... around line N)`.
-
-To check test sources before launching a server, run the same compiler at the same compliance level
-(JDT batch `Main` rejects `dir/*` classpath entries, so the jars must be listed, and needs `-proc:none`):
-`bash /tmp/opencode/check-tests.sh` (outside this repo).
-
-### JPA and singletons inside tests
-
-- **Never nest `JPA.withTransaction`.** The inner call re-binds and closes the outer EntityManager and
-  unbinds the thread, so rows written by the outer block are lost. The fixture load in `BaseFunctionalTest`
-  already nests inside the testrunner Job's transaction, which orphans that EntityManager and leaks one Hikari
-  connection per suite — `%test.db.pool.maxSize` is raised in `conf/application.conf` for that.
-- `OpenttdService.identifyUser()`, `saveGame()` and `endGame()` open transactions of their own
-  (`JPA.startTx` / `closeTx` / `rollbackTx`), so call them **outside** an ambient transaction and read the rows
-  they wrote back in a transaction of their own. An entity handed back by a closed transaction is detached and
-  its lazy collection raises `org.hibernate.LazyInitializationException`.
-- MariaDB keeps `DATETIME` to the second, so a date built in Java reads back as `java.sql.Timestamp` with its
-  millis rounded down: compare millis or relative order, never the string form, and never pin two clock
-  stamps that land in different seconds.
-- `app/openttd/OpenttdAdminHandler` and `OpenttdClientHandler` are singletons holding a `robots` map and a
-  `client` field, and `ExternalServices.getInstance()` holds the `OpenttdService` the handler wired. Suites
-  inject fakes through reflection and must remove them in a `finally`: `OpenttdPageTest` asserts every scenario
-  answers `isRunning == false`, and suites run alphabetically, so a leaked robot breaks the suite that follows.
-  A real `OpenttdAdminHandler.startup()` opens an admin socket (3977..4377) with nothing behind it and logs
-  pairs of `ERROR ~ Connection refused` into `test-result/application.log` — expected noise, not a failure.
-- Static helpers of a test class must not be readable as a property of the `Class` object (see the `get(String)`
-  gotcha below): the `app/openttd` helpers in `test/BaseOpenttdTest.java` are `clientHeld()` / `holdClient(...)`,
-  never `getClient()` / `setClient(...)`.
-- A stale `play test` JVM keeps port 9000 and JPDA 8002 and answers `/@tests.list` from the sources it
-  compiled at start-up. Kill it with `pgrep -f "^/home/eric/www/tools/jdk-17/bin/java"` — `pgrep -af
-  "play.server.Server"` matches the bash wrapper too and kills the command that is running.
-
-### Test-class gotcha: never name a static helper `get(String)`
-
-Groovy resolves a **static single-argument `get(String)`** on a class as a *generic property getter* for the `Class` object itself. The runner UI (`{module:testrunner}/app/views/TestRunner/index.html`) reads `${test.name}` for every test class, so such a method is invoked as `get("name")` while rendering `/@tests` — for a `FunctionalTest` helper that means `GET("name")` → no route → 500 `play.mvc.results.NotFound: GET name`. `test/TagsCallersTest.java` therefore uses `getPage(String url)`, not `get(String url)`. Same trap for any one-arg static `get`/`set` (or `getX()`-style) helper reachable from a test class.
-
-### Debugging a template 500
-
-`play.mvc.results.Result` extends `play.utils.FastRuntimeException`, which **generates no stack trace**, so `BaseTemplate.throwException` finds no template frame and the DEV error page shows only the controller line — the template name/line is unavailable. To locate it: temporarily shadow the module template in the app (`app/views/<Module>/<name>.html` — `app/views` is first in `Play.templatesPath`, so it wins over module views) and probe from a `%{ ... }%` block, wrapping each suspect expression in a `try`/`catch (Throwable)`. Inside a template the binding variable `play` shadows the `play` package, so reach framework classes as `Class.forName('play.mvc.Router')` / `Class.forName('play.Play')` (static methods and `routes` work on the `Class` object). Delete the shadow afterwards.
+- Go suites live in `internal/suites` (httptest) and `internal/dbtest` (fixture loader + scratch
+  database `www_test`). `make test` runs `go test -p 1 ./...` plus the nested `src/go` module:
+  **-p 1 is required** — `internal/dbtest` and `internal/suites` share the one scratch database, whose
+  tables `Reset` drops and recreates; a second package rebuilding the schema while another is mid-`Load`
+  raises Error 1050 and desyncs the ids the assertions pin. The nested module is excluded from `./...`,
+  so a ladder that skips `src/go` silently drops protocol coverage.
+- **`dbtest.insert` needs a pointer.** GORM writes the primary key back into the row, so passing a
+  struct value panics inside `reflect` (`SetInt using unaddressable value`); the helper fails with that
+  message instead. Fixture dates inherit the machine's zone from the MySQL driver, so a January fixture
+  date reads back as `01:00:00` (the same skew Play printed) while `Unix()` still carries the intended
+  instant. Fixture ids restart at 1 per test, like Play's fixtures.
+- The former Play suites are ported; `test/golden/` is the byte-level oracle of the legacy markup
+  (Bulma classes, `&nbsp;` literals, pagination slices). Never edit a golden to make a test pass.
+- MariaDB keeps `DATETIME` to the second, and prints `bit(1)` as a byte: `\0` false, `\x01` true (a
+  blank cell is *true*), `NULL` false for `hidden`/`locked`. Compare millis or relative order, never the
+  string form.
 
 ## Architecture
 
-- `conf/routes` is the single routing table. Controllers: `app/controllers/forum/`, `app/controllers/admin/`, `app/controllers/openttd/` (leaderboard + server start/stop), plus root `Application`, `Profile` (role checks), `Html5` (demos).
-- Security uses the Play `secure` module plus custom role checks: `@Check(Profile.VIEWER)` etc. CRUD module is mounted at `/admin` (`@With(Profile.class)` guards controllers).
-- The home page news is `Forum.getVisibleTopics()` of the Home Page forum, resolved with **no** role check: a hidden news topic shows no news to anybody — an administrator included, because nothing on that page is per-role. Per-role visibility lives in `forum.Forums.index()`/`show()` (topic counts and topic list) and `forum.Topics.show()`.
-- JPA models in `app/models` (`forum/`, `leaderboard/`, `openttd/`); Groovy-based templates in `app/views` with custom tags in `app/views/tags`. `TemplateLoader.load(name)` searches `Play.templatesPath` in order — app views first, modules second, `framework/templates` last — so an app template shadows a module one.
-- **Styling is Bulma 1.0.4 + Font Awesome 7.3.1, from a CDN.** `app/views/main.html` links `https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css` and `https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css`, then `/public/stylesheets/theme-slate.css`, then `/public/stylesheets/app.css`. `<html>` carries `class="theme-dark"`, which forces Bulma 1.0.4's dark scheme whatever the OS says. Nothing is vendored: Bootstrap's css/js, `public/javascripts/jquery-1.10.2.min.js` and the glyphicons in `public/fonts/` are deleted, so `public/javascripts/` is empty — jQuery was only ever used by `bootstrap.min.js`. Bulma ships no JavaScript, so the navbar burger is ~15 lines of inline vanilla JS in `main.html` (it toggles `is-active` on each `.navbar-burger` and on the menu named by its `data-target`). A CDN means browsing offline renders unstyled; the suites assert markup strings, so they stay green without network.
-- **`theme-slate.css` is bulmaswatch's slate palette rewritten as Bulma 1.0.4 custom properties, not the upstream file.** Upstream slate is Bulma 0.7 SCSS (`_variables.scss` uses `$primary`, `$colors`, `$panel-heading-background-color`) and its compiled `bulmaswatch.min.css` carries plain hex and `.panel` with no `--bulma-*` tokens, so loading it over 1.0.4 fights the token system. The translation: slate's greys are all hue 205-213 / saturation 5-11%, so `--bulma-scheme-h: 210` + `--bulma-scheme-s: 8%` reproduces the ramp from Bulma's own lightness tokens (`--bulma-scheme-main-l 17%` = `$grey-darker #272b30`, `--bulma-background-l 25%` = `$grey-dark #3a3f44`, `--bulma-border-l 34%` = `$grey #52575c`, `--bulma-text-l 67%` = `#aaaaaa`, `--bulma-text-weak-l 60%` between `$grey-light` and `$grey-lighter`). `--bulma-light-l` is remapped to 25% so `message.is-light`, `notification.is-light` and `tag.is-light` become dark panels in one move. Bulma derives `*-invert-l` from a dark shade of the same hue, unreadable on slate's mid tones, so every accent pins it: white for the grey `primary` (7.3:1), `var(--bulma-scheme-main-l)` for warning/success/info/danger (6.25/6.49/6.81/4.35 — slate's own white-on-red is 3.27). Bulma's dark scheme lightens on interaction while slate darkens, so `--bulma-hover-background-l-delta`, `--bulma-active-background-l-delta`, `--bulma-hover-border-l-delta` and `--bulma-active-border-l-delta` are negated. Every `--bulma-*-on-scheme-l` is pinned too (`.help.is-danger` and `--bulma-code` read it): theme-slate.css only beats Bulma's `@media (prefers-color-scheme:light)` block for the tokens it declares, so an unpinned one would hand light-page accent text to a dark page. `.navbar-item.is-active` inherits `link-l` (a white pill), so `--bulma-navbar-item-selected-*` is repinned dark, and `.navbar-item`'s colour resolves from `var(--bulma-navbar-item-color)` on `.navbar`, so the item colour is set on `.navbar`, not per item. From `_overrides.scss`: the button gradient and its inverse on hover with `text-shadow`, the navbar border and the top-level item hairlines (scoped to `navbar-start`/`navbar-end` children so a stacked dropdown stays clean), the notification link underline, the card border and radius. `.section`, `.hero`, `.tabs` and `.modal` overrides are skipped — no app template uses those components. `/admin` stays light: `CRUD/layout.html` never renders `main.html`, so `theme-dark` never reaches it.
-- Markup vocabulary, old Bootstrap → Bulma: `panel panel-default|panel-danger` → `message is-light|is-danger`, `panel-heading` → `message-header`, `panel-body` → `message-body`, `well` → `box`, `well-sm` and `alert alert-*` → `notification is-*`, `btn btn-info|primary|danger|default|warning` → `button is-info|is-primary|is-danger|is-white|is-warning`, `btn-group` → `div.buttons`, `active` → `is-active`/`is-current`, `row`/`col-xs-12 col-sm-N col-md-N` → `columns`/`column.is-full-mobile is-*-tablet is-*-desktop`, `page-header` → `block` holding `title is-3` and `subtitle is-6`, `form-group` + `has-error` → `field` holding `label` + `control`, with `#{error}` in `<p class="help is-danger">` after the control and never on the input, `table table-striped` → `table is-striped` inside `table-container` (`is-fullwidth` on every table in a container, `is-bordered` on the seven that used to sit inside a panel), `glyphicon glyphicon-file` → `<span class="icon"><i class="fa-solid fa-file"></i></span>`, `sr-only` → `is-sr-only`, breadcrumb → `nav.breadcrumb` with `ul`/`li` and `li.is-active`, pagination → `nav.pagination` with `pagination-list` and `pagination-link is-current`, `badge` → `span.tag`. `main.html`'s navbar is `nav.navbar` > `navbar-brand` (brand item + `navbar-burger` with exactly four `<span>`s) + `navbar-menu` with `navbar-start`/`navbar-end`; `#{secure.check}` wraps the Administration item, and the unread count is `Messages<span class="tag is-primary">${connectedUser.newMessagesCount}</span>` inside the `navbar-dropdown`.
-- Hooks the app owns and Bulma never defines are styled in `public/stylesheets/app.css`: `#content` (the flex column between the navbar and the end of the page, `overflow:auto`, `padding-inline:1rem`), `.message-header .date { order:1 }` (the date is written first in the markup and lands on the right, where Bootstrap's `pull-right` put it), bare tables (`#content table:not(.table)` — the mailboxes and the category/topic tables), and `.main`, `.infos`, `.infos.count`, `.light`, `.last`, `#title`, `.error`, `#youreadmin`, `.train_icon`, `.container-fullscreen`. Names are kept from the Bootstrap era so the pinned needles stay valid. Every colour there reads a Bulma token — `var(--bulma-border)`, `var(--bulma-text-weak)`, `var(--bulma-danger-on-scheme)`, the same red Bulma's `.help.is-danger` uses — never a literal, so theme-slate.css governs the palette; the nav bar's bottom border moved there with the theme.
-- The CRUD admin area is **not** Bulma: `app/views/admin/Admin*/list.html` extend `{module:crud}/app/views/CRUD/layout.html` and load the module's `crud.css`, so `/admin` markup (`crudHeader`, `crudTable`, `crudField`) is the module's, and only `openttd-admin.jar` sits in `lib/`.
-- Static asset routing is `GET /public/ staticDir:public` plus `GET /images/ staticDir:public/images`; module assets (`/public/test-runner/**`) are served through it via the virtual-file search, so no extra route is needed.
-- The app talks to live OpenTTD servers as an admin/client bot (`app/openttd/`, `RobotConfiguration` enum maps scenarioId → admin port).
-- `conf/routes` ends with catch-all `{controller}`/`{action}` routes — real routes are declared above them.
+- `conf/routes` is the legacy routing table, kept as reference: `internal/webserver/server.go` mirrors
+  its route order (Play resolved against the first matching route), including the CRUD module mounted at
+  `/admin`, the static files, and the catch-all. `conf/messages` is likewise reference; the merged
+  message table is in `internal/i18n/i18n.go` (Play merged framework, module and app messages).
+- Security: role checks per route (`VIEWER`, `LOGGED`, `REPLYER`, `moderator`, `administrator`),
+  gorilla/csrf on POSTs, session cookie `strategyboard_session` (gorilla/securecookie — Play's
+  `PLAY_SESSION` never parses here by design). Topic visibility is per category via `Permission` rows;
+  the home-page news resolves with no role check.
+- **`crud.Handler.DeleteRow` replays Hibernate's cascades by hand.** The legacy schema has no
+  `ON DELETE CASCADE`: `Forum.topics`, `Topic.posts`, `Category.forums` and `UserGroup.users` are removed
+  by the statements in `cascadeSteps`, deepest first, inside one transaction. `queries.DeleteTopic` does
+  **not** remove the attachments of those posts (`Attachment.post_id` refuses), so a topic carrying an
+  attachment stays undeletable: Go answers the 404 page where Play answered 500.
+- **Graceful shutdown waits for an in-flight `saveGame()`.** The rule writes the leaderboard rows on the
+  robot's own goroutine, so SIGTERM can land between the `PlayedGame` row and its score rows;
+  `Supervisor.Stop()` closes the connections, `AwaitPendingWrites(5s)` waits for the writes, and
+  `Startup()` is refused afterwards. This wait is a Go-only addition (Play's JVM exit rolled the
+  transaction back).
+- **`Supervisor.Shutdown()` re-shuts the robot down until its listener loop ends** (`disconnect()`).
+  Java's `run()` set the running flag on the listener thread, so a `shutdown()` that landed before that
+  line left the loop reconnecting forever. Go schedules the goroutine later than `Thread.start()`, so
+  start-then-stop in the same breath hits the race; a second shutdown lands after `run()` has passed its
+  entry line, so the loop breaks.
+- Static assets: `assets.go` embeds `public/` (Bulma/Font Awesome are CDN links in the templates);
+  `/public/` and `/images/` are answered from the embed. `/captcha` generates its image in Go
+  (`internal/captcha`).
+- The app talks to live OpenTTD servers as an admin bot (`internal/robot`, `internal/openttd`); the
+  scenario→admin-port mapping comes from `openttd.adminport.base`.
 
 ## Gotchas
 
-- Play Framework online documentation is limited to the version `1.5.x`, available at `https://www.playframework.com/documentation/1.5.x/home`; 1.7.1 behaves the same for routes/templates/test mode.
-- `tags` at the repo root is **generated ctags output** (~500 KB, committed) — do not read or edit it.
-- `conf/log4j2.xml` is active logging config with security-hardened patterns (Log4Shell mitigations). Paths are relative to `${sys:user.dir}`, so running `play` from `strategyboard/` writes `strategyboard/logs/{application,openttd}.log` (rotated as `application-<date>.log`); the old `/home/eric/play/logs/openttd.log` path is the server's project root. In test mode the app log is duplicated into `test-result/application.log`.
-- Requests to `/captcha` print an NPE stack to stderr (`jj.play.ns.nl.captcha.util.ImageUtil.applyFilter → RippleGimpyRenderer.gimp`, `"this.inPixels" is null`): `jj-simplecaptcha.jar` ships no image resources, so the ripple filter runs on an AWT `ToolkitImage` with no pixel producer. The response status is already 200 when the stream fails, so the page tests still pass and log4j2 records nothing — pre-existing library wart, not a test-runner failure.
-- `/@routes`, `/@mem`, `/@info`, `/@help` log `ActionNotFoundException` (`Controller controllers.@mem not found`): Play 1.7.1 has no such dev pages, and the app's catch-all route matches them. Expected noise, not a regression.
-- **A missing `/public/` asset answers 500, not 404.** `PlayHandler.serveStatic()` renders the error page outside any `Http.Context`, so `session` is null and `{module:secure}/app/views/tags/secure/check.tag` line 1 reads `session.username` → `NullPointerException: Cannot get property 'username' on null object`, reported at `/app/views/main.html (line:35)` — the `#{secure.check 'administrator'}` navbar item. Verified with and without a session cookie; `logs/application.log` carries the stack. Pre-existing, unrelated to the Bulma migration, but it is what a deleted stylesheet or script now looks like, so read the log before blaming a template.
-- **A POST-only route answers 404 to a GET.** `/forums/{id}/topics/{id}/hide`, `.../delete`, `.../move/{toForumId}` and `POST /profile` are declared POST only, and the catch-all `/{controller}/{action}` cannot match three segments, so a GET finds no route and returns 404 without touching the row. The templates therefore render `(Un)hide` as a POST form, and probing with curl needs `-X POST` or a `-d` body — a bare `curl -b jar URL` is a GET.
-- **An anonymous session is a real row.** A `@Check(Profile.VIEWER)` GET puts `anonymous.email` (the `anonymous.email` key of `conf/application.conf`) in the `PLAY_SESSION` cookie, and `Profile.Security.check("")` only asks whether that row exists, so `@Check(LOGGED)` actions — `forum.Users.profile()`, `forum.Users.update()`, `forum.Messages.inbox()`, `forum.Messages.outbox()` — run with the anonymous user while `Security.connected()` filters that address out and leaves `connectedUser` null; `profile.html`/`inbox.html` dereferenced it and answered 500. They now answer `Application.backToPreviousPage()`: a 302 to a same-host referer that is not the current path (a form posts to the page it is on, so `/profile` as its own referer would loop), otherwise a 302 to `/`. With no cookie at all the secure module sends them to `/login` instead. Probe with a cookie jar taken from `/forums`.
-- **MariaDB prints `bit(1)` as a byte.** `Topic.locked`, `Topic.hidden`, `User.confirmed` and friends read back as `\0` for false, as an unprintable `\x01` byte for true (a blank cell in the output), and `NULL` for a column no fixture wrote — so a blank cell is *true*, not missing, and NULL is false for `hidden`/`locked`.
-- `Topic` has no label column — the table is `id, hidden, locked, views, forum_id`. A page titles a topic with `topic.firstPost.subject` (`app/views/forum/Forums/show.html`, `Topics/show.html`), so SQL probing of topics goes through `Post`.
-- **Raw-output suites pin bytes, collapsed suites pin one space per tag boundary.** `IndexPageTest`, `OpenttdPageTest`, `ScoresPageTest`, `TagsTest`, `TagsCallersTest` and `Html5PagesTest` compare un-collapsed output (`getContent()` / `render(tag, map(...))`), so the template's indentation is part of the assertion; `OpenttdPageTest` and `IndexPageTest` slice their regions with the Bulma column classes as anchors (`<div class="column is-full-mobile is-one-third-tablet is-one-quarter-desktop">`, `…is-2-desktop`, `…is-half-tablet is-one-quarter-desktop`, `…is-full-tablet is-half-desktop`) and find tables with `indexOf("<table", heading)`, so a column class change breaks the slice, not the assertion. The other page suites go through `BaseForumViewTest.markup()`, which collapses runs of whitespace to a single space — writing two spaces, or a newline where the needle expects a space, fails them. Play drops the newline immediately after a tag (`skipLineBreak`) but keeps it after a `${expression}`, so a body that ends with a tag renders with no trailing whitespace (`2 posts by 2 users`) while one that ends with an expression keeps a trailing space (`by Bob `); `#{get 'subtitle' /}` renders the stored value with no trailing newline. `&nbsp;` is never collapsed and must stay literal — the `&nbsp;<a class="last" href="/forums/1/topics/1?page=3">last page</a>` link of `app/views/forum/Forums/show.html`, and the `7&nbsp;Companies, 4&nbsp;Clients` cells of `app/views/tags/showOpenTTDStatus.html`.
-- **Navbar labels are pinned**, in both branches of `#{if connectedUser.newMessagesCount > 0}`: `Administration`, `News`, `OpenTTD`, `Scores`, `Forums`, `Members`, `HTML5`, `Login`, `Signup`, `Messages`, `Sent messages`, `My profile`, `Logout`. An anonymous page must contain no `href="/admin"`, and `@{CRUD.index}` renders `/admin/`.
-- Play 1.x conventions: static controller methods (`public static void index()`), render via implicit template name, UTF-8 everywhere. Don't apply Spring/modern-Java patterns.
+- **A POST-only route answers 404 to a GET** (legacy behaviour kept): the mutation routes are POST-only
+  and the catch-all cannot match three segments; probing with curl needs `-X POST` or a `-d` body.
+- **An anonymous session is a real row** (User id 1 with an empty email in the dump). A `VIEWER` GET
+  puts `anonymous.email` in the cookie; with the dump's permissions `/forums/4` is 200 and `/forums/1`
+  is 403 by design. Dev must keep `anonymous.email=` empty; `%test.anonymous.email=anonymous@domain.com`
+  matches the fixture row.
+- The dump has no attachment files: its 96 `Attachment` rows point at paths not in the archive, and the
+  download handler never checks existence — `/attachments/{id}` answers 500 for a missing file once
+  logged in (the legacy defect, reproduced deliberately).
+- `Topic` has no label column; pages title a topic with `topic.firstPost.subject`, so SQL probing goes
+  through `Post`.
+- The dev database `www` holds the production dump; browsing it anonymously needs the empty
+  `anonymous.email` as above. Dev passwords are the dump's own hashes, not the MD5 of `secret`.

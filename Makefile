@@ -1,7 +1,6 @@
-# The Go rewrite. Every target is plain Go; Play's own ladder (`play check`, `play auto-test`) is
-# unrelated to this file and keeps working until the Phase 6 cutover.
+# The StrategyBoard binary. Every target is plain Go (plus python3 for the gamescript tar).
 #
-# On this box the Go toolchain, JDK and python 3.11 come from tools/env.sh, so:
+# On this box the Go toolchain comes from tools/env.sh, so:
 #   . /home/eric/www/tools/env.sh && make all
 
 GO      ?= go
@@ -10,7 +9,7 @@ ENV     ?= /home/eric/www/tools/env.sh
 BIN     ?= bin/strategyboard
 LDFLAGS := -s -w
 
-.PHONY: all gen vet test build gamescript parity staging ladder install nginx-test boot-test check clean
+.PHONY: all gen vet test build gamescript staging ladder install nginx-test boot-test clean
 
 all: gen vet test build
 
@@ -42,15 +41,11 @@ build:
 # make_tar.py moves the tar into ../../openttd/game, so that directory must exist first: without it
 # mv renames the tar *to* openttd/game and the gameserver finds no gamescript.
 gamescript:
-	. $(ENV) && mkdir -p openttd/game && cd src/squirrel && python make_tar.py
+	. $(ENV) && mkdir -p openttd/game && cd src/squirrel && python3 make_tar.py
 
-# Golden parity gate: Play on :9000 and the Go binary on :9001, each against a freshly restored dump.
-# See parity/README.md for what the comparator ignores and why.
-parity:
-	bash parity/parity.sh
-
-# The same gate against the staging binary and scratch database (www_staging). Play keeps serving production,
-# so the oracle is the committed test/golden/ instead of a fresh capture. staging.sh starts the staging binary
+# The golden parity gate, against the staging binary and scratch database (www_staging): the oracle is the
+# committed test/golden/, captured from Play on 2026-11-29 before the retirement commit — see parity/README.md
+# for what the comparator ignores and why. staging.sh starts the staging binary
 # on :8081 when nothing is listening there, and stops it again on exit.
 staging: build
 	bash parity/staging.sh
@@ -83,10 +78,6 @@ install: build
 	install -D -m 0644 deploy/strategyboard.service /etc/systemd/system/strategyboard.service
 	@test -e /etc/strategyboard.conf || echo 'warning: /etc/strategyboard.conf missing - copy conf/strategyboard.conf.example and fill in the two secrets'
 	@echo 'then: systemctl daemon-reload && systemctl enable --now strategyboard'
-
-# The legacy app must keep compiling while it still serves production.
-check:
-	. $(ENV) && play check
 
 clean:
 	rm -rf bin

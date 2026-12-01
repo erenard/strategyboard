@@ -1,13 +1,13 @@
 #!/usr/bin/bash
 # Capture the Go binary's responses in the golden format, for golden-diff.py against test/golden/.
-# The Go server runs on 9001 so the Play dev server on 9000 stays up; the comparator normalizes the
-# host in Location headers.
+# The parity gate captured Go on 9001 beside Play's 9000; staging runs on 8081 (SB_GO_BASE). The
+# comparator normalizes the host in Location headers.
 set -u
 BASE=${GO_BASE:-http://localhost:9001}
 OUT=${SB_GO_OUT:-/tmp/opencode/go-out}
 SCRATCH=${SB_SCRATCH:-/tmp/opencode}
 # The database the logged-in captures insert their throwaway admin row into. Staging runs against
-# www_staging so a gate never writes to the database Play serves.
+# www_staging so the gate never writes to a served database.
 DB=${SB_SQL_DB:-www}
 mkdir -p "$OUT"
 JAR=$SCRATCH/go-cookies.txt

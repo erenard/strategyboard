@@ -19,8 +19,8 @@ either side, so the flip has no data migration.
 
 ## The flip
 
-1. **Stop Play.** On this box's dev server: `curl http://localhost:9000/@kill`. On the host, whatever unit or
-   wrapper runs it. This is what releases admin ports 3977..4377: Play's robot holds them and the Go robot takes
+1. **Stop Play.** On the host, whatever unit or wrapper runs it. This is what releases admin ports
+   3977..4377: Play's robot holds them and the Go robot takes
    the same five gameservers over, so the two must never run at once.
 2. `systemctl enable --now strategyboard`. The binary listens on `http.port` (8080) and opens no admin socket
    until somebody posts `/openttd/start/{id}`, so it is safe before nginx points at it.
@@ -43,13 +43,17 @@ cookie is Go-shaped too, for the same reason.
 
 ## Rollback
 
-Revert the nginx upstream and restart Play. The Java tree stays runnable until the retirement commit, so
-rollback is a config change, not a rebuild; if `lib/openttd-admin.jar` has already been deleted, `gradle jar` in
-`@openttd-admin/` rebuilds it (plan decision D-14). Restore the dump only if the Go side corrupted rows - the
+Revert the nginx upstream and restart Play. The legacy app survives in git history (`master` until the
+merge, the retirement commit's parent thereafter), so rollback means checking that tree out and running
+it; `lib/openttd-admin.jar` is gone and the Java toolchain with it — rebuilding the jar needs a clone of
+`github.com/erenard/openttd-admin` (branch `go-port`) and its Gradle/JDK toolchains. Instant rollback was
+accepted away when the retirement commit landed. Restore the dump only if the Go side corrupted rows - the
 schema is the same tables, and the binary never runs a destructive migration (`jpa.ddl=none` equivalent).
 
 ## Retirement (after the flip is confirmed stable)
 
-The commit that removes the legacy tree: `lib/openttd-admin.jar`, `app/`, `conf/` Play sources, `test/`, `tmp/`,
-the `modules/crud` and `modules/secure` symlinks, and the Play framework under `tools/`. `conf/application.conf`
-and `conf/strategyboard.conf` are untracked and disappear with the tree, never committed.
+Done on the `go-migration` branch: the commit removed `lib/openttd-admin.jar` (gitignored), `app/`, the
+Play sources under `conf/` (`dependencies.yml`, `initial-data.yml`, `log4j2.xml`), the Play suites under
+`test/` (the goldens stay), `tmp/`, the `modules/crud` and `modules/secure` symlinks, and the Play/JDK/
+Gradle toolchains under `tools/`. `conf/routes` and `conf/messages` stay as reference for
+`internal/webserver` and `internal/i18n`. `conf/application.conf` was untracked and never committed.

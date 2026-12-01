@@ -89,6 +89,6 @@ Binding `:80`/`:443` remains the host's job.
 `deploy/cutover.md` is the ordered procedure: install, stop Play (which releases admin ports 3977..4377 for the
 Go robot), start the unit, move nginx's upstream, smoke the public hostname. Sessions are invalidated at the flip
 because Play's `PLAY_SESSION` cookie and the Go `strategyboard_session` cookie are different formats and Go ignores
-the Play one (D-15). The Java tree stays runnable until the retirement commit, which removes
-`lib/openttd-admin.jar`, the `app/`, `conf/` Play sources and the framework under `tools` - the jar can be rebuilt
-with `gradle jar` in `@openttd-admin/` if ever needed again (D-14).
+the Play one (D-15). The retirement commit removed the Java tree from this branch (`app/`, the Play `conf/` sources,
+`test/` suites, `lib/openttd-admin.jar`, the toolchains under `tools/`); the legacy code survives only in git history
+and in `github.com/erenard/openttd-admin` (branch `go-port`), which is where a jar would have to be rebuilt from.

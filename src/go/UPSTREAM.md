@@ -6,8 +6,8 @@ repository or on `openttd-admin.jar`.
 
 ## Provenance
 
-- Source repository: `/home/eric/www/openttd-admin` (Java/Gradle project, `build.gradle` →
-  `openttd-admin.jar`).
+- Source repository: `github.com/erenard/openttd-admin` (Java/Gradle project). Its local checkout under
+  `/home/eric/www` was removed with the retirement commit; re-imports clone it from GitHub.
 - Imported from branch `go-port`, commit `43528b15cda1f8a57395ba491bd1fd9287bac7dc`
   ("Add goVet and goPackage, and a changelog for the go-port branch", 2026-11-28).
 - Method — `git archive` gives the tree at that commit with no history and no stray files:
@@ -50,10 +50,12 @@ model, and both are named `admin` by default. Inject both services into
 
 ## Updating it
 
-Upstream changes are re-imported, never edited here. To refresh:
+Upstream changes are re-imported, never edited here. To refresh, clone the upstream repository and
+archive the wanted commit:
 
 ```
-git -C /home/eric/www/openttd-admin archive <commit> src/go src/squirrel openttd/openttd.cfg openttd/secrets.cfg \
+git clone git@github.com:erenard/openttd-admin.git /tmp/opencode/openttd-admin
+git -C /tmp/opencode/openttd-admin archive <commit> src/go src/squirrel openttd/openttd.cfg openttd/secrets.cfg \
   | tar -x -C /home/eric/www/strategyboard
 . /home/eric/www/tools/env.sh
 go vet ./... && go test ./... && (cd src/go && go vet ./... && go test ./...)
