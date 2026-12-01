@@ -2,8 +2,8 @@
 // writes and the connection lifecycle, driven the way the game director drives them - packets on an
 // admin connection - against a real database. Two tests, because the two halves need different servers:
 //
-//	SB_LADDER=1 go test ./internal/robot/                                   # both, fake server + live server
-//	SB_LADDER=1 SB_LADDER_CONF=/tmp/opencode/ladder-go.conf go test ./internal/robot/
+//	SB_LADDER=1 go test ./test/go/integration/robot/                                   # both, fake server + live server
+//	SB_LADDER=1 SB_LADDER_CONF=/tmp/opencode/ladder-go.conf go test ./test/go/integration/robot/
 //
 // Without SB_LADDER=1 both skip, like the library's integration suites skip when no admin port listens.
 // The live half additionally needs a dedicated server, started from this repository's own config and

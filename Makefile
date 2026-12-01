@@ -25,10 +25,10 @@ vet:
 # Both modules. The vendored com.openttd library is nested (replace => ./src/openttd), so ./... from the root
 # does not reach it: running only one ladder silently drops the protocol test coverage.
 #
-# -p 1 keeps the package test binaries from running at the same time. internal/dbtest and internal/suites
+# -p 1 keeps the package test binaries from running at the same time. test/go/dbtest and test/go/suites
 # share the one scratch database (dbtest.DefaultDB), whose tables Reset drops and recreates, so a second
 # package rebuilding the schema while a suite is loading its fixtures raises Error 1050 and desyncs the ids
-# the assertions pin.
+# the assertions pin. The vendored suites open sockets too, so serialization protects them as well.
 test:
 	$(GO) test -p 1 ./...
 	cd src/openttd && $(GO) test ./...
