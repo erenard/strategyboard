@@ -24,9 +24,9 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/auth"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // ~~~~~~~~~~~~ tags/secure/isConnected.tag

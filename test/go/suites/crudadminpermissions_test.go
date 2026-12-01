@@ -21,8 +21,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // permissionsPath is the module's route set for controllers.admin.AdminPermissions.

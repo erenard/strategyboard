@@ -18,8 +18,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // forumsPath is the module's route set for controllers.admin.AdminForums.

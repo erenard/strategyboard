@@ -89,10 +89,13 @@ go vet ./... && go test ./... && (cd src/openttd && go vet ./... && go test ./..
 ```
 
 Vendored unit tests stay byte-for-byte with upstream; only the two live suites are relocated, plus the
-two comments below that name this repository's paths:
+one comment below that names this repository's paths:
 
 - `test_utils.go`: the note about walking up from `src/openttd/admin` and `src/openttd/server`. Its
   candidate list needs no change — `openttd/` stays at the repo root, so the depth is the same.
+
+Other vendored comments still say `src/go` and `src/squirrel`: those are upstream's own paths, and they
+are left alone so the files stay byte-for-byte. The mapping is the one above.
 
 If the upstream bumps `GameVersion`, the ports here must be re-checked: the packet ids, the
 frequency mask table and `tcp_game.go` are pinned to 15.3.

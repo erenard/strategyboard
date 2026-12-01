@@ -1,4 +1,4 @@
-// cmd/strategyboard is the whole application: one binary that reads the configuration, opens MariaDB,
+// src/cmd/strategyboard is the whole application: one binary that reads the configuration, opens MariaDB,
 // serves the routes of conf/routes (src/webserver), and holds the OpenTTD robot supervisor in
 // process (plan decision D-12, so no Java sidecar). The request pipeline, the CRUD module and the
 // catch-all live in src/webserver, which is what the ported test suites drive through httptest.

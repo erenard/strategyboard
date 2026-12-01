@@ -10,9 +10,9 @@ import (
 	"errors"
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
 )
 
 // findPermission is Permission.findByUserGroupAndCategory(): the first row of the pair, or nil. Go's

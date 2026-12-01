@@ -17,9 +17,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
 )
 
 // newMessage is MessageTest.newMessage(): two days old, unread, and a body built from the subject.

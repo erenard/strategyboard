@@ -1,8 +1,8 @@
 # Deployment
 
 The rewrite is one static Linux binary. `make build` produces it with `CGO_ENABLED=0`, `-tags netgo` and
-`-s -w`, so it needs no libc, no runtime and no Go toolchain on the host; the `public/` assets are embedded
-in it (`assets.go`), so there is no document root to keep in sync.
+`-s -w`, so it needs no libc, no runtime and no Go toolchain on the host; the `src/assets/public/` assets are
+embedded in it (`src/assets/embed.go`), so there is no document root to keep in sync.
 
     . /home/eric/www/tools/env.sh
     make build            # bin/strategyboard, ~14 MB
@@ -29,7 +29,7 @@ keys, the way Play's framework id did. `SB_CONFIG` names the config file; withou
 The unit runs as `User=eric` / `Group=eric` with `ProtectSystem=strict` and `ProtectHome=read-only`: the whole
 filesystem read-only, `/home/` visible but not writable. That is exactly what the binary needs, because it never
 writes - its only file reads are the config file and `forum.attachments.path`. Play's `Attachment` rows are entity
-rows written by the admin CRUD, and `internal/controllers/attachments.go` only opens files for download.
+rows written by the admin CRUD, and `src/controllers/attachments.go` only opens files for download.
 `MemoryMax=200M` makes a runaway visible; the measured figure with all five scenarios connected is 18.3 MiB.
 
 `DynamicUser=yes` would be a stronger sandbox, but not usable with a 0600 config file: the dynamic uid cannot read
@@ -52,7 +52,7 @@ leaves no orphan connections.
     make nginx-test     # nginx -t plus the proxy checks, on derived unprivileged ports
 
 This container runs systemd offline (distrobox without `--init`), so the unit cannot be started with systemctl.
-`deploy/boot-test.sh` launches the installed binary exactly as `ExecStart` does - same flags, same config file,
+`test/boot/boot-test.sh` launches the installed binary exactly as `ExecStart` does - same flags, same config file,
 unprivileged - against the scratch gameserver and `www_staging`, and checks what the unit depends on: startup, the
 admin round trip, RSS against the 50 MB target, and a clean SIGTERM (exit 0, admin connections closed, port
 released). One line is expected noise: com.openttd's Socket logger reports `write tcp ...: use of closed network
@@ -63,8 +63,8 @@ connection` when a rule ticks once after `shutdown()` closed the socket, which J
 `deploy/nginx.conf` fronts `:80`/`:443` and proxies to `http.port` (8080). TLS certificates and the http->https
 redirect belong to the host's existing server block. `X-Forwarded-Proto` must carry the real scheme: the binary
 reads it to decide whether the session, remember-me and CSRF cookies get the `Secure` flag, and gorilla/csrf only
-applies its TLS rules when it sees that header. Static assets come from the binary's embedded `public/`, so nginx
-has no files, no `Last-Modified` and no `ETag` to add.
+applies its TLS rules when it sees that header. Static assets come from the binary's embedded
+`src/assets/public/`, so nginx has no files, no `Last-Modified` and no `ETag` to add.
 
 One consequence of forwarding the scheme: gorilla/csrf requires an `Origin` header, or a same-origin `https`
 `Referer`, on a **mutating request served over TLS**. Browsers send both (Origin on POST, Referer under the
@@ -73,11 +73,11 @@ with 403, and the app log names the reason (`referer not supplied`, `referer inv
 token. Plain http is exempted explicitly - `auth.Manager.Middleware` marks the request with
 `csrf.PlaintextHTTPRequest` only when the scheme really is cleartext.
 
-    bash deploy/nginx-test.sh   # nginx -t plus 20 checks through the proxy
+    bash test/nginx/nginx-test.sh   # nginx -t plus 20 checks through the proxy
 
 nginx is installed in this container (1.30.7), but privileged ports cannot be bound here: root lives in a
 non-init user namespace, so bind() to `:80` answers EACCES even as root and `nginx -t` on the canonical file fails
-at bind(), not on syntax. `deploy/nginx-test.sh` derives a copy of the server block with `listen
+at bind(), not on syntax. `test/nginx/nginx-test.sh` derives a copy of the server block with `listen
 127.0.0.1:8090` and `listen 127.0.0.1:8443 ssl` plus a throwaway certificate, and drives that: page rendering,
 embedded assets, the app's 404 page, `client_max_body_size` (413 before the binary sees the body), the redirect
 `Location` naming the proxied host, `Secure` absent over http and present over TLS, and the four Origin/Referer

@@ -1,6 +1,6 @@
 // Package webserver wires the application: the route table of conf/routes, the CRUD module mounted at
 // /admin, the Secure module's three actions, the embedded static files, the catch-all, and Play's error
-// pages for the framework-level failures. cmd/strategyboard owns the process (configuration, signals);
+// pages for the framework-level failures. src/cmd/strategyboard owns the process (configuration, signals);
 // this package owns the request pipeline, so a test can build the same server around an httptest
 // transport (the ported suites of Phase 7).
 //
@@ -53,7 +53,7 @@ var legacyMethods = []string{
 var buildLock sync.Mutex
 
 // Server is the wired application: the pipeline, the CRUD module handler, and the router. The caller
-// puts Echo behind an http.Server (cmd/strategyboard) or an httptest.Server (the ported suites).
+// puts Echo behind an http.Server (src/cmd/strategyboard) or an httptest.Server (the ported suites).
 type Server struct {
 	App    *web.App
 	CRUD   *crud.Handler

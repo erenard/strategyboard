@@ -20,9 +20,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
 )
 
 // attachment is BaseModelTest.attachment(): an Attachment row by id.

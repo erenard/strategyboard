@@ -33,8 +33,8 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 const (

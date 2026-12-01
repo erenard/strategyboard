@@ -23,8 +23,8 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/views"
+	"strategyboard/test/go/apptest"
 )
 
 const forbiddenHeader = "<div class=\"block\"> <h1 class=\"title is-3\">Forbidden</h1> " +

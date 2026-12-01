@@ -297,7 +297,7 @@ func newMessagesCount(ctx *web.Ctx) int64 {
 }
 
 // The hrefs below are the urls conf/routes reverse-routes to. Go has no reverse router: the table in
-// cmd/strategyboard is the single source, and these are the paths it answers.
+// src/cmd/strategyboard is the single source, and these are the paths it answers.
 func userHref(id int64) string { return fmt.Sprintf("/users/%d", id) }
 
 func forumHref(id int64) string { return fmt.Sprintf("/forums/%d", id) }

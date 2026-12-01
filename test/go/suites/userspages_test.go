@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/auth"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
 )
 
 // secretHash is BaseUsersPageTest's SECRET_HASH: Codec.hexMD5("secret").

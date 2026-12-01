@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
 )
 
 // seedGames is PlayedGameModelTest.seedGames(): the twelve players, the five scenarios, two games and

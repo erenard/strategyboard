@@ -21,8 +21,8 @@ import (
 	"strconv"
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // usersPath is the module's route set for controllers.admin.AdminUsers. A POST carries BaseForumViewTest's

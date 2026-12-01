@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
 )
 
 func playerScores(t *testing.T, store *queries.Store, from, to time.Time, page, pageSize int) []models.PlayerScore {

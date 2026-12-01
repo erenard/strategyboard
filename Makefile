@@ -35,7 +35,7 @@ test:
 
 # Static Linux binary: no cgo, no libc resolver, no build paths or debug info.
 build:
-	CGO_ENABLED=0 $(GO) build -trimpath -tags netgo -ldflags="$(LDFLAGS)" -o $(BIN) ./cmd/strategyboard
+	CGO_ENABLED=0 $(GO) build -trimpath -tags netgo -ldflags="$(LDFLAGS)" -o $(BIN) ./src/cmd/strategyboard
 
 # The AdminCmd gamescript tar the gameserver loads (openttd/game/AdminCmd-v1.tar).
 # make_tar.py moves the tar into ../../openttd/game, so that directory must exist first: without it

@@ -55,7 +55,7 @@ func notFoundIfNull[T any](row *T, msg string) error {
 // ~~~~~~~~~~~~ urls
 //
 // Play reverse-routes nested calls and template links; Go has no reverse router, so the paths are
-// written here, matching the route table cmd/strategyboard/main.go installs.
+// written here, matching the route table src/cmd/strategyboard/main.go installs.
 
 func forumPath(id int64) string { return fmt.Sprintf("/forums/%d", id) }
 

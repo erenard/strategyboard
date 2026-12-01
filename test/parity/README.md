@@ -7,7 +7,7 @@ differ. Play is retired, so the goldens are **frozen**: they are the final oracl
 behaviour, and nothing refreshes them anymore.
 
     . /home/eric/www/tools/env.sh          # go, python3
-    make staging                           # = bash parity/staging.sh
+    make staging                           # = bash test/parity/staging.sh
 
 Requirements: the Go binary on :8081 (started by `staging.sh` when nothing listens there), MariaDB, and
 the production dump at `/home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql`.
@@ -55,7 +55,7 @@ Every one of these is listed in `MIGRATION_PLAN.md` (PART D, observed parity dev
 
 ## The staging gate
 
-`parity/staging.sh` runs the Go binary alone against a scratch database, `www_staging` by default
+`test/parity/staging.sh` runs the Go binary alone against a scratch database, `www_staging` by default
 (`SB_SQL_DB`), restored from the dump, and diffs the capture against the committed `test/golden/`. It
 starts the staging binary on `SB_GO_BASE` (:8081) when nothing listens there and stops it again on exit.
 

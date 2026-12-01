@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
 )
 
 // ~~~~~~~~~~~~ Category (test/CategoryModelTest.java)

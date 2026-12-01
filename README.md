@@ -3,9 +3,10 @@ strategyboard
 
 www.strategyboard.net
 
-One static binary (`cmd/strategyboard`): serves the app (Echo + GORM on MariaDB, templ views in
-`internal/views/`, static assets embedded from `public/`) and holds the OpenTTD robot in process
-through the vendored `com.openttd` library (`src/go`, see `src/go/UPSTREAM.md`). The legacy Play
+One static binary (`src/cmd/strategyboard`): serves the app (Echo + GORM on MariaDB, templ views in
+`src/views/`, static assets embedded from `src/assets/public/`) and holds the OpenTTD robot in process
+through the vendored `com.openttd` library (`src/openttd`, see `src/openttd/UPSTREAM.md`). The gamescript
+is `src/gamescript/`. One source root (`src/`), one test root (`test/`). The legacy Play
 Framework app was retired in the retirement commit; its behaviour is pinned by `test/golden/`.
 
 # Prerequisites
@@ -31,8 +32,8 @@ Then, from `strategyboard/`:
 
     make clean      # remove bin/
     make build      # static Linux binary bin/strategyboard — CGO_ENABLED=0, -tags netgo, stripped
-    make test       # go test -p 1 ./... and the same in src/go; needs MariaDB running
-    make gen        # regenerate *_templ.go from internal/views/*.templ — only needed after view
+    make test       # go test -p 1 ./... and the same in src/openttd; needs MariaDB running
+    make gen        # regenerate *_templ.go from src/views/*.templ — only needed after view
                     # edits; the generated files are committed, so build never runs the generator
     make vet        # go vet on both modules (the vendored library is nested, so ./... alone misses it)
     make all        # gen + vet + test + build
@@ -60,9 +61,9 @@ file layout, the sandbox settings, and nginx (`deploy/nginx.conf` fronts :80/:44
 
     make gamescript # build openttd/game/AdminCmd-v1.tar for the gameserver (needs openttd/openttd.cfg)
     make staging    # Go alone against scratch db www_staging, diffed against committed test/golden/
-    make ladder     # live integration: gameserver + robot round trip (deploy/ladder.sh)
-    make boot-test  # systemd unit behaviour without systemd (deploy/boot-test.sh)
+    make ladder     # live integration: gameserver + robot round trip (test/integration/ladder.sh)
+    make boot-test  # systemd unit behaviour without systemd (test/boot/boot-test.sh)
     make nginx-test # deploy/nginx.conf + 20 proxy checks on derived unprivileged ports
 
-`parity/README.md` explains what the comparator ignores and why: the goldens are Play's final captured
+`test/parity/README.md` explains what the comparator ignores and why: the goldens are Play's final captured
 responses (2026-11-29) and are frozen — the legacy app is gone, nothing refreshes them.

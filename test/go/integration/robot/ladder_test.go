@@ -13,7 +13,7 @@
 //
 // Why the round trip runs on the scripted fake server rather than the real one: chat that arrives on an
 // admin connection is not relayed to admin connections as a ChatEvent - OpenTTD sends it as a console
-// line (deploy/ladder.sh proves it on a live server, the recorder sees ConsoleEvents and no ChatEvents) -
+// line (test/integration/ladder.sh proves it on a live server, the recorder sees ConsoleEvents and no ChatEvents) -
 // so the rules cannot be driven from an admin connection. A real game client would be the other way in,
 // but the vendored client does not answer OpenTTD 15.3's PACKET_SERVER_AUTHENTICATION_REQ, and Play never
 // joined one either (OpenttdClientHandler is only referenced from a commented-out line in OpenttdService).
@@ -218,7 +218,7 @@ func openStore(t *testing.T) (*queries.Store, *gorm.DB, *config.Config) {
 // Service.SaveGame wrote.
 func TestRoundTripThroughAdminPackets(t *testing.T) {
 	if os.Getenv("SB_LADDER") != "1" {
-		t.Skip("opt-in: needs the scratch database named by SB_LADDER_CONF, see deploy/ladder.sh")
+		t.Skip("opt-in: needs the scratch database named by SB_LADDER_CONF, see test/integration/ladder.sh")
 	}
 	store, g, cfg := openStore(t)
 
@@ -408,7 +408,7 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 // which rolled back - so Go's shutdown adds the wait.
 func TestShutdownWaitsForAnInFlightSaveGame(t *testing.T) {
 	if os.Getenv("SB_LADDER") != "1" {
-		t.Skip("opt-in: needs the scratch database named by SB_LADDER_CONF, see deploy/ladder.sh")
+		t.Skip("opt-in: needs the scratch database named by SB_LADDER_CONF, see test/integration/ladder.sh")
 	}
 	store, g, cfg := openStore(t)
 	supervisor := robot.NewSupervisor(cfg.OpenttdPassword, store)
@@ -497,7 +497,7 @@ func TestShutdownWaitsForAnInFlightSaveGame(t *testing.T) {
 // nothing listens on - which is the "Server is down :(" cell.
 func TestLiveServerConnectionAndDegradation(t *testing.T) {
 	if os.Getenv("SB_LADDER") != "1" {
-		t.Skip("opt-in: needs a dedicated server, see deploy/ladder.sh")
+		t.Skip("opt-in: needs a dedicated server, see test/integration/ladder.sh")
 	}
 	adminPort := env("SB_LADDER_ADMIN_PORT", "3977")
 	base, err := strconv.Atoi(adminPort)
@@ -596,7 +596,7 @@ func TestLiveServerConnectionAndDegradation(t *testing.T) {
 				stale.GetCurrentDate(), after.GetCurrentDate())
 		}
 	} else {
-		t.Log("SB_LADDER_SERVER_PID not set (the server was started outside deploy/ladder.sh): the kill is skipped")
+		t.Log("SB_LADDER_SERVER_PID not set (the server was started outside test/integration/ladder.sh): the kill is skipped")
 	}
 
 	supervisor.Shutdown(scenarioID)

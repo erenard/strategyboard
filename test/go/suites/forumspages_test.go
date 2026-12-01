@@ -23,9 +23,9 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
 	"strategyboard/src/views"
+	"strategyboard/test/go/apptest"
 )
 
 // ~~~~~~~~~~~~ index.html

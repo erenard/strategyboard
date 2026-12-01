@@ -40,13 +40,13 @@ import (
 	"strategyboard/src/cache"
 	"strategyboard/src/captcha"
 	"strategyboard/src/config"
-	"strategyboard/test/go/dbtest"
 	"strategyboard/src/mail"
 	"strategyboard/src/queries"
 	"strategyboard/src/robot"
 	"strategyboard/src/validation"
 	"strategyboard/src/web"
 	"strategyboard/src/webserver"
+	"strategyboard/test/go/dbtest"
 )
 
 // Harness is one suite: the scratch database seeded with data.yml, the wired server, and the cookie jar.
@@ -526,7 +526,7 @@ func (h *Harness) AssertHeader(resp *Response, name, want string) {
 // before the comparison. The Java suites copied needles from Play's indented templates, and templ writes
 // nested elements with no whitespace and drops the space before an inline expression ("3 posts in2
 // topics"), so the copied needles stay valid only if the whitespace is not significant. A void element's
-// trailing slash is dropped too: Play writes <input ... />, templ writes <input ...>. parity/golden-diff
+// trailing slash is dropped too: Play writes <input ... />, templ writes <input ...>. test/parity/golden-diff
 // strips whitespace the same way, so this matches the gate's notion of equality.
 func (h *Harness) AssertContains(needle, body string) {
 	h.t.Helper()

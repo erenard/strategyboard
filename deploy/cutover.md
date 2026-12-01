@@ -13,7 +13,7 @@ either side, so the flip has no data migration.
 2. `systemctl daemon-reload` and `systemd-analyze verify strategyboard.service` - it must report nothing. Do
    **not** enable it yet: while Play serves, the two servers would fight over the gameserver admin ports.
 3. Run the staging gates once more, on the same build that is going to be installed:
-   `make staging` and `bash deploy/nginx-test.sh`.
+   `make staging` and `bash test/nginx/nginx-test.sh`.
 4. Take a fresh dump of `www`. It is the data rollback point, not the code one - the leaderboard writes
    `PlayedGame` rows continuously, so the dump right before the flip is the one worth keeping.
 
@@ -56,4 +56,4 @@ Done on the `go-migration` branch: the commit removed `lib/openttd-admin.jar` (g
 Play sources under `conf/` (`dependencies.yml`, `initial-data.yml`, `log4j2.xml`), the Play suites under
 `test/` (the goldens stay), `tmp/`, the `modules/crud` and `modules/secure` symlinks, and the Play/JDK/
 Gradle toolchains under `tools/`. `conf/routes` and `conf/messages` stay as reference for
-`internal/webserver` and `internal/i18n`. `conf/application.conf` was untracked and never committed.
+`src/webserver` and `src/i18n`. `conf/application.conf` was untracked and never committed.

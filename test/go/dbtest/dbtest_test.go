@@ -5,8 +5,8 @@ package dbtest_test
 import (
 	"testing"
 
-	"strategyboard/test/go/dbtest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/dbtest"
 )
 
 func TestLoadAssignsPlaysIds(t *testing.T) {

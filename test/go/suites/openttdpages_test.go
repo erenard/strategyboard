@@ -46,9 +46,9 @@ import (
 
 	netadmin "com.openttd/network/admin"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/i18n"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // The five scenarios of test/openttd-data.yml, which dbtest.LoadOpenttd inserts as ids 1..5. Java read

@@ -20,8 +20,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // scenarioRow is BaseModelTest.scenario(): one Scenario row by id, nil when the table has none.

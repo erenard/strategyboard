@@ -20,8 +20,8 @@ import (
 	"strings"
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // welcomeBody is welcome.txt: the greeting, the absolute confirmation link, the closing line. The space

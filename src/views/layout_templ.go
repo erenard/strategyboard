@@ -133,7 +133,7 @@ func Layout(p Page) templ.Component {
 // navbarClass computes.
 //
 // @{forum.Messages.inbox()} and @{Secure.logout} reverse-route to /messages/inbox and /logout, so the
-// hrefs below are literal: Go has no reverse router, the route table in cmd/strategyboard is the one.
+// hrefs below are literal: Go has no reverse router, the route table in src/cmd/strategyboard is the one.
 //
 // The parameter is named rc, not the templ context name: templ declares its own ctx and reassigns it
 // with templ.InitializeContext, so a parameter carrying that name becomes the templ context inside the

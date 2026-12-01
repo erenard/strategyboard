@@ -21,8 +21,8 @@ import (
 	"strings"
 	"testing"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/models"
+	"strategyboard/test/go/apptest"
 )
 
 // ~~~~~~~~~~~~ anonymous (connectedUser is nil: Profile.Security.connected() maps the anonymous address

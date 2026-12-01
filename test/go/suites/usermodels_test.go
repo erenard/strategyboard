@@ -26,11 +26,11 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/test/go/apptest"
 	"strategyboard/src/auth"
-	"strategyboard/test/go/dbtest"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
+	"strategyboard/test/go/apptest"
+	"strategyboard/test/go/dbtest"
 )
 
 // seedUser and seedScenario name a fixture row by its alias in the data file, the way the Java suites do.

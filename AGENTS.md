@@ -3,9 +3,12 @@
 ## What this is
 
 **StrategyBoard** (www.strategyboard.net) — forums + OpenTTD game leaderboard, in Go. One static
-binary (`cmd/strategyboard`): Echo + GORM on MariaDB, templ views (`internal/views/*.templ`), static
-assets embedded from `public/`, and the OpenTTD robot in process through the vendored `com.openttd`
-library (`src/go`, a nested module — see `src/go/UPSTREAM.md`). The legacy Play Framework 1.7.1 app
+binary (`src/cmd/strategyboard`): Echo + GORM on MariaDB, templ views (`src/views/*.templ`), static
+assets embedded from `src/assets/public/`, and the OpenTTD robot in process through the vendored
+`com.openttd` library (`src/openttd`, a nested module — see `src/openttd/UPSTREAM.md`). The gamescript
+is `src/gamescript/`. One source root (`src/`), one test root (`test/`): unit tests sit in-package
+beside the source they test, app-level suites and harnesses under `test/go/`, gate scripts under
+`test/{parity,nginx,boot,integration}`. The legacy Play Framework 1.7.1 app
 was retired here; `test/golden/` pins its final behaviour and `MIGRATION_PLAN.md`
 (`/home/eric/.opencode/plan/MIGRATION_PLAN.md`) records the plan and the accepted deviations.
 
@@ -24,9 +27,11 @@ was retired here; `test/golden/` pins its final behaviour and `MIGRATION_PLAN.md
   (unit suites), `www_staging` (gates).
 - Runtime directories must exist: `/home/eric/www/upload` (forum attachments), plus
   `/home/eric/www/upload/test` for `--framework-id test`.
-- `public/` is the embedded asset tree (`assets.go` `go:embed all:public`) — **never delete it**, the
-  build breaks. `internal/assets/crud.css` is the CRUD module's stylesheet, copied because `go:embed`
-  refuses symlinked files.
+- `src/assets/public/` is the embedded asset tree (`src/assets/embed.go`, `go:embed all:public`) —
+  **never delete it**, the build breaks. It sits beside the Go file that embeds it because `go:embed`
+  cannot reach upward; the embedded FS keys stay `public/images/...` and `public/robots.txt`, so the
+  `/public/...` urls pinned by the goldens are unaffected. `src/assets/crud.css` is the CRUD module's
+  stylesheet, copied because `go:embed` refuses symlinked files.
 - `openttd/openttd.cfg` + `openttd/secrets.cfg` are the dedicated-server config the live tests use; the
   gamescript tar, savegames and server logs under `openttd/` are generated.
 
@@ -50,31 +55,31 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   marking the request with `csrf.PlaintextHTTPRequest`. A bare curl POST over TLS answers 403, and the
   app log carries gorilla's reason (`referer not supplied`, `referer invalid`). Cookies carry `Secure`
   only when `X-Forwarded-Proto` (or `r.TLS`) says https.
-- `make gamescript` must run with `openttd/game/` existing (the Makefile creates it): `make_tar.py`
-  `mv`s the tar into that directory, and without it `mv` renames the tar *to* `openttd/game` and the
-  gameserver finds no script.
+- `make gamescript` must run with `openttd/game/` existing (the Makefile creates it): `src/gamescript/`'s
+  `make_tar.py` `mv`s the tar into that directory, and without it `mv` renames the tar *to*
+  `openttd/game` and the gameserver finds no script.
 - `openttd.adminport.base` (default 3977) sets the robot's five admin ports, base + 100 per entry.
   Staging uses 4977 so the Go robot never opens a port another server holds.
 - nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives
   in a non-init user namespace, so `bind(:80)` answers EACCES even as root. `make nginx-test` runs
-  `deploy/nginx-test.sh`, which derives a copy listening on :8090/:8443 (throwaway certificate) and
+  `test/nginx/nginx-test.sh`, which derives a copy listening on :8090/:8443 (throwaway certificate) and
   drives 20 checks through the proxy; binding :80/:443 is the host's job.
-- **`make staging` is the golden parity gate** (`parity/staging.sh`): Go alone against `www_staging`,
+- **`make staging` is the golden parity gate** (`test/parity/staging.sh`): Go alone against `www_staging`,
   diffed against the committed `test/golden/` — Play's responses captured 2026-11-29, now frozen. It
   starts the binary on :8081 when nothing listens there (`SB_BIN`, `SB_GO_CONF` name it — default
   `/tmp/opencode/stg-go.conf`) and stops it again on exit. `SB_NOW` pins the clock the oracle was
   captured at; `SB_STAGING=1` records the live gameserver's OpenTTD pages as deviations.
-- **`make ladder` is the live integration ladder** (`deploy/ladder.sh`): restores the dump, derives its
+- **`make ladder` is the live integration ladder** (`test/integration/ladder.sh`): restores the dump, derives its
   config from the staging one with `openttd.adminport.base` on the gameserver it starts from
   `openttd/openttd.cfg` (**no `-t`**: the library's protocol suite pins the cfg's 1950 start year), runs
-  `go test ./internal/robot/`, restores again. `TestRoundTripThroughAdminPackets` drives the leaderboard
+  `go test ./test/go/integration/robot/`, restores again. `TestRoundTripThroughAdminPackets` drives the leaderboard
   round trip through `server.FakeAdminServer` — **chat typed on an admin connection is relayed to admins
   as console text, not as a `ChatEvent`**, so the rules cannot be driven from a live admin connection; a
   real game client is out of reach (the vendored client does not answer OpenTTD 15.3's
   `PACKET_SERVER_AUTHENTICATION_REQ`, and the app never joined one).
   `TestLiveServerConnectionAndDegradation` covers the live half: connection, published state, a refused
   port, the gameserver dying (`SB_LADDER_SERVER_PID`), and goroutines returning to baseline.
-- `deploy/boot-test.sh` is the process-level stand-in for `systemctl start`/`stop` (systemd runs offline
+- `test/boot/boot-test.sh` is the process-level stand-in for `systemctl start`/`stop` (systemd runs offline
   in this container); it launches the *installed* binary (`sudo make install` first) with `SB_CONF` and
   needs a gameserver behind `SB_ADMIN_PORT` (4977) whose console log shows `has connected`.
   `deploy/cutover.md` is the ordered Phase 6 procedure — install, stop Play on the production host,
@@ -83,12 +88,23 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 
 ## Tests
 
-- Go suites live in `internal/suites` (httptest) and `internal/dbtest` (fixture loader + scratch
-  database `www_test`). `make test` runs `go test -p 1 ./...` plus the nested `src/go` module:
-  **-p 1 is required** — `internal/dbtest` and `internal/suites` share the one scratch database, whose
+- Unit tests are colocated with the source they test, **in-package** (`package auth`, `package captcha`,
+  `package i18n`, and the vendored packages): `src/auth/auth_test.go`, `src/captcha/captcha_test.go`,
+  `src/i18n/i18n_test.go`. App-level suites and harnesses are flat under `test/go/`: `test/go/suites`
+  (httptest, `package suites_test`), `test/go/apptest` (the harness), `test/go/dbtest` (fixture loader +
+  scratch database `www_test`), `test/go/integration/robot` (the ladder, `SB_LADDER=1`),
+  `test/go/openttd/admin` (the library's two live-server suites).
+- `make test` runs `go test -p 1 ./...` plus the nested `src/openttd` module:
+  **-p 1 is required** — `test/go/dbtest` and `test/go/suites` share the one scratch database, whose
   tables `Reset` drops and recreates; a second package rebuilding the schema while another is mid-`Load`
   raises Error 1050 and desyncs the ids the assertions pin. The nested module is excluded from `./...`,
-  so a ladder that skips `src/go` silently drops protocol coverage.
+  so a ladder that skips `src/openttd` silently drops protocol coverage.
+- The vendored library keeps its 20 unit tests in the package dirs they test.
+  `src/openttd/network/admin/model_test.go` must stay there — it is `package admin` and calls the
+  unexported `NetworkAdminEvent` setters. Its two live-server suites live in `test/go/openttd/admin`,
+  and that directory's `main_test.go` chdirs the binary to the repo root so `openttd.ReadSecrets()`
+  finds `openttd/secrets.cfg`; repeating the relocation is part of every re-import
+  (`src/openttd/UPSTREAM.md`).
 - **`dbtest.insert` needs a pointer.** GORM writes the primary key back into the row, so passing a
   struct value panics inside `reflect` (`SetInt using unaddressable value`); the helper fails with that
   message instead. Fixture dates inherit the machine's zone from the MySQL driver, so a January fixture
@@ -102,10 +118,10 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 
 ## Architecture
 
-- `conf/routes` is the legacy routing table, kept as reference: `internal/webserver/server.go` mirrors
+- `conf/routes` is the legacy routing table, kept as reference: `src/webserver/server.go` mirrors
   its route order (Play resolved against the first matching route), including the CRUD module mounted at
   `/admin`, the static files, and the catch-all. `conf/messages` is likewise reference; the merged
-  message table is in `internal/i18n/i18n.go` (Play merged framework, module and app messages).
+  message table is in `src/i18n/i18n.go` (Play merged framework, module and app messages).
 - Security: role checks per route (`VIEWER`, `LOGGED`, `REPLYER`, `moderator`, `administrator`),
   gorilla/csrf on POSTs, session cookie `strategyboard_session` (gorilla/securecookie — Play's
   `PLAY_SESSION` never parses here by design). Topic visibility is per category via `Permission` rows;
@@ -125,11 +141,11 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   line left the loop reconnecting forever. Go schedules the goroutine later than `Thread.start()`, so
   start-then-stop in the same breath hits the race; a second shutdown lands after `run()` has passed its
   entry line, so the loop breaks.
-- Static assets: `assets.go` embeds `public/` (Bulma/Font Awesome are CDN links in the templates);
-  `/public/` and `/images/` are answered from the embed. `/captcha` generates its image in Go
-  (`internal/captcha`).
-- The app talks to live OpenTTD servers as an admin bot (`internal/robot`, `internal/openttd`); the
-  scenario→admin-port mapping comes from `openttd.adminport.base`.
+- Static assets: `src/assets/embed.go` embeds `src/assets/public/` plus `crud.css` (Bulma/Font Awesome
+  are CDN links in the templates); `/public/` and `/images/` are answered from the embed. `/captcha`
+  generates its image in Go (`src/captcha`).
+- The app talks to live OpenTTD servers as an admin bot (`src/robot`, which wires the vendored
+  `com.openttd` services); the scenario→admin-port mapping comes from `openttd.adminport.base`.
 
 ## Gotchas
 
