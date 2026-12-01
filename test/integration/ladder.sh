@@ -3,7 +3,7 @@
 # against a real database, and against a real dedicated server when one can be started.
 #
 #   make ladder                          # both halves
-#   SB_LADDER=1 go test ./internal/robot/   # the same tests, without this script
+#   SB_LADDER=1 go test ./test/go/integration/robot/   # the same tests, without this script
 #
 # The two halves are separate tests because they need different servers: the saveGame/endGame round trip
 # is driven with the packets a server really sends on a scripted admin connection (chat that arrives from
@@ -16,7 +16,7 @@
 # from this repository's openttd/openttd.cfg (admin 3977, game 3979) with no -t: the library's protocol
 # suite pins the cfg's 1950 start year, and a server launched with -t 1900 fails TestJoinAndWelcome.
 set -u
-REPO=$(cd "$(dirname "$0")/.." && pwd)
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
 ENV=${SB_ENV:-/home/eric/www/tools/env.sh}
 DUMP=${SB_DUMP:-/home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql}
 SOCKET=${SB_SOCKET:-/var/run/mariadb/mariadb.sock}
@@ -90,7 +90,7 @@ fi
 . "$ENV"
 SB_LADDER=1 SB_LADDER_CONF="$CONF" SB_LADDER_ADMIN_PORT="$ADMIN_PORT" \
   SB_LADDER_SERVER_PID="${SERVER_PID:-}" SB_LADDER_SERVER_LOG="$SERVER_LOG" \
-  go test -count=1 ./internal/robot/
+  go test -count=1 ./test/go/integration/robot/
 
 # Leave the scratch database as the dump has it.
 restore

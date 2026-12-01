@@ -11,7 +11,7 @@ MIGRATION_PLAN.md (PART D) carries the prose for each of them.
 Bodies are compared with whitespace removed, because templ emits no indentation; HTML renders the same
 either way. HTML bodies whose status differs are compared by their status line, not by their content.
 
-    SB_GOLDEN_DIR=/path/to/test/golden SB_GO_OUT=/path/to/go-out python3 parity/golden-diff.py
+    SB_GOLDEN_DIR=/path/to/test/golden SB_GO_OUT=/path/to/go-out python3 test/parity/golden-diff.py
 """
 import os
 import re

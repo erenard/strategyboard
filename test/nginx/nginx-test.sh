@@ -10,12 +10,12 @@
 # (proxy_set_header, client_max_body_size, proxy_redirect) are the ones exercised. Binding :80/:443 itself
 # is the host's job.
 #
-#   . /home/eric/www/tools/env.sh && SB_CONF=/tmp/opencode/stg-go.conf bash deploy/nginx-test.sh
+#   . /home/eric/www/tools/env.sh && SB_CONF=/tmp/opencode/stg-go.conf bash test/nginx/nginx-test.sh
 #
 # Needs the staging config for the upstream (SB_CONF) and the scratch database (SB_SQL_DB). Exits non-zero when
 # any expectation below fails.
 set -u
-REPO=$(cd "$(dirname "$0")/.." && pwd)
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
 SRC="$REPO/deploy/nginx.conf"
 SCRATCH=${SB_SCRATCH:-/tmp/opencode/nginx-test}
 BIN=${SB_BIN:-/usr/local/bin/strategyboard}

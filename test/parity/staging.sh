@@ -8,7 +8,7 @@
 # Runs against SB_GO_BASE (default :8081) and a restored www_staging; the staging binary is started here when
 # nothing listens on that port (SB_BIN, SB_GO_CONF name it).
 set -u
-REPO=$(cd "$(dirname "$0")/.." && pwd)
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
 DUMP=${SB_DUMP:-/home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql}
 export SB_SQL_DB=${SB_SQL_DB:-www_staging}
 export SB_GO_BASE=${SB_GO_BASE:-http://localhost:8081}
@@ -50,10 +50,10 @@ trap stop_go EXIT
 start_go
 
 restore
-bash "$REPO/parity/capture-go.sh" > "$SB_SCRATCH/go-staging-capture.out" 2>&1
+bash "$REPO/test/parity/capture-go.sh" > "$SB_SCRATCH/go-staging-capture.out" 2>&1
 tail -3 "$SB_SCRATCH/go-staging-capture.out"
 
 # Leave the staging database exactly as the dump has it.
 restore
 
-python3 "$REPO/parity/golden-diff.py"
+python3 "$REPO/test/parity/golden-diff.py"

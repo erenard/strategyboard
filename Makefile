@@ -44,31 +44,31 @@ gamescript:
 	. $(ENV) && mkdir -p openttd/game && cd src/gamescript && python3 make_tar.py
 
 # The golden parity gate, against the staging binary and scratch database (www_staging): the oracle is the
-# committed test/golden/, captured from Play on 2026-11-29 before the retirement commit — see parity/README.md
-# for what the comparator ignores and why. staging.sh starts the staging binary
+# committed test/golden/, captured from Play on 2026-11-29 before the retirement commit — see
+# test/parity/README.md for what the comparator ignores and why. staging.sh starts the staging binary
 # on :8081 when nothing is listening there, and stops it again on exit.
 staging: build
-	bash parity/staging.sh
+	bash test/parity/staging.sh
 
 # The nginx front-end: nginx -t on deploy/nginx.conf plus 20 checks driven through the proxy - pages, the
 # embedded assets, the app's 404 page, client_max_body_size, the redirect's host, the Secure flag over http
 # and TLS, and gorilla's Origin/Referer rule for TLS POSTs. Needs nginx installed; privileged ports cannot be
 # bound in this container, so the script derives a copy listening on :8090/:8443 (see its header).
 nginx-test:
-	bash deploy/nginx-test.sh
+	bash test/nginx/nginx-test.sh
 
 # Live integration ladder: the robot's leaderboard round trip against the scratch database, and the
 # connection/degradation checks against a gameserver started from openttd/openttd.cfg. Skips are not
 # allowed here: ladder.sh restores the dump, starts the gameserver it needs and fails when either is
-# missing. See deploy/ladder.sh.
+# missing. See test/integration/ladder.sh.
 ladder:
-	bash deploy/ladder.sh
+	bash test/integration/ladder.sh
 
 # The unit's behaviour without systemd (offline in this container): launches the installed binary as ExecStart
 # does and checks startup, the admin round trip, goroutine growth, RSS, and a clean SIGTERM. Needs a gameserver
 # behind SB_ADMIN_PORT (4977) and SB_CONF - on this box /tmp/opencode/stg-go.conf.
 boot-test:
-	SB_CONF=$(or $(SB_CONF),/tmp/opencode/stg-go.conf) bash deploy/boot-test.sh
+	SB_CONF=$(or $(SB_CONF),/tmp/opencode/stg-go.conf) bash test/boot/boot-test.sh
 
 # Deployment layout (run as root): the binary, then the unit. It does not write /etc/strategyboard.conf
 # or /etc/strategyboard.env - those carry the secret key and the gameserver password and are never

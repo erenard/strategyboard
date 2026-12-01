@@ -7,7 +7,7 @@
 # RSS against the 50 MB target, and a clean SIGTERM (robot connections closed, exit 0, port released).
 # Needs the staging gameserver behind admin_port (4977 by default) and the scratch database. On this box
 # the staging config is /tmp/opencode/stg-go.conf, so:
-#   . /home/eric/www/tools/env.sh && SB_CONF=/tmp/opencode/stg-go.conf bash deploy/boot-test.sh
+#   . /home/eric/www/tools/env.sh && SB_CONF=/tmp/opencode/stg-go.conf bash test/boot/boot-test.sh
 # SB_CONF is /etc/strategyboard.conf by default, which is the deployment path: leaving a staging config
 # there would make a dev run without SB_CONFIG read it instead of conf/strategyboard.conf.
 set -u
