@@ -41,7 +41,7 @@ import (
 	"gorm.io/gorm"
 
 	"strategyboard/internal/config"
-	"strategyboard/internal/db"
+	"strategyboard/src/db"
 	"strategyboard/internal/models"
 	"strategyboard/internal/queries"
 	"strategyboard/internal/robot"

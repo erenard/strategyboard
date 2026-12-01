@@ -22,7 +22,7 @@ import (
 	"strategyboard/internal/cache"
 	"strategyboard/internal/captcha"
 	"strategyboard/internal/config"
-	"strategyboard/internal/db"
+	"strategyboard/src/db"
 	"strategyboard/internal/mail"
 	"strategyboard/internal/queries"
 	"strategyboard/internal/robot"

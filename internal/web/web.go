@@ -25,7 +25,7 @@ import (
 	"strategyboard/internal/cache"
 	"strategyboard/internal/captcha"
 	"strategyboard/internal/config"
-	"strategyboard/internal/db"
+	"strategyboard/src/db"
 	"strategyboard/internal/i18n"
 	"strategyboard/internal/mail"
 	"strategyboard/internal/models"

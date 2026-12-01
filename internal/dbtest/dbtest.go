@@ -27,7 +27,7 @@ import (
 	"gorm.io/gorm"
 
 	"strategyboard/internal/config"
-	"strategyboard/internal/db"
+	"strategyboard/src/db"
 )
 
 //go:embed schema.sql
