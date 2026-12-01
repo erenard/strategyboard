@@ -18,8 +18,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // forumsPath is the module's route set for controllers.admin.AdminForums.
@@ -334,7 +334,7 @@ func TestAdminForumsSaveOfAnUnknownIdIsNotFound(t *testing.T) {
 
 // Forum.topics is @OneToMany(cascade = CascadeType.ALL), so removing homePage takes its two news topics
 // with them, and Topic.posts cascades further down to their posts. The legacy schema carries no
-// ON DELETE CASCADE, so internal/crud/store.go issues those DELETEs itself.
+// ON DELETE CASCADE, so src/crud/store.go issues those DELETEs itself.
 func TestAdminForumsDeleteOfAForumWithTopicsCascadesToTheTopicsAndTheirPosts(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()

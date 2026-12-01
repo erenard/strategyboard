@@ -1,5 +1,5 @@
 // The user model suite: test/UserModelTest.java. Every assertion goes through the finders the templates
-// read (internal/queries.Store) and through the delete path of admin/Users (internal/crud.Handler).
+// read (src/queries.Store) and through the delete path of admin/Users (src/crud.Handler).
 //
 // Java's entity methods are property paths on a managed row; Go has no entity layer, so the three places
 // where a Java null has no counterpart are pinned rather than reproduced:
@@ -26,11 +26,11 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/auth"
-	"strategyboard/internal/dbtest"
-	"strategyboard/internal/models"
-	"strategyboard/internal/queries"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/auth"
+	"strategyboard/test/go/dbtest"
+	"strategyboard/src/models"
+	"strategyboard/src/queries"
 )
 
 // seedUser and seedScenario name a fixture row by its alias in the data file, the way the Java suites do.

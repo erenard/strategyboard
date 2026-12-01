@@ -14,7 +14,7 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/internal/apptest"
+	"strategyboard/test/go/apptest"
 )
 
 const html5AnonymousNav = "<a class=\"navbar-item\" href=\"/login\">Login</a> <a class=\"navbar-item\" href=\"/signup\">Signup</a>"

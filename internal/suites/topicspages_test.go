@@ -46,9 +46,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
-	"strategyboard/internal/views"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
+	"strategyboard/src/views"
 )
 
 // ~~~~~~~~~~~~ show.html

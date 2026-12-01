@@ -9,7 +9,7 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/internal/apptest"
+	"strategyboard/test/go/apptest"
 )
 
 // contentType is what assertContentType("text/html", response) plus assertCharset(defaultWebEncoding)

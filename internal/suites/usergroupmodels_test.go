@@ -16,8 +16,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // groupPermissions is UserGroup.permissions: every grant of a group in insertion order, which is id order.

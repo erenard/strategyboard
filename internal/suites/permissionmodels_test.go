@@ -2,7 +2,7 @@
 //
 // models.forum.Permission.toString() reads the two relations ("group - accessLevel - category"), so Go's
 // row - which holds only the two foreign keys - cannot print that string. queries keeps the label on the
-// CRUD entity (internal/crud/entities.go's Entity.Label), and permissionLines joins the same names from
+// CRUD entity (src/crud/entities.go's Entity.Label), and permissionLines joins the same names from
 // UserGroup and Category, which is what the admin list and this suite assert.
 package suites_test
 
@@ -10,9 +10,9 @@ import (
 	"errors"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
-	"strategyboard/internal/queries"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
+	"strategyboard/src/queries"
 )
 
 // findPermission is Permission.findByUserGroupAndCategory(): the first row of the pair, or nil. Go's

@@ -1,7 +1,7 @@
 // The forum model suites: test/CategoryModelTest.java, test/ForumModelTest.java,
 // test/TopicModelTest.java and test/PostModelTest.java. They issue no request; every assertion goes
-// through the persistence layer the templates read (internal/queries) and through the delete path the
-// admin pages use (internal/crud.Handler.DeleteRow).
+// through the persistence layer the templates read (src/queries) and through the delete path the
+// admin pages use (src/crud.Handler.DeleteRow).
 package suites_test
 
 import (
@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
-	"strategyboard/internal/queries"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
+	"strategyboard/src/queries"
 )
 
 // ~~~~~~~~~~~~ Category (test/CategoryModelTest.java)

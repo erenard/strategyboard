@@ -4,7 +4,7 @@
 // Attachment declares post, message and user as optional @ManyToOne relations (so crud.relationField
 // offers "(None)"), then mimetype, description, downloads, filename (@Required), at (@As("yyyy-MM-dd")),
 // size and realfilename (@Required). The list rows and the breadcrumb print Attachment.toString(), which
-// concatenates mimetype, filename then the relations in the order user, post, message - internal/crud/
+// concatenates mimetype, filename then the relations in the order user, post, message - src/crud/
 // entities.go resolves the three foreign keys to their labels for that.
 //
 // Attachment has no Binary field, so CRUD.attachment always ends with notFound() and tags/crud/fileField
@@ -30,8 +30,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // attachmentsPath is the module's route set for controllers.admin.AdminAttachments.

@@ -23,9 +23,9 @@ import (
 	"fmt"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/i18n"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/i18n"
+	"strategyboard/src/models"
 )
 
 // quietPasswordHash is the md5 of "secret", the value the Java suite writes for the members it seeds.

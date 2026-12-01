@@ -10,7 +10,7 @@
 // type.getField(field).type for every field after the first, and models.forum.Category has no description,
 // so Play raised "Cannot get property 'type' on null object" and answered 500 (golden admin-categories-list
 // pins that page). Its markup was then produced by a direct render driven by TemplateStandIns, which
-// supplies the missing descriptor. internal/views/crud.templ keeps the same three columns and prints an
+// supplies the missing descriptor. src/views/crud.templ keeps the same three columns and prints an
 // empty cell for the missing description, so Go answers 200 and every case below is a real request: that
 // deviation is recorded in MIGRATION_PLAN.md.
 //
@@ -29,8 +29,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // ~~~~~~~~~~~~ admin/AdminForums/list.html

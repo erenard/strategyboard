@@ -8,7 +8,7 @@
 // test/data.yml provides groups 1..4: Admin (admin=true), Moderators, General and Anonymous (admin=false),
 // so a group created through the form takes id 5.
 //
-// Deleting a group the fixture users belong to is refused by User.group_id. internal/crud/store.go issues
+// Deleting a group the fixture users belong to is refused by User.group_id. src/crud/store.go issues
 // the DELETE on Permission first inside the same transaction, and the refusal rolls it back: Play's
 // transaction was rollback-only after the failed flush, so the permissions of group 1 survive here too.
 //
@@ -20,8 +20,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // userGroupsPath is the module's route set for controllers.admin.AdminUserGroups.
@@ -271,7 +271,7 @@ func TestAdminUserGroupsSaveOfAnUnknownIdIsNotFound(t *testing.T) {
 // ~~~~~~~~~~~~ delete (DELETE /admin/adminusergroups/{id})
 
 // models.forum.User.group is a @ManyToOne to this row, so the foreign key blocks the delete. The cascade
-// in internal/crud/store.go removes the permissions of the group first, and the refusal rolls them back.
+// in src/crud/store.go removes the permissions of the group first, and the refusal rolls them back.
 func TestAdminUserGroupsDeleteOfAGroupThatUsersBelongToIsRefusedAndRedirectsToTheShowPage(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()

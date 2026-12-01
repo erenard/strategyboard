@@ -36,11 +36,11 @@ import (
 	"com.openttd/util"
 	"gorm.io/gorm"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/i18n"
-	"strategyboard/internal/models"
-	"strategyboard/internal/queries"
-	"strategyboard/internal/views"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/i18n"
+	"strategyboard/src/models"
+	"strategyboard/src/queries"
+	"strategyboard/src/views"
 )
 
 // ~~~~~~~~~~~~ pluralize.html

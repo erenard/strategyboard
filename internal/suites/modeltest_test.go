@@ -1,8 +1,8 @@
 // The scaffolding of the ported model suites, the counterpart of test/BaseModelTest.java.
 //
 // The Java suites call the entity methods inside a JPA transaction; the Go rewrite has no entity layer,
-// so the same code paths are the ones the app really uses: internal/queries.Store for the finders and
-// counters a template reads, and internal/crud.Handler.DeleteRow for object._delete(). Two printing
+// so the same code paths are the ones the app really uses: src/queries.Store for the finders and
+// counters a template reads, and src/crud.Handler.DeleteRow for object._delete(). Two printing
 // differences follow from that:
 //
 //   - Play prints an entity as EntityName[id] through JPABase.toString(); Go's models print their label
@@ -29,10 +29,10 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/crud"
-	"strategyboard/internal/models"
-	"strategyboard/internal/queries"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/crud"
+	"strategyboard/src/models"
+	"strategyboard/src/queries"
 )
 
 // named is what the list helpers print: every model has a String() giving the label Play prints.
@@ -506,7 +506,7 @@ func groupIsAdmin(t *testing.T, db *gorm.DB, groupID int64) bool {
 // ~~~~~~~~~~~~ Permission rows (models/forum/Permission.java's toString())
 //
 // Java prints "group - accessLevel - category" by reading the two relations. Go's row holds only the
-// ids, so the label is joined here the way internal/crud/entities.go joins it for the admin list.
+// ids, so the label is joined here the way src/crud/entities.go joins it for the admin list.
 func permissionLines(t *testing.T, db *gorm.DB, rows []models.Permission) string {
 	t.Helper()
 	out := make([]string, 0, len(rows))

@@ -4,7 +4,7 @@
 // Java reached the template through play.mvc.Mailer, which derived the template name from the calling
 // method and rendered it with the locals of that call, and captured the built Email with
 // Mail.useMailSystem(new CapturingMailSystem()) because conf/application.conf sets mail.smtp=mock. Go has
-// no template for these two bodies: internal/mail writes them as format strings, byte for byte, and the
+// no template for these two bodies: src/mail writes them as format strings, byte for byte, and the
 // harness wires a mail.Mock in place of the SMTP transport (apptest.Harness.Mail). So the subject, the
 // recipient and the body are read from the captured Message instead of from an Email plus a second render
 // of the template, and the two agree on the uuid and the password they carry exactly as Java's did.
@@ -20,8 +20,8 @@ import (
 	"strings"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // welcomeBody is welcome.txt: the greeting, the absolute confirmation link, the closing line. The space

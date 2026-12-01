@@ -28,7 +28,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/internal/apptest"
+	"strategyboard/test/go/apptest"
 )
 
 const deletedFlash = "The topic has been deleted."

@@ -22,8 +22,8 @@ import (
 	"regexp"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/auth"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/auth"
 )
 
 // digestOf is MD5 over the exact bytes given, which is what both Java hashers do.

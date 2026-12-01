@@ -19,7 +19,7 @@ import (
 	"gorm.io/gorm"
 	gormlog "gorm.io/gorm/logger"
 
-	"strategyboard/internal/config"
+	"strategyboard/src/config"
 )
 
 // Open connects with the DSN from the configuration.

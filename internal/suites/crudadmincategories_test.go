@@ -13,7 +13,7 @@
 // app/views/admin/AdminCategories/list.html overrides the module's list template and asks
 // #{crud.table fields:['name', 'description', 'forums']}. models.forum.Category has no description, so
 // tags/crud/table.html reads type.getField('description').type on null and Play answered 500 - golden
-// admin-categories-list pins that page. internal/crud/entities.go keeps the same three columns and renders
+// admin-categories-list pins that page. src/crud/entities.go keeps the same three columns and renders
 // an empty description cell plus the forum names, so the redirect targets of its actions are readable
 // here; the deviation is recorded in MIGRATION_PLAN.md.
 //
@@ -25,8 +25,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // categoriesPath is the module's route set for controllers.admin.AdminCategories.
@@ -249,7 +249,7 @@ func TestAdminCategoriesSaveOfAnUnknownIdIsNotFound(t *testing.T) {
 // ~~~~~~~~~~~~ delete (DELETE /admin/admincategories/{id})
 
 // Every fixture forum points at a category, so Forum.category_id refuses the delete. The cascade in
-// internal/crud/store.go removes the forums inside the same transaction, and the refusal rolls them back:
+// src/crud/store.go removes the forums inside the same transaction, and the refusal rolls them back:
 // Play's transaction was rollback-only after the failed flush, and nothing survives either way.
 func TestAdminCategoriesDeleteOfACategoryThatHasForumsIsRefusedAndRedirectsToTheShowPage(t *testing.T) {
 	h := apptest.New(t)

@@ -35,8 +35,8 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // attachmentRow is Attachment.findById(id), failing when the row is missing.

@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 var thPattern = regexp.MustCompile(`<th[^>]*>([^<]*)</th>`)

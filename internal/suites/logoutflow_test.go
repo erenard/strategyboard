@@ -40,7 +40,7 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/internal/apptest"
+	"strategyboard/test/go/apptest"
 )
 
 const loggedOutFlash = "You've been logged out"

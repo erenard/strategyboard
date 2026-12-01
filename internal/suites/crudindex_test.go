@@ -6,14 +6,14 @@
 //     forbids because getControllerClass() is CRUD.class, and controllers.CRUD carries neither
 //     @With(Secure.class) nor @Check, and Profile is not inherited, so nothing runs first: an anonymous
 //     visitor gets 403 with no Location, no username in the session and no url flash. Go mounts that
-//     entry as an exempt legacy action (internal/webserver/server.go), which is what keeps the anonymous
+//     entry as an exempt legacy action (src/webserver/server.go), which is what keeps the anonymous
 //     answer 403 rather than a redirect to /login.
 //   - GET /admin/ and GET /admin reach index() through the module mount, where the guard does not fire
 //     and the type list renders; the mount is guarded by Secure, so an anonymous visitor gets the
 //     redirect to /login with the url kept in the flash.
 //
 // The module template is not Bulma: CRUD/layout.html never renders main.html, and its markup is written
-// by internal/views/crud.templ. Java's needles are the module's markup collapsed to one space per line
+// by src/views/crud.templ. Java's needles are the module's markup collapsed to one space per line
 // break, and apptest.AssertContains compares whitespace-stripped markup, so they port verbatim; the
 // templ output carries no gap where the module's HTML had an indented line, which strips to the same
 // string.
@@ -23,7 +23,7 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/internal/apptest"
+	"strategyboard/test/go/apptest"
 )
 
 const crudForbiddenTitle = "<title>Strategyboard - Forbidden</title>"

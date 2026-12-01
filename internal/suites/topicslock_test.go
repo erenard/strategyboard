@@ -42,7 +42,7 @@ import (
 	"strings"
 	"testing"
 
-	"strategyboard/internal/apptest"
+	"strategyboard/test/go/apptest"
 )
 
 const (

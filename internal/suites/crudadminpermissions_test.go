@@ -4,7 +4,7 @@
 // Permission has three fields, all @Required: category and group (@ManyToOne, so they are posted as
 // object.category.id and object.group.id) and accessLevel (Integer, crud_number). Its toString() is
 // "<group name> - <accessLevel> - <category name>", which is what the breadcrumb and the list rows print;
-// internal/crud/entities.go joins the two names resolved from the foreign keys.
+// src/crud/entities.go joins the two names resolved from the foreign keys.
 //
 // test/data.yml provides permissions 1..5: postMain (General 3 Main Category), moderateMain (Moderators 4
 // Main Category), postModerators (Moderators 3 Moderators Category), viewModerators (General 1 Moderators
@@ -21,8 +21,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // permissionsPath is the module's route set for controllers.admin.AdminPermissions.

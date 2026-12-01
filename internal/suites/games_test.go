@@ -16,8 +16,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // gameRow is BaseModelTest.game(): one Game row by id, nil when the table has none.

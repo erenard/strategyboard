@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 func TestABlankScoreHasNoPlayerNoPointsNoGameCountAndIndexZero(t *testing.T) {

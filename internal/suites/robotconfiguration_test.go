@@ -22,7 +22,7 @@ import (
 	"strings"
 	"testing"
 
-	"strategyboard/internal/robot"
+	"strategyboard/src/robot"
 )
 
 // configurationLines is Arrays.toString(RobotConfiguration.values()) in the Go shape: "port:scenarioId"

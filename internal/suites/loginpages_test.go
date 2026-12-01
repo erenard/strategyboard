@@ -19,7 +19,7 @@
 //
 // Two recorded deviations from the Java needles, both in the markup rather than the behaviour:
 //   - The checked attribute: Groovy escapes an attribute value it builds from an expression, so Play wrote
-//     checked=&quot;true&quot;. Go's rememberCheckbox writes checked="true" (see internal/views/login.templ).
+//     checked=&quot;true&quot;. Go's rememberCheckbox writes checked="true" (see src/views/login.templ).
 //   - The CSRF input: Play's #{authenticityToken /} names the field authenticityToken and writes a hex
 //     value; Go's middleware names it authenticity_token (auth.CSRFField) and writes gorilla's base64 token.
 //   - The session cookie: Play's PLAY_SESSION cookie is not reusable, so the rewrite names it after the
@@ -33,8 +33,8 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 const (

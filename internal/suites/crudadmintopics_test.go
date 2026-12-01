@@ -6,7 +6,7 @@
 // branch CRUD.create takes when validation passes with no bound value.
 //
 // The entity inherits play.db.jpa.Model.toString(), so the breadcrumb and the list rows print Topic[n];
-// internal/crud/entities.go reproduces that with keyedLabel("Topic"). test/data.yml provides topics 1..5
+// src/crud/entities.go reproduces that with keyedLabel("Topic"). test/data.yml provides topics 1..5
 // (t1, t2 locked, t3 hidden, news1, news2); a topic created through the form takes id 6.
 //
 // Every case fetches a page after LoginAdmin, because Secure.authenticate() leaves a "Welcome back Admin !"
@@ -17,8 +17,8 @@ import (
 	"net/http"
 	"testing"
 
-	"strategyboard/internal/apptest"
-	"strategyboard/internal/models"
+	"strategyboard/test/go/apptest"
+	"strategyboard/src/models"
 )
 
 // topicsPath is the module's route set for controllers.admin.AdminTopics.
@@ -257,7 +257,7 @@ func TestAdminTopicsSaveOfAnUnknownIdIsNotFound(t *testing.T) {
 // ~~~~~~~~~~~~ delete (DELETE /admin/admintopics/{id})
 
 // Topic.posts is @OneToMany(cascade = CascadeType.ALL), and the legacy schema has no ON DELETE CASCADE,
-// so internal/crud/store.go issues the DELETE on Post itself.
+// so src/crud/store.go issues the DELETE on Post itself.
 func TestAdminTopicsDeleteOfATopicCascadesOntoItsPosts(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()

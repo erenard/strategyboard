@@ -30,7 +30,7 @@ package suites_test
 import (
 	"testing"
 
-	"strategyboard/internal/apptest"
+	"strategyboard/test/go/apptest"
 )
 
 const exportPath = "/openttd.scores/exportAsCSV"
