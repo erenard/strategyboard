@@ -65,8 +65,9 @@ func (p *Properties) GetProperty(key string) string {
 //
 // Java reads the path relative to the repo root, because that is where Gradle
 // runs. `go test` runs with the tested package's own directory as the working
-// directory, so the candidates below walk up from src/go/admin and src/go/server
-// as well as from the repo root itself.
+// directory, so the candidates below walk up from src/openttd/admin and
+// src/openttd/server as well as from the repo root itself. The two live-server
+// suites chdir to the repo root (test/go/openttd/admin/main_test.go).
 func ReadSecrets() (*Properties, error) {
 	var candidates []string = []string{
 		"openttd/secrets.cfg",

@@ -20,9 +20,9 @@ gen:
 
 vet:
 	$(GO) vet ./...
-	cd src/go && $(GO) vet ./...
+	cd src/openttd && $(GO) vet ./...
 
-# Both modules. The vendored com.openttd library is nested (replace => ./src/go), so ./... from the root
+# Both modules. The vendored com.openttd library is nested (replace => ./src/openttd), so ./... from the root
 # does not reach it: running only one ladder silently drops the protocol test coverage.
 #
 # -p 1 keeps the package test binaries from running at the same time. internal/dbtest and internal/suites
@@ -31,7 +31,7 @@ vet:
 # the assertions pin.
 test:
 	$(GO) test -p 1 ./...
-	cd src/go && $(GO) test ./...
+	cd src/openttd && $(GO) test ./...
 
 # Static Linux binary: no cgo, no libc resolver, no build paths or debug info.
 build:
@@ -41,7 +41,7 @@ build:
 # make_tar.py moves the tar into ../../openttd/game, so that directory must exist first: without it
 # mv renames the tar *to* openttd/game and the gameserver finds no gamescript.
 gamescript:
-	. $(ENV) && mkdir -p openttd/game && cd src/squirrel && python3 make_tar.py
+	. $(ENV) && mkdir -p openttd/game && cd src/gamescript && python3 make_tar.py
 
 # The golden parity gate, against the staging binary and scratch database (www_staging): the oracle is the
 # committed test/golden/, captured from Play on 2026-11-29 before the retirement commit — see parity/README.md

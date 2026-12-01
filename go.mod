@@ -31,6 +31,6 @@ require (
 
 require com.openttd v0.0.0
 
-// The OpenTTD library is vendored in-tree (see src/go/UPSTREAM.md). It is its own module,
-// so ./... from here never enters it: the Makefile runs the ladder in src/go as well.
-replace com.openttd => ./src/go
+// The OpenTTD library is vendored in-tree (see src/openttd/UPSTREAM.md). It is its own module,
+// so ./... from here never enters it: the Makefile runs the ladder in src/openttd as well.
+replace com.openttd => ./src/openttd
