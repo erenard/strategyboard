@@ -11,6 +11,9 @@ beside the source they test, app-level suites and harnesses under `test/go/`, ga
 `test/{parity,nginx,boot,integration}`. The legacy Play Framework 1.7.1 app
 was retired here; `test/golden/` pins its final behaviour and `MIGRATION_PLAN.md`
 (`/home/eric/.opencode/plan/MIGRATION_PLAN.md`) records the plan and the accepted deviations.
+`ARCHITECTURE.md` (repo root) is the architecture overview — structure, components, data stores,
+integrations, deployment, security, glossary; read it before navigating the code, and update it as the
+code evolves.
 
 ## Setup (things that are gitignored but required)
 
@@ -40,7 +43,7 @@ was retired here; `test/golden/` pins its final behaviour and `MIGRATION_PLAN.md
 Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder is
 `make all` (gen vet test build) → `make staging` → `make nginx-test` → `make boot-test` → `make ladder`.
 
-- Dev launch: `SB_CONFIG=/home/eric/www/strategyboard/conf/strategyboard.conf bin/strategyboard --port 9001`.
+- Dev launch: `SB_CONFIG=conf/strategyboard.conf bin/strategyboard --port 9001`.
   **`SB_CONFIG` must be set**: without it `defaultConfPath()` uses `/etc/strategyboard.conf` when that
   file exists, so a deployment config left in `/etc/` silently points the dev server at the staging
   database and staging admin ports. `/etc/strategyboard.conf` is deliberately absent on this box.

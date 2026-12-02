@@ -8,6 +8,8 @@ One static binary (`src/cmd/strategyboard`): serves the app (Echo + GORM on Mari
 through the vendored `com.openttd` library (`src/openttd`, see `src/openttd/UPSTREAM.md`). The gamescript
 is `src/gamescript/`. One source root (`src/`), one test root (`test/`). The legacy Play
 Framework app was retired in the retirement commit; its behaviour is pinned by `test/golden/`.
+`ARCHITECTURE.md` describes the system — structure, components, data stores, integrations, deployment,
+glossary; `AGENTS.md` carries the operational rules.
 
 # Prerequisites
 
@@ -42,7 +44,7 @@ Then, from `strategyboard/`:
 
 There is no `make start` target — the dev server is the built binary itself:
 
-    SB_CONFIG=/home/eric/www/strategyboard/conf/strategyboard.conf bin/strategyboard --port 9001
+    SB_CONFIG=conf/strategyboard.conf bin/strategyboard --port 9001
 
 `SB_CONFIG` must be set for dev runs: without it the binary prefers `/etc/strategyboard.conf` when
 that file exists, so a deployment config left in `/etc/` silently points dev at the staging database.

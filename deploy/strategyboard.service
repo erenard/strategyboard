@@ -34,7 +34,7 @@ SyslogIdentifier=strategyboard
 # directory and any config path under /home/ vanish and every download 404s. ReadWritePaths= is not needed:
 # the binary never writes. Its only file reads are the config file and forum.attachments.path - the app has
 # no upload path (Play's Attachment rows are entity rows written by the admin CRUD), and
-# internal/controllers/attachments.go only opens files for download.
+# src/controllers/attachments.go only opens files for download.
 User=eric
 Group=eric
 ProtectSystem=strict
