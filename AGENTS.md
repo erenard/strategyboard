@@ -11,6 +11,9 @@ beside the source they test, app-level suites and harnesses under `test/go/`, ga
 `test/{parity,nginx,boot,integration}`. The legacy Play Framework 1.7.1 app
 was retired here; `test/golden/` pins its final behaviour and `MIGRATION_PLAN.md`
 (`/home/eric/.opencode/plan/MIGRATION_PLAN.md`) records the plan and the accepted deviations.
+`ARCHITECTURE.md` (repo root) is the architecture overview — structure, components, data stores,
+integrations, deployment, security, glossary; read it before navigating the code, and update it as the
+code evolves.
 
 ## Setup (things that are gitignored but required)
 

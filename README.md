@@ -8,6 +8,8 @@ One static binary (`src/cmd/strategyboard`): serves the app (Echo + GORM on Mari
 through the vendored `com.openttd` library (`src/openttd`, see `src/openttd/UPSTREAM.md`). The gamescript
 is `src/gamescript/`. One source root (`src/`), one test root (`test/`). The legacy Play
 Framework app was retired in the retirement commit; its behaviour is pinned by `test/golden/`.
+`ARCHITECTURE.md` describes the system — structure, components, data stores, integrations, deployment,
+glossary; `AGENTS.md` carries the operational rules.
 
 # Prerequisites
 
