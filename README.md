@@ -44,7 +44,9 @@ Then, from `strategyboard/`:
 
 There is no `make start` target — the dev server is the built binary itself:
 
-    SB_CONFIG=/home/eric/www/strategyboard/conf/strategyboard.conf bin/strategyboard --port 9001
+    SB_CONFIG=./conf/strategyboard.conf bin/strategyboard --port 9001
+
+Run it from `project_dir` (this repository's root); `./conf/strategyboard.conf` is relative to it.
 
 `SB_CONFIG` must be set for dev runs: without it the binary prefers `/etc/strategyboard.conf` when
 that file exists, so a deployment config left in `/etc/` silently points dev at the staging database.

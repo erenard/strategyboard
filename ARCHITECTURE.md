@@ -13,10 +13,11 @@ working in this repo are in `AGENTS.md`; this file describes *what the system is
 ## 1. Project Structure
 
 One source root (`src/`), one test root (`test/`). Unit tests sit in-package beside the source they
-test; app-level suites, harnesses and gate scripts live under `test/`.
+test; app-level suites, harnesses and gate scripts live under `test/`. Paths below are relative to
+`project_dir` — this repository's root, wherever it is checked out.
 
 ```
-strategyboard/
+project_dir/
 ├── src/                            # all application code, one Go module (`strategyboard`)
 │   ├── cmd/strategyboard/main.go   # entry point: config, MariaDB, routes, robot, signals, shutdown
 │   ├── webserver/                  # Echo route table mirroring conf/routes, static mounts, catch-all
@@ -368,7 +369,7 @@ process read-only over the filesystem except `/home/` reads.
 3. `cp conf/strategyboard.conf.example conf/strategyboard.conf` and fill the two secrets.
 4. Runtime dirs must exist: `/home/eric/www/upload` (and `/home/eric/www/upload/test` for
    `--framework-id test`).
-5. Dev launch: `SB_CONFIG=/home/eric/www/strategyboard/conf/strategyboard.conf bin/strategyboard --port 9001`
+5. Dev launch, from `project_dir`: `SB_CONFIG=./conf/strategyboard.conf bin/strategyboard --port 9001`
    (`SB_CONFIG` must be set, or `/etc/strategyboard.conf` wins when it exists).
 
 **Testing frameworks:** Go's `go test`. Layout: in-package unit tests (`src/auth`, `src/captcha`,
@@ -409,8 +410,8 @@ nested module needs its own vet/test run; `src/assets/public/` must stay beside 
 
 **Project Name:** StrategyBoard (www.strategyboard.net)
 
-**Repository URL:** `git@github.com:erenard/strategyboard.git` (local: `/home/eric/www/strategyboard`,
-branch `go-migration`)
+**Repository URL:** `git@github.com:erenard/strategyboard.git` (checked out at `project_dir`, branch
+`go-migration`)
 
 **Primary Contact/Team:** Éric Renard
 
