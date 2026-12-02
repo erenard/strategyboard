@@ -43,8 +43,7 @@ code evolves.
 Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder is
 `make all` (gen vet test build) → `make staging` → `make nginx-test` → `make boot-test` → `make ladder`.
 
-- Dev launch: `SB_CONFIG=./conf/strategyboard.conf bin/strategyboard --port 9001` (`project_dir` =
-  this repository's root; the path is relative to it).
+- Dev launch: `SB_CONFIG=conf/strategyboard.conf bin/strategyboard --port 9001`.
   **`SB_CONFIG` must be set**: without it `defaultConfPath()` uses `/etc/strategyboard.conf` when that
   file exists, so a deployment config left in `/etc/` silently points the dev server at the staging
   database and staging admin ports. `/etc/strategyboard.conf` is deliberately absent on this box.
