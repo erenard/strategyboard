@@ -1,7 +1,7 @@
 // Package crud is the Go replacement for the Play CRUD module mounted at /admin
-// (tools/play-1.7.1/modules/crud/app/controllers/CRUD.java). The seven admin controllers of the Java
-// app are bare "@CRUD.For(Entity)" subclasses, so the module supplied every action and every field:
-// the descriptors in entities.go are that reflection, written out.
+// (tools/play-1.7.1/modules/crud/app/controllers/CRUD.java). The two admin controllers that survive the
+// forum feature are bare "@CRUD.For(Entity)" subclasses, so the module supplied every action and every
+// field: the descriptors in entities.go are that reflection, written out.
 //
 // What the module does and what this does differently:
 //
@@ -16,9 +16,6 @@
 //	                                    Play 500s with NoSuchFieldException (golden admin-users-edit).
 //	                                    Go registers no /edit route, so the same path lands on
 //	                                    Attachment and answers 404.
-//	AdminCategories list.html         asks for 'description' and 'forums', neither of which Category
-//	                                    exposes: Play 500s (golden admin-categories-list). Go renders
-//	                                    an empty description cell and the forum list text.
 //	Binder + validation.valid()       explicit parsing of the posted object.* parameters, with the same
 //	                                    annotations the entities carry (@Required, @Email, @MaxSize).
 package crud
@@ -88,15 +85,12 @@ type Entity struct {
 	// form shows. Keyed by property name.
 	Defaults map[string]any
 	// Label builds the text the breadcrumb and the default table column print. Play calls toString() on
-	// the entity; rows that need a joined name (Attachment, Permission) resolve it here.
+	// the entity.
 	Label func(db *gorm.DB, row map[string]any) string
-	// LabelProperty is the property toString() reads (Category, Forum, User and UserGroup print name).
+	// LabelProperty is the property toString() reads (User and UserGroup print name).
 	// bind() re-computes the label from a posted value, because Play's breadcrumb prints toString() of
 	// the object Binder just mutated: a rejected save shows the name the form sent, not the stored one.
 	LabelProperty string
-	// Cells covers a list column the entity has no field for. Category asks for 'description' and
-	// 'forums', neither of which is a property.
-	Cells map[string]func(db *gorm.DB, row map[string]any) string
 }
 
 // Object is what show() and blank() render: the key, the text the breadcrumb prints, and the stored
@@ -544,9 +538,9 @@ func (h *Handler) bind(entity *Entity, object *Object, values Values) ([]views.C
 }
 
 // validate is validation.valid() plus the rejection Binder adds for a value it cannot parse. It reads the
-// bound object, not the form: on save() an unposted @Required property still holds the row's value, so
-// CrudAdminForumsTest's saveWithoutTheDisplayOrder passes validation, while on create() the same property
-// holds the entity's initializer (or null) and is reported.
+// bound object, not the form: on save() an unposted @Required property still holds the row's value, so a
+// save that posts no object.group.id passes validation, while on create() the same property holds the
+// entity's initializer (or null) and is reported.
 //
 // A posted value Binder could not turn into a number or a date is reported as validation.invalid and
 // leaves the property untouched, exactly as Binder.bind's failure does.
@@ -663,8 +657,9 @@ func ParseDate(raw string) (time.Time, error) {
 }
 
 // searchable returns the columns a search matches: the listed fields that are searchable, or every
-// searchable field when the list is empty (JPAModelLoader.getSearchQuery()). Only String properties
-// are searchable, so AdminTopics and AdminPermissions ignore a search entirely.
+// searchable field when the list is empty (JPAModelLoader.getSearchQuery()). Only String properties are
+// searchable, so adminusers matches email, passwordHash and name, and adminusergroups name and
+// description.
 func (e *Entity) searchable(fields []string) []string {
 	out := []string{}
 	for _, f := range e.Fields {

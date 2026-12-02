@@ -27,13 +27,11 @@ IGNORED = {"date", "server", "content-length", "transfer-encoding", "vary", "set
 # Recorded deviations: embedded assets have no file time, so no Last-Modified/ETag/Accept-Ranges, and Play
 # cached them with Cache-Control: no-cache. Go adds Cache-Control: no-cache to dynamic pages.
 KNOWN_HEADERS = {"etag", "last-modified", "cache-control", "accept-ranges", "allow"}
-# Recorded deviations: Play 500s where Go has no route or no file, and D-2's legacy GET mutations.
+# Recorded deviations: Play 500s where Go has no route or no file, and D-2's legacy GET mutations. The
+# forum captures (attachments, the (Un)lock GETs, the AdminCategories 500) went with the feature, so the
+# goldens that pinned them are gone.
 KNOWN_STATUS = {
     "admin-users-edit": (500, 404),
-    "admin-categories-list": (500, 200),
-    "attachments-logged": (500, 404),
-    "forum-lock-get": (403, 405),
-    "topic-lock-get": (403, 405),
     "openttd-start-get": (403, 405),
     "openttd-stop-get": (403, 405),
 }
@@ -78,13 +76,8 @@ def normalize(body):
     # login code Profile regenerates. Placeholder-compared, not value-compared.
     body = re.sub(r'/captcha\?id=[^"]*', "/captcha?id=UUID", body)
     body = re.sub(r"!login\s+[A-Za-z0-9]+", "!login CODE", body)
-    # D-2: the legacy (Un)lock and Start/Stop GET links become POST forms. Play's anchors are rewritten
-    # to Go's shape.
-    body = re.sub(
-        r'<a class="button is-danger" href="(/forums/\d+(?:/topics/\d+)?/lock)">\s*\(Un\)lock\s*</a>',
-        r'<form action="\1" method="POST" accept-charset="utf-8"><button class="button is-danger" type="submit">(Un)lock</button></form>',
-        body,
-    )
+    # D-2: the legacy Start/Stop GET links become POST forms. Play's anchors are rewritten to Go's
+    # shape. The forum (Un)lock anchors of the same rule went with the feature.
     body = re.sub(
         r'<a class="button" href="/openttd/(start|stop)/(\d+)">\s*(Start|Stop)\s*</a>',
         r'<form action="/openttd/\1/\2" method="POST" accept-charset="utf-8"><button class="button" type="submit">\3</button></form>',

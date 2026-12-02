@@ -1,4 +1,4 @@
-// The tags of app/views/tags/, one templ component each. Play resolves #{showPost post /} by name;
+// The tags of app/views/tags/, one templ component each. Play resolves #{showBestGames x /} by name;
 // Go calls the component directly, so the argument is a typed parameter instead of the _arg binding.
 //
 // Whitespace: templ drops the indentation of the template between elements, and Play's raw bytes carry
@@ -14,20 +14,6 @@ import (
 	"strategyboard/src/models"
 	"strategyboard/src/web"
 )
-
-// Attachments is #{attachments _arg /}: the box showNews and showPost render under the body. Play
-// renders it only when the list exists, so an empty list renders nothing. Each line is one raw string:
-// ": ", ", " and the final "." sit against the text Play glued them to, and templ drops a
-// whitespace-only gap between two elements, which would move them out to the tags instead.
-templ Attachments(items []models.Attachment) {
-	if len(items) > 0 {
-		<div class="box">
-			for _, item := range items {
-				@attachmentLine(item)
-			}
-		</div>
-	}
-}
 
 // IngameLogin is #{ingameLogin connectedUser /}: the !login command a player types in OpenTTD, or a
 // login link when nobody is connected.
@@ -122,7 +108,7 @@ templ ShowBestGames(rc *web.Ctx, rows []BestGameRow) {
 					<tr>
 						<td>
 							if row.Winner != nil {
-								<a href={ userHref(row.Winner.ID) }>@Text(row.Winner.Name)</a>
+								<a href={ userHref(row.Winner.Player.ID) }>@Text(row.Winner.Player.Name)</a>
 							} else {
 								Anonymous
 							}
@@ -140,21 +126,6 @@ templ ShowBestGames(rc *web.Ctx, rows []BestGameRow) {
 	</div>
 }
 
-// ShowNews is #{showNews topic.firstPost /}: the home-page news block. The date is written first and
-// app.css moves it to the right with .message-header .date { order: 1 }.
-templ ShowNews(row PostRow) {
-	<div class="message">
-		<div class="message-header">
-			<p class="date">@date(row.Post.PostedAt)</p>
-			<p>@Text(row.Post.Subject.String)</p>
-		</div>
-		<div class="message-body">
-			@nl2br(row.Post.Content)
-			@Attachments(row.Attachments)
-		</div>
-	</div>
-}
-
 // ShowOpenTTDStatus is #{showOpenTTDStatus _arg /}. The rows come from openTTDStatusRows: the
 // "&nbsp;" cells are literal and pinned by OpenttdPageTest.
 templ ShowOpenTTDStatus(status *ServerStatus) {
@@ -164,25 +135,6 @@ templ ShowOpenTTDStatus(status *ServerStatus) {
 				@openTTDStatusRows(status)
 			</tbody>
 		</table>
-	</div>
-}
-
-// ShowPost is #{showPost post /} and #{showPost arg:post, showTopic:true /}. The topic line is the
-// forum name and the first post's subject, the pair the recent-post list of a user page shows.
-templ ShowPost(row PostRow) {
-	<div class="message">
-		<div class="message-header">
-			<p class="date">@date(row.Post.PostedAt)</p>
-			<a href={ userHref(row.Poster.ID) }>@Text(row.Poster.Name)</a>
-			@plural(row.PosterPosts, "post")
-		</div>
-		<div class="message-body">
-			if row.ShowTopic {
-				Posted in <a href={ topicHref(row.TopicForumID, row.TopicID) }>@Text(row.TopicForumName) - @Text(row.TopicSubject)</a>
-			}
-			@nl2br(row.Post.Content)
-			@Attachments(row.Attachments)
-		</div>
 	</div>
 }
 

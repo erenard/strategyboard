@@ -28,75 +28,10 @@ type Page struct {
 	Body     templ.Component
 }
 
-// Poster is the name and id of a post's author, read by showPost, the forum lists and the mailboxes.
-type Poster struct {
-	ID   int64
-	Name string
-}
-
-// LastPost is forum.lastPost / topic.lastPost: the cell the forum and topic lists render.
-type LastPost struct {
-	PostedAt   time.Time
-	Poster     Poster
-	TopicID    int64
-	TopicPosts int64
-	ForumID    int64
-}
-
-// ForumRow is one row of the category table in forum.Forums.index().
-type ForumRow struct {
-	Forum         models.Forum
-	Posts         int64
-	Topics        int64
-	VisiblePosts  int64
-	VisibleTopics int64
-	LastPost      *LastPost
-	FullCounts    bool
-}
-
-// CategoryRow is #{list items:categories, as:'category'}: a category and its forums.
-type CategoryRow struct {
-	Category models.Category
-	Forums   []ForumRow
-}
-
-// TopicRow is one row of the topic table in forum.Forums.show(). The label is the first post's subject.
-type TopicRow struct {
-	Topic    models.Topic
-	Subject  string
-	Posts    int64
-	LastPost *LastPost
-}
-
-// PostRow is #{showPost post /}: a post, its author and its attachments.
-type PostRow struct {
-	Post   models.Post
-	Poster Poster
-	// PosterPosts is postedBy.postsCount, the number #{pluralize} prints next to the author's name.
-	PosterPosts int64
-	Attachments []models.Attachment
-	// Topic shows the "Posted in <forum> - <subject>" line, #{showPost arg:post, showTopic:true /}.
-	TopicForumID   int64
-	TopicForumName string
-	TopicID        int64
-	TopicSubject   string
-	ShowTopic      bool
-}
-
-// MessageRow is one row of inbox.html or outbox.html.
-type MessageRow struct {
-	Subject string
-	At      time.Time
-	From    Poster
-	To      Poster
-}
-
 // UserRow is one row of forum/Users/index.html.
 type UserRow struct {
-	User   models.User
-	Topics int64
-	Posts  int64
-	Games  int64
+	User  models.User
+	Games int64
 }
 
 // GameRow is one row of showRecentGames: a finished game with its scenario and winner.
@@ -106,11 +41,12 @@ type GameRow struct {
 	Winner   *models.PlayerScore
 }
 
-// BestGameRow is one row of showBestGames, which Play passes as [PlayedGame, Integer] pairs.
+// BestGameRow is one row of showBestGames, which Play passes as [PlayedGame, Integer] pairs. The winner
+// is PlayedGameScore.getWinner(game), whose player supplies the name and the /users/{id} link.
 type BestGameRow struct {
 	Game   models.PlayedGame
 	Score  int64
-	Winner *Poster
+	Winner *models.PlayerScore
 }
 
 // ServerStatus is models.openttd.OpenttdServer. A nil status renders the "Server is down :(" cell.
@@ -127,58 +63,11 @@ type ServerStatus struct {
 	Revision    string
 }
 
-// NewsData is Application.index().
-type NewsData struct {
+// HomeData is Application.index(): the last-month leaderboard beside the pagination block.
+type HomeData struct {
 	Ctx    *web.Ctx
 	Scores []models.PlayerScore
-	News   []PostRow
 	Page   int
-}
-
-// ForumsIndexData is forum.Forums.index().
-type ForumsIndexData struct {
-	Ctx        *web.Ctx
-	Categories []CategoryRow
-	Posts      int64
-	Topics     int64
-}
-
-// ForumShowData is forum.Forums.show().
-type ForumShowData struct {
-	Ctx          *web.Ctx
-	Forum        models.Forum
-	Posts        int64
-	Topics       int64
-	TopicsOnPage []TopicRow
-	Page         int
-}
-
-// TopicShowData is forum.Topics.show().
-type TopicShowData struct {
-	Ctx     *web.Ctx
-	Topic   models.Topic
-	Forum   models.Forum
-	Subject string
-	Posts   int64
-	Voices  int64
-	OnPage  []PostRow
-	Page    int
-}
-
-// TopicPostData is forum.Topics.post(): the new-topic form.
-type TopicPostData struct {
-	Ctx    *web.Ctx
-	Forum  models.Forum
-	Author string
-}
-
-// TopicReplyData is forum.Topics.reply().
-type TopicReplyData struct {
-	Ctx     *web.Ctx
-	Topic   models.Topic
-	Forum   models.Forum
-	Subject string
-	Author  string
 }
 
 // UsersIndexData is forum.Users.index().
@@ -194,10 +83,7 @@ type UserShowData struct {
 	Ctx         *web.Ctx
 	User        models.User
 	Games       int64
-	Posts       int64
-	Topics      int64
 	RecentGames []GameRow
-	RecentPosts []PostRow
 }
 
 // ProfileData is forum.Users.profile().
@@ -220,14 +106,6 @@ type ForgottenEmailData struct {
 // ForgottenPasswordData is forum.Users.forgottenPassword().
 type ForgottenPasswordData struct {
 	Ctx *web.Ctx
-}
-
-// MessagesData is forum.Messages.inbox() and outbox().
-type MessagesData struct {
-	Ctx      *web.Ctx
-	User     models.User
-	Messages []MessageRow
-	Outbox   bool
 }
 
 // OpenttdData is openttd.Openttd.index(). The five statuses and the five best-game lists are in the
@@ -263,17 +141,12 @@ func csrfField(ctx *web.Ctx) templ.Component {
 	})
 }
 
-// since is ${date.since()}, and date is ${date.format('MM/dd, yyyy hh:mma')}.
+// since is ${date.since()}.
 func since(ctx *web.Ctx, t time.Time) templ.Component {
 	return templ.Raw(i18n.Since(t, ctx.App.Now()))
 }
 
-func date(t time.Time) templ.Component { return templ.Raw(i18n.Date(t)) }
-
-func plural(size int64, word string) templ.Component { return templ.Raw(i18n.Plural(size, word)) }
-
 // navbarClass is Play's `class="navbar-item${request?.controller == 'X' ? ' is-active' : ”}"`.
-// Forums is highlighted for forum.Forums and forum.Topics, as main.html does.
 func navbarClass(ctx *web.Ctx, controllers ...string) string {
 	class := "navbar-item"
 	for _, c := range controllers {
@@ -284,33 +157,9 @@ func navbarClass(ctx *web.Ctx, controllers ...string) string {
 	return class
 }
 
-// newMessagesCount is connectedUser.newMessagesCount, which Play queried while rendering.
-func newMessagesCount(ctx *web.Ctx) int64 {
-	if ctx.Connected == nil {
-		return 0
-	}
-	n, err := ctx.Store.NewMessagesCount(ctx.Connected.ID)
-	if err != nil {
-		return 0
-	}
-	return n
-}
-
 // The hrefs below are the urls conf/routes reverse-routes to. Go has no reverse router: the table in
 // src/cmd/strategyboard is the single source, and these are the paths it answers.
 func userHref(id int64) string { return fmt.Sprintf("/users/%d", id) }
-
-func forumHref(id int64) string { return fmt.Sprintf("/forums/%d", id) }
-
-// topicHref is @{forum.Topics.show(forumId, topicId)}.
-func topicHref(forumID, topicID int64) string {
-	return fmt.Sprintf("/forums/%d/topics/%d", forumID, topicID)
-}
-
-// topicPageHref is @{forum.Topics.show(forumId, topicId, page)}, the "view" and "last page" links.
-func topicPageHref(forumID, topicID int64, page int) string {
-	return topicHref(forumID, topicID) + "?page=" + strconv.Itoa(page)
-}
 
 // scorePoints is ${score.points} of a PlayerScore. MySQL answers NULL when a score divides by a zero
 // presence ratio, and Play prints nothing for a null expression.
@@ -342,38 +191,12 @@ func openTTDStatusRows(status *ServerStatus) templ.Component {
 	return templ.Raw(rows)
 }
 
-// attachmentLine is one line of attachments.html. Play glues ": <description>", ", N downloads" and the
-// final "." to the text before them; templ drops a whitespace-only gap between two elements, so writing
-// the pieces as separate nodes would push each one onto the tag boundary instead. The newline the
-// template writes after each line is kept, and the parity comparator removes the whitespace runs that
-// touch a tag delimiter on both sides.
-func attachmentLine(item models.Attachment) templ.Component {
-	line := "<span class=\"icon\"><i class=\"fa-solid fa-file\"></i></span>\n"
-	line += "<a href=\"" + escape(fmt.Sprintf("/attachments/%d", item.ID)) + "\">" + escape(item.Filename) + "</a>"
-	if item.Description != "" {
-		line += ": " + escape(item.Description)
-	}
-	if item.Downloads != nil && *item.Downloads != 0 {
-		line += ", " + i18n.Plural(int64(*item.Downloads), "download")
-	}
-	line += ".\n<br/>"
-	return templ.Raw(line)
-}
-
 // scenarioCell is the scenario column of showRecentGames: the train icon, then the scenario name with
 // the space the template writes between them. templ drops that whitespace-only gap after an element, so
 // the space is part of the raw string.
 func scenarioCell(row GameRow) templ.Component {
 	return templ.Raw("<img src=\"" + escape(models.ScenarioID(row.Scenario.ID).TrainImage()) +
 		`" alt="scenarioTrain" align="middle" class="train_icon"> ` + escape(row.Scenario.Name))
-}
-
-// messagesSubtitle is the subtitle inbox.html and outbox.html set.
-func messagesSubtitle(outbox bool) string {
-	if outbox {
-		return "Outbox"
-	}
-	return "Inbox"
 }
 
 // scoreButtonClass is `class="button #{if period == 'last_month'} is-active#{/if}"` of

@@ -1,11 +1,12 @@
-// The CRUD module's markup, the counterpart of test/BaseCrudTest.java. The seven CrudAdmin*Test suites
-// assert the module's own templates ({module:crud}/app/views/CRUD/*.html and tags/crud/*.html), which
-// src/views/crud.templ reproduces: crudHeader, crudField, crudFlash, crudTable, crudPages. Those
-// needles were copied from Play's indented output after BaseForumViewTest.markup() collapsed each run of
-// whitespace to one space, so they carry a space at every tag boundary. templ writes no whitespace
-// between elements, so the literal needles go through AssertContains, which strips whitespace on both
-// sides, and a regex needle goes through AssertMatchesRaw with \s* where Java had a space: Markup keeps
-// the spaces inside text, and \s* absorbs the boundaries templ does not emit.
+// The CRUD module's markup, the counterpart of test/BaseCrudTest.java. The three CrudAdmin*Test suites
+// that survive the forum feature assert the module's own templates ({module:crud}/app/views/CRUD/*.html
+// and tags/crud/*.html), which src/views/crud.templ reproduces: crudHeader, crudField, crudFlash,
+// crudTable, crudPages. Those needles were copied from Play's indented output after
+// BaseForumViewTest.markup() collapsed each run of whitespace to one space, so they carry a space at
+// every tag boundary. templ writes no whitespace between elements, so the literal needles go through
+// AssertContains, which strips whitespace on both sides, and a regex needle goes through
+// AssertMatchesRaw with \s* where Java had a space: Markup keeps the spaces inside text, and \s* absorbs
+// the boundaries templ does not emit.
 package apptest
 
 import "fmt"
@@ -212,7 +213,7 @@ func (h *Harness) AssertCrudTextFieldError(body, field, value, message, help str
 }
 
 // AssertCrudTextFieldMatching is assertTextFieldMatching, for a value that cannot be pinned to a literal
-// (models.forum.User.uuid). Java's needle is applied to collapsed markup, so its tag-boundary spaces
+// (models.User.uuid). Java's needle is applied to collapsed markup, so its tag-boundary spaces
 // become \s*: templ emits none of them, and the spaces inside the field's text stay single.
 func (h *Harness) AssertCrudTextFieldMatching(body, field, valueRegex, help string) {
 	h.t.Helper()
@@ -305,16 +306,6 @@ func selectedAttr(selected bool) string {
 	return ""
 }
 
-// AssertCrudUnknownField is assertUnknownField: crud.form renders no label and no input for a field whose
-// ObjectField.type is "unknown" (a @OneToMany collection).
-func (h *Harness) AssertCrudUnknownField(body, field string) {
-	h.t.Helper()
-	h.AssertContains(`<div class="crudField crud_unknown"> `+crudHelpSpan("")+` </div>`, body)
-	h.AssertNotContains(`<label for="object_`+field+`">`, body)
-	h.AssertNotContains(`name="object.`+field+`"`, body)
-	h.AssertNotContains(`name="object.`+field+`.id"`, body)
-}
-
 // AssertCrudRelationField is assertRelationField: the placeholder option then one option per row of the
 // related table given as id, label, id, label... selectedId gets selected="true".
 //
@@ -370,72 +361,10 @@ func (h *Harness) AssertCrudSortedDescColumn(body, controllerPath, typeName stri
 	h.AssertContains(`<th> <a class="crudSortedDesc" href="`+controllerPath+`?order=ASC"> `+typeName+` </a> </th>`, body)
 }
 
-// AssertCrudNameAndDescriptionTableHead is assertNameAndDescriptionTableHead: the two columns
-// app/views/admin/AdminForums/list.html passes to #{crud.table fields:['name', 'description']}. Neither
-// is sorted by default, so both links carry class="" and ask for orderBy plus order=ASC.
-func (h *Harness) AssertCrudNameAndDescriptionTableHead(body, controllerPath string) {
-	h.t.Helper()
-	h.AssertContains(`<thead> <tr> <th> <a class="" href="`+controllerPath+`?orderBy=name&order=ASC"> name </a> </th> `+
-		`<th> <a class="" href="`+controllerPath+`?orderBy=description&order=ASC"> description </a> </th> </tr> </thead>`, body)
-}
-
-// AssertCrudNameSortedTableHead is assertNameSortedTableHead: the same head once orderBy=name is given,
-// with the search kept in the links. keywords is "" when no search is active.
-//
-// tags/crud/table.html adds search before orderBy, which is the order Go writes. Play's reverse routing
-// iterates its argument map, so the rendered links came out orderBy-first; only the parameter set carries
-// meaning, and the difference is recorded in MIGRATION_PLAN.md.
-func (h *Harness) AssertCrudNameSortedTableHead(body, controllerPath, keywords string) {
-	h.t.Helper()
-	search := ""
-	if keywords != "" {
-		search = "search=" + keywords + "&"
-	}
-	h.AssertContains(`<thead> <tr> <th> <a class="crudSortedDesc" href="`+controllerPath+`?`+search+
-		`orderBy=name&order=ASC"> name </a> </th> <th> <a class="" href="`+controllerPath+`?`+search+
-		`orderBy=description&order=ASC"> description </a> </th> </tr> </thead>`, body)
-}
-
 // AssertCrudListRow is assertListRow: one row of the default single-column table.
 func (h *Harness) AssertCrudListRow(body, oddEven, href, label string) {
 	h.t.Helper()
 	h.AssertContains(`<tr class="`+oddEven+`"> <td> <a href="`+href+`">`+label+`</a> </td> </tr>`, body)
-}
-
-// AssertCrudForumListRow is assertForumListRow: the AdminForums list template prints the name link then
-// the description cell.
-func (h *Harness) AssertCrudForumListRow(body, oddEven, href, name, description string) {
-	h.t.Helper()
-	h.AssertContains(`<tr class="`+oddEven+`"> <td> <a href="`+href+`">`+name+`</a> </td> <td> `+description+` </td> </tr>`, body)
-}
-
-// AssertCrudCategoryTableHead is the three-column head app/views/admin/AdminCategories/list.html passes
-// to #{crud.table fields:['name', 'description', 'forums']}. Neither Play nor Go sorts it by default, so
-// every link carries class="" and asks for orderBy plus order=ASC. keywords keeps the search in the
-// links when one is active, and sorted marks the name column as the sorted one (orderBy=name, order=DESC),
-// whose link then asks for ASC.
-func (h *Harness) AssertCrudCategoryTableHead(body, controllerPath, keywords string, sorted bool) {
-	h.t.Helper()
-	search := ""
-	if keywords != "" {
-		search = "search=" + keywords + "&"
-	}
-	nameClass := ""
-	if sorted {
-		nameClass = "crudSortedDesc"
-	}
-	h.AssertContains(`<thead> <tr> <th> <a class="`+nameClass+`" href="`+controllerPath+`?`+search+
-		`orderBy=name&order=ASC"> name </a> </th> <th> <a class="" href="`+controllerPath+`?`+search+
-		`orderBy=description&order=ASC"> description </a> </th> <th> <a class="" href="`+controllerPath+`?`+search+
-		`orderBy=forums&order=ASC"> forums </a> </th> </tr> </thead>`, body)
-}
-
-// AssertCrudCategoryListRow is one row of that table: the name link, then the description cell, then the
-// forums cell. An empty value renders as an empty <td>, which the collapsed markup prints as "<td> </td>".
-func (h *Harness) AssertCrudCategoryListRow(body, oddEven, href, name, description, forums string) {
-	h.t.Helper()
-	h.AssertContains(`<tr class="`+oddEven+`"> <td> <a href="`+href+`">`+name+`</a> </td> <td> `+description+
-		` </td> <td> `+forums+` </td> </tr>`, body)
 }
 
 // AssertCrudRowCount is assertRowCount: #{crud.list.size} under the table.

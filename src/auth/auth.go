@@ -8,8 +8,8 @@
 // The anonymous bootstrap is kept because it is load-bearing: Profile.checkAccess() puts the
 // anonymous.email address into the session for a GET whose @Check asks only Profile.VIEWER, and
 // Profile.Security.check("") then resolves it with User.findByEmail(""). With the production value of
-// anonymous.email (empty) that resolves to User id 1, the Anonymous row, which is why /forums answers
-// 200 while /forums/1 answers 403 instead of showing the login page.
+// anonymous.email (empty) that resolves to User id 1, the Anonymous row, which is why /users and /scores
+// answer 200 instead of showing the login page.
 package auth
 
 import (
@@ -49,12 +49,11 @@ func init() {
 }
 
 // Profiles, from controllers.Profile. LOGGED is the empty string, so a check with no profile asks only
-// whether somebody is logged in.
+// whether somebody is logged in. replyer and poster went with the forum feature: they graded a Permission
+// row on a category, and no surviving route asks for them.
 const (
 	ProfileViewer        = "anonymous"
 	ProfileLogged        = ""
-	ProfileReplyer       = "replyer"
-	ProfilePoster        = "poster"
 	ProfileModerator     = "moderator"
 	ProfileAdministrator = "administrator"
 )

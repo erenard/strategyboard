@@ -46,7 +46,8 @@ const (
 	ResultForbidden
 	// ResultNotFound is Play's notFoundIfNull: the 404 page.
 	ResultNotFound
-	// ResultBinary streams a file (an attachment download, the captcha image).
+	// ResultBinary streams bytes (the captcha image). Play's renderBinary() sent
+	// Content-Disposition: inline; the attachment download that overwrote it went with the forum feature.
 	ResultBinary
 )
 
@@ -63,8 +64,6 @@ type Result struct {
 	Message string
 	// Err is what the 500 page prints.
 	Err error
-	// Filename sets Content-Disposition on ResultBinary.
-	Filename string
 }
 
 func (r *Result) Error() string {
@@ -107,12 +106,6 @@ func NotFound(msg string) *Result {
 // Binary streams bytes with a mimetype (Play's renderBinary).
 func Binary(body []byte, contentType string) *Result {
 	return &Result{Kind: ResultBinary, Status: 200, Body: body, ContentType: contentType}
-}
-
-// File streams a file as an attachment download: Content-Type from the row's mimetype and
-// Content-Disposition: attachment;filename=..., which forum.Attachments.download() sets.
-func File(body []byte, contentType, filename string) *Result {
-	return &Result{Kind: ResultBinary, Status: 200, Body: body, ContentType: contentType, Filename: filename}
 }
 
 // Pages renders the three pages no action produces itself. It is an interface so src/web does not
@@ -187,36 +180,24 @@ type Ctx struct {
 	// Connected is Application.connectedUser(): nil for the anonymous row.
 	Connected *models.User
 
-	// PageSize is forum.pageSize, the renderArg every paginated template reads.
+	// PageSize is app.pageSize, the renderArg every paginated template reads.
 	PageSize int
 
 	// CSRFToken is what every POST form must carry as a hidden input.
 	CSRFToken string
 
-	// ForumID is the route's forumId argument, which Profile.Security.check() resolves to the
-	// category the permission lookup uses. -1 when the route has none, which triggers Play's
-	// Category id 2 fallback.
-	ForumID int64
-
-	// Controller is the Play controller name the navbar highlights ("Application", "forum.Forums", ...).
+	// Controller is the Play controller name the navbar highlights ("Application", "forum.Users", ...).
 	Controller string
 
 	// errors is play.data.validation.Validation.current(): the rejections the previous request kept,
 	// then this request's annotation checks, then the handler's validation.addError calls, in order.
 	// #{ifError 'name'} and #{error 'name' /} read it.
 	errors validation.Errors
-
-	// accessLevel is renderArgs.accessLevel, set by Profile.Security.check() on the request that ran a
-	// check: the Permission row's level, or Permission.administrate for an admin group.
-	accessLevel int
 }
 
 // Rejection is one validation error: the field name, the message key, and the check's variables. It is
 // play.data.validation.Error, aliased for the callers that read a request's error list.
 type Rejection = validation.Error
-
-// AccessLevel is Application.accessLevel().
-func (c *Ctx) AccessLevel() int { return c.accessLevel }
 
 // Page is Play's `page == null ? 1 : page`, read from the query string.
 func (c *Ctx) Page() int {
@@ -253,7 +234,7 @@ func (c *Ctx) Param(name string) string {
 
 // RouteArg reads one action parameter. Play merges request.routeArgs into Scope.Params before binding
 // (ActionInvoker.java:117), so a parameter the route does not supply is still bound from the query
-// string — which is how the legacy catch-all reaches /forum.forums/show?forumId=1.
+// string — which is how the legacy catch-all reaches /forum.users/show?id=3.
 func (c *Ctx) RouteArg(name string) string {
 	if v := c.Param(name); v != "" {
 		return v
@@ -379,8 +360,8 @@ func (c *Ctx) Equals(field, value, otherName, otherValue string) validation.Resu
 func (c *Ctx) Rejections() []Rejection { return c.errors.All() }
 
 // HasProfile is the #{secure.check 'profile'} tag: controllers.Secure.Security.check(profile) again for
-// this request. It never raises: Play's check() wraps the lookup in a try, and the forum row was already
-// resolved by the guard, so a template check only answers true or false.
+// this request. It never raises: Play's check() wraps the lookup in a try, so a template check only
+// answers true or false.
 func (c *Ctx) HasProfile(profile string) bool {
 	return c.appCheck(profile) == nil
 }
@@ -391,13 +372,17 @@ func (c *Ctx) NotProfile(profile string) bool { return !c.HasProfile(profile) }
 // IsConnected is the #{secure.isConnected} tag: Profile.Security.isConnected().
 func (c *Ctx) IsConnected() bool { return c.Connected != nil }
 
-// appCheck is Profile.Security.Security.check(profile). It answers nil when the profile is granted, and
-// the outcome Play raises when it is not: forbidden() for a missing grant, notFound() when the forumId
-// route argument names no forum — Play calls notFoundIfNull(forum) inside the check, and ActionInvoker
-// applies the Result thrown by a @Before interceptor, so /forums/999 is the 404 page, not the 403 one.
+// appCheck is Profile.Security.Security.check(profile), collapsed with the forum feature: the Permission
+// rows that graded a request by category are gone, so a profile is granted by who the visitor is.
 //
-// A template that reads this through HasProfile sees false for the missing forum: the action of a page
-// with a forumId looks the row up itself and answers 404 before anything renders.
+//   - nobody resolved -> 403. Secure.checkAccess() sends an empty session to the login page before this
+//     runs, so the case is a session whose address no longer has a row.
+//   - LOGGED -> granted: it asks only whether an address resolves. The anonymous bootstrap resolves the
+//     Anonymous row, which is why a VIEWER page still renders for an anonymous visitor.
+//   - a UserGroup with admin = true -> granted to every profile, as Play's check() short-circuited on it.
+//   - moderator and administrator otherwise -> 403. The dump's Moderators group holds no Permission row,
+//     so those two were already refused in production; only the fixtures gave them a level.
+//   - viewer -> granted to any resolved address, anonymous included.
 func (c *Ctx) appCheck(profile string) *Result {
 	if c.User == nil {
 		// LOGGED asks only whether the address resolves; nothing resolves when nobody is logged.
@@ -408,46 +393,13 @@ func (c *Ctx) appCheck(profile string) *Result {
 	}
 	if c.User.GroupID != 0 {
 		if group := c.group(); group != nil && group.Admin {
-			c.accessLevel = models.AccessAdministrate
 			return nil
 		}
 	}
-	if profile == auth.ProfileAdministrator {
-		return Forbidden("Forbidden")
-	}
-	level, outcome := c.permissionLevel()
-	if outcome != nil {
-		return outcome
-	}
-	if level < requiredLevel(profile) {
+	if profile == auth.ProfileModerator || profile == auth.ProfileAdministrator {
 		return Forbidden("Forbidden")
 	}
 	return nil
-}
-
-// permissionLevel is the accessLevel of the Permission row for this request's category: forumId's
-// forum category, or Play's hardcoded Category id 2 fallback.
-func (c *Ctx) permissionLevel() (int, *Result) {
-	if c.User == nil {
-		return 0, Forbidden("Forbidden")
-	}
-	categoryID := int64(2)
-	if c.ForumID > 0 {
-		forum, err := c.Store.ForumByID(c.ForumID)
-		if errors.Is(err, queries.ErrNotFound) || forum == nil {
-			return 0, NotFound("controllers: no forum " + strconv.FormatInt(c.ForumID, 10))
-		}
-		if err != nil {
-			return 0, Forbidden("Forbidden")
-		}
-		categoryID = forum.CategoryID
-	}
-	permission, err := c.Store.PermissionFor(c.User.GroupID, categoryID)
-	if err != nil || permission == nil {
-		return 0, nil
-	}
-	c.accessLevel = permission.AccessLevel
-	return permission.AccessLevel, nil
 }
 
 func (c *Ctx) group() *models.UserGroup {
@@ -459,22 +411,6 @@ func (c *Ctx) group() *models.UserGroup {
 		return nil
 	}
 	return group
-}
-
-// requiredLevel is the Permission constant Profile.Security.check() compares against.
-func requiredLevel(profile string) int {
-	switch profile {
-	case auth.ProfileViewer:
-		return models.AccessView
-	case auth.ProfileReplyer:
-		return models.AccessReply
-	case auth.ProfilePoster:
-		return models.AccessPost
-	case auth.ProfileModerator:
-		return models.AccessModerate
-	default:
-		return models.AccessAdministrate
-	}
 }
 
 // Action is one route: the profiles its @Check annotation asked for, whether the access interceptor is
@@ -505,7 +441,7 @@ func (a *App) HandlerFunc(act Action) echo.HandlerFunc {
 
 		if !act.Exempt {
 			// Profile.checkAccess(): a GET whose @Check asks only VIEWER gets the anonymous address,
-			// which is what turns /forums into 200 and /forums/1 into 403 instead of a login page.
+			// which is what turns /users and /scores into 200 instead of a redirect to the login page.
 			if !auth.HasUsername(ctx.Session) && e.Request().Method == http.MethodGet && asksViewer(act.Profiles) {
 				auth.SetUsername(ctx.Session, a.Config.AnonymousEmail)
 				// The lookup runs after the address is in the session, which is how Profile.Security.check()
@@ -550,7 +486,6 @@ func (a *App) HandlerFunc(act Action) echo.HandlerFunc {
 func (a *App) newCtx(e echo.Context, controller string) *Ctx {
 	ctx := a.NewCtxFor(e.Request(), controller)
 	ctx.Echo = e
-	ctx.ForumID = forumIDFrom(e)
 	ctx.CSRFToken = a.Auth.Token(e.Request())
 	return ctx
 }
@@ -565,18 +500,16 @@ func (a *App) NewCtxFor(r *http.Request, controller string) *Ctx {
 		session = &gsessions.Session{Options: &gsessions.Options{}, Values: map[any]any{}}
 	}
 	ctx := &Ctx{
-		App:         a,
-		Store:       a.Store,
-		Request:     r,
-		Session:     session,
-		Flash:       flashFrom(session),
-		FlashNow:    map[string]string{},
-		PageSize:    a.Config.PageSize,
-		CSRFToken:   a.Auth.Token(r),
-		ForumID:     -1,
-		Controller:  controller,
-		errors:      validation.Restored(errorsFrom(session)),
-		accessLevel: 0,
+		App:        a,
+		Store:      a.Store,
+		Request:    r,
+		Session:    session,
+		Flash:      flashFrom(session),
+		FlashNow:   map[string]string{},
+		PageSize:   a.Config.PageSize,
+		CSRFToken:  a.Auth.Token(r),
+		Controller: controller,
+		errors:     validation.Restored(errorsFrom(session)),
 	}
 	ctx.User = a.userByEmail(auth.Username(session))
 	ctx.Connected = a.connectedUser(ctx)
@@ -584,8 +517,7 @@ func (a *App) NewCtxFor(r *http.Request, controller string) *Ctx {
 }
 
 // checkProfiles runs Secure.checkAccess's per-profile loop. Profile.Security.check() resolves the
-// address with User.findByEmail and fails closed when the lookup itself fails; a forumId route argument
-// naming no forum raises notFoundIfNull from inside the check, which Play applies as the 404 page.
+// address with User.findByEmail and fails closed when the lookup itself fails.
 func (a *App) checkProfiles(ctx *Ctx, profiles []string) *Result {
 	if len(profiles) == 0 {
 		// @Check(LOGGED)
@@ -718,21 +650,6 @@ func errorsFrom(session *gsessions.Session) []Rejection {
 	return out
 }
 
-// forumIDFrom reads the route's forumId argument. Play reads request.routeArgs.get("forumId"), which is
-// absent on routes without one; the legacy catch-all supplies it from the query string instead, because
-// routeArgs are merged into params before binding.
-func forumIDFrom(c echo.Context) int64 {
-	v := c.Param("forumId")
-	if v == "" {
-		v = c.QueryParam("forumId")
-	}
-	n, err := strconv.ParseInt(v, 10, 64)
-	if err != nil || n < 1 {
-		return -1
-	}
-	return n
-}
-
 // apply writes the outcome. It is PlayHandler's job: status, headers, body.
 func (a *App) apply(c echo.Context, ctx *Ctx, res *Result) error {
 	switch res.Kind {
@@ -755,13 +672,9 @@ func (a *App) apply(c echo.Context, ctx *Ctx, res *Result) error {
 	case ResultBinary:
 		a.saveSession(c, ctx)
 		c.Response().Header().Set("Content-Type", res.ContentType)
-		// Play's renderBinary() always sent Content-Disposition: inline; an attachment download
-		// overwrites it with its own filename.
-		if res.Filename != "" {
-			c.Response().Header().Set("Content-Disposition", "attachment;filename="+res.Filename)
-		} else {
-			c.Response().Header().Set("Content-Disposition", "inline")
-		}
+		// Play's renderBinary() always sent Content-Disposition: inline. The attachment download that
+		// overwrote it with its own filename went with the forum feature.
+		c.Response().Header().Set("Content-Disposition", "inline")
 		c.Response().WriteHeader(res.Status)
 		_, err := c.Response().Write(res.Body)
 		return err

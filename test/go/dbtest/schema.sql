@@ -1,7 +1,13 @@
 -- schema.sql is the schema of the production dump, without its rows: the ported suites rebuild the
 -- tables of a scratch database in milliseconds and load their own fixtures, so a fresh clone runs
 -- them with no dump and no Play. Names, bit(1) columns, camelCase fields and the FK names Play's
--- Hibernate generated are kept verbatim - the GORM tags in internal/models address them.
+-- Hibernate generated are kept verbatim - the GORM tags in src/models address them.
+--
+-- The forum tables (Attachment, Category, Forum, Message, Permission, Post, Topic) stay even though no
+-- Go struct maps them any more: production keeps them with their rows, and the two behaviours the CRUD
+-- suites pin depend on them - src/crud/store.go's DELETE FROM Permission for a UserGroup, and the
+-- legacy foreign keys that refuse deleting a User. The fixtures load no rows into them; a suite that
+-- needs a legacy row inserts it with raw SQL.
 --
 -- Extracted from mysql_dump-www-2026-11-22-17h57.sql. The AUTO_INCREMENT=<n> table options are
 -- dropped: Fixtures.deleteDatabase() recreates the tables, so the next insert is always id 1 and

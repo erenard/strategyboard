@@ -2,7 +2,7 @@
 
 // templ: version: v0.3.1118
 
-// The pages of Application and Html5: the home page news, and the three HTML5 demos.
+// The pages of Application and Html5: the home page leaderboard, and the three HTML5 demos.
 
 package views
 
@@ -15,9 +15,9 @@ import (
 	"strategyboard/src/web"
 )
 
-// NewsData is Application.index(). #{pagination page:page ?: 1, size:10 /} hardcodes 10, not the number
-// of news topics, so with crud.pageSize (30) it never renders a nav — Play's behaviour, kept.
-func NewsPage(p NewsData) templ.Component {
+// HomePage is Application.index(). #{pagination page:page ?: 1, size:10 /} hardcodes 10, so with the
+// configured app.pageSize (10) it never renders a nav — Play's behaviour, kept.
+func HomePage(p HomeData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -34,7 +34,7 @@ func NewsPage(p NewsData) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = Layout(Page{Ctx: p.Ctx, Title: "News", Body: NewsBody(p)}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = Layout(Page{Ctx: p.Ctx, Title: "News", Body: HomeBody(p)}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -42,7 +42,9 @@ func NewsPage(p NewsData) templ.Component {
 	})
 }
 
-func NewsBody(p NewsData) templ.Component {
+// HomeBody is the home page: the news column of index.html read the topics of the Home Page forum and is
+// gone with the forum feature, so only the leaderboard column and the pagination block remain.
+func HomeBody(p HomeData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -73,17 +75,7 @@ func NewsBody(p NewsData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div><div class=\"column is-full-mobile is-two-thirds-tablet is-three-quarters-desktop\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		for _, row := range p.News {
-			templ_7745c5c3_Err = ShowNews(row).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -143,7 +135,7 @@ func Html5IndexBody() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"notification is-info\">You need a <a href=\"http://en.wikipedia.org/wiki/WebGL#Implementation\">recent browser</a> to visualize these pages, as well as up-to-date video drivers.<br>Google Chrome shows the best performances.</div><div class=\"media\"><div class=\"media-left\"><a href=\"/html5/life\"><img src=\"/public/html5/life.png\" alt=\"canvas\" width=\"133\" height=\"100\"></a></div><div class=\"media-content\"><h3>Game of life</h3>A conway's game of life using HTML5 canvas and javascript.</div></div><div class=\"media\"><div class=\"media-left\"><a href=\"/html5/mandelbrot\"><img src=\"/public/html5/mandelbrot.png\" alt=\"webgl\" width=\"133\" height=\"100\"></a></div><div class=\"media-content\"><h3>Mandelbrot fractal</h3>A mandelbrot fractal rendering using WebGL's pixel shader. <a href=\"https://www.google.com/chrome\">Google Chrome</a> is strongly recommended.</div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<div class=\"notification is-info\">You need a <a href=\"http://en.wikipedia.org/wiki/WebGL#Implementation\">recent browser</a> to visualize these pages, as well as up-to-date video drivers.<br>Google Chrome shows the best performances.</div><div class=\"media\"><div class=\"media-left\"><a href=\"/html5/life\"><img src=\"/public/html5/life.png\" alt=\"canvas\" width=\"133\" height=\"100\"></a></div><div class=\"media-content\"><h3>Game of life</h3>A conway's game of life using HTML5 canvas and javascript.</div></div><div class=\"media\"><div class=\"media-left\"><a href=\"/html5/mandelbrot\"><img src=\"/public/html5/mandelbrot.png\" alt=\"webgl\" width=\"133\" height=\"100\"></a></div><div class=\"media-content\"><h3>Mandelbrot fractal</h3>A mandelbrot fractal rendering using WebGL's pixel shader. <a href=\"https://www.google.com/chrome\">Google Chrome</a> is strongly recommended.</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -200,7 +192,7 @@ func Html5LifeBody() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<style type=\"text/css\">\n.container-fullscreen { flex: 1; padding-bottom: 15px; display: flex; }\n#lifeJs { width: 100%; flex: 1; border: none; }\n</style><div class=\"container-fullscreen\"><iframe id=\"lifeJs\" src=\"https://erenard.github.io/life.js\"></iframe></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<style type=\"text/css\">\n.container-fullscreen { flex: 1; padding-bottom: 15px; display: flex; }\n#lifeJs { width: 100%; flex: 1; border: none; }\n</style><div class=\"container-fullscreen\"><iframe id=\"lifeJs\" src=\"https://erenard.github.io/life.js\"></iframe></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -256,7 +248,7 @@ func Html5MandelbrotBody() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<style type=\"text/css\">\n.container-fullscreen { flex: 1; padding-bottom: 15px; display: flex; }\n#mandelbrot { width: 100%; flex: 1; border: none; }\n</style><div class=\"container-fullscreen\"><iframe id=\"mandelbrot\" src=\"https://erenard.github.io/mandelbrot\"></iframe></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<style type=\"text/css\">\n.container-fullscreen { flex: 1; padding-bottom: 15px; display: flex; }\n#mandelbrot { width: 100%; flex: 1; border: none; }\n</style><div class=\"container-fullscreen\"><iframe id=\"mandelbrot\" src=\"https://erenard.github.io/mandelbrot\"></iframe></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

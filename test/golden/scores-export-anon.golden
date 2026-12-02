@@ -1,12 +1,11 @@
 status: 200
 HTTP/1.1 200 OK
-Content-Type: text/html; charset=utf-8
-Date: Sun, 29 Nov 2026 05:34:33 GMT
-Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:33 GMT; Path=/
-Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:33 GMT; Path=/
-Set-Cookie: PLAY_SESSION=c90826adab099fecb7c8a42993c3008824204fff-username=; Path=/
 Cache-Control: no-cache
-Content-Length: 4889
+Content-Type: text/html; charset=utf-8
+Set-Cookie: strategyboard_session=MTc5NjI0NTg0M3xEWDhFQVFMX2dBQUJFQUVRQUFBNl80QUFBd1p6ZEhKcGJtY01Cd0FGWm14aGMyZ1hiV0Z3VzNOMGNtbHVaMTFwYm5SbGNtWmhZMlVnZTMzX2dRUUJBdi1DQUFFTUFSQUFBQzdfZ2dJQUFBWnpkSEpwYm1jTUNBQUdaWEp5YjNKekNsdGRXMTF6ZEhKcGJtZl9oUUlCQXYtR0FBSF9oQUFBRFAtREFnRUNfNFFBQVF3QUFDUF9oZ0lBQUFaemRISnBibWNNQ2dBSWRYTmxjbTVoYldVR2MzUnlhVzVuREFJQUFBPT18YWATjytu-TIu6xx7p-nfAogsEIhfR6TUfieLirOwQOY=; Path=/; Expires=Fri, 01 Jan 2027 21:10:43 GMT; Max-Age=2592000; SameSite=Lax
+Vary: Cookie
+Date: Wed, 02 Dec 2026 21:10:43 GMT
+Transfer-Encoding: chunked
 
 
 --- body ---
@@ -16,9 +15,9 @@ Content-Length: 4889
         <title>Strategyboard - Scores</title>
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
         <meta name="TITLE" content="Strategyboard OpenTTD Goal Server"/>
-        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
-        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard,Forum"/>
-        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
+        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server and leaderboard"/>
+        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard"/>
+        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server and leaderboard"/>
         <meta name="CATEGORY" content="OpenTTD Game Goal Server"/>
         <meta name="REVISIT-AFTER" content="15 DAYS"/>
         <meta name="LANGUAGE" content="EN"/>
@@ -32,80 +31,7 @@ Content-Length: 4889
         <link rel="stylesheet" type="text/css" href="/public/stylesheets/theme-slate.css" />
         <link rel="stylesheet" type="text/css" href="/public/stylesheets/app.css" />
     </head>
-    <body>
-        <a class="is-sr-only" href="#content">Skip to main content</a>
-        <nav class="navbar" role="navigation">
-            <div class="navbar-brand">
-                <a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a>
-                <a class="navbar-burger" role="button" data-target="website-navbar">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </a>
-            </div>
-            <div id="website-navbar" class="navbar-menu">
-                <div class="navbar-start">
-                                    <a class="navbar-item" href="/">News</a>
-                    <a class="navbar-item" href="/openttd">OpenTTD</a>
-                    <a class="navbar-item is-active" href="/scores">Scores</a>
-                    <a class="navbar-item" href="/forums">Forums</a>
-                    <a class="navbar-item" href="/users">Members</a>
-                    <a class="navbar-item" href="/html5">HTML5</a>
-                </div>
-                <div class="navbar-end">
-                                                    <a class="navbar-item" href="/login">Login</a>
-                    <a class="navbar-item" href="/signup">Signup</a>
-                                </div>
-            </div>
-        </nav>
-        <div id="content">
-            <div class="block">
-                <h1 class="title is-3">Scores</h1>
-                <p class="subtitle is-6">2 scores</p>
-            </div>
-                                    <div class="buttons">
-    <a href="/scores/last_month?page=1" class="button  is-active">last month</a>
-    <a href="/scores/forever?page=1" class="button ">forever</a>
-</div>
-<p>
-</p>
-<div class="message">
-    <div class="table-container">
-        <table id="users-list" class="table is-striped is-fullwidth is-bordered">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Name</th>
-                    <th>Points</th>
-                    <th>Games</th>
-                </tr>
-            </thead>
-            <tbody>
-                                <tr>
-                    <td>1
-                    </td>
-                    <td>
-                        <a href="/users/1272">Zek</a>
-                    </td>
-                    <td>1386</td>
-                    <td>4</td>
-                </tr>
-                                <tr>
-                    <td>2
-                    </td>
-                    <td>
-                        <a href="/users/1374">IP</a>
-                    </td>
-                    <td>348</td>
-                    <td>1</td>
-                </tr>
-                            </tbody>
-        </table>
-    </div>
-</div>
-        </div>
-        <!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
+<body><a class="is-sr-only" href="#content">Skip to main content</a><nav class="navbar" role="navigation"><div class="navbar-brand"><a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a> <a class="navbar-burger" role="button" data-target="website-navbar"><span></span> <span></span> <span></span> <span></span></a></div><div id="website-navbar" class="navbar-menu"><div class="navbar-start"><a class="navbar-item" href="/">News</a> <a class="navbar-item" href="/openttd">OpenTTD</a> <a class="navbar-item is-active" href="/scores">Scores</a> <a class="navbar-item" href="/users">Members</a> <a class="navbar-item" href="/html5">HTML5</a></div><div class="navbar-end"><a class="navbar-item" href="/login">Login</a> <a class="navbar-item" href="/signup">Signup</a></div></div></nav><div id="content"><div class="block"><h1 class="title is-3">Scores</h1><p class="subtitle is-6">2 scores</p></div><div class="buttons"><a href="/scores/last_month?page=1" class="button is-active">last month</a> <a href="/scores/forever?page=1" class="button">forever</a></div><p></p><div class="message"><div class="table-container"><table id="users-list" class="table is-striped is-fullwidth is-bordered"><thead><tr><th>#</th><th>Name</th><th>Points</th><th>Games</th></tr></thead> <tbody><tr><td>1</td><td><a href="/users/1272">Zek</a></td><td>1386</td><td>4</td></tr><tr><td>2</td><td><a href="/users/1374">IP</a></td><td>348</td><td>1</td></tr></tbody></table></div></div></div><!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
         <script type="text/javascript">
             document.querySelectorAll('.navbar-burger').forEach(function (burger) {
                 burger.addEventListener('click', function () {
@@ -115,5 +41,4 @@ Content-Length: 4889
                 });
             });
         </script>
-    </body>
-</html>
+</body></html>

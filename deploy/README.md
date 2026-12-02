@@ -15,7 +15,7 @@ embedded in it (`src/assets/embed.go`), so there is no document root to keep in 
 | `/usr/local/bin/strategyboard` | root:root 0755 | the binary |
 | `/etc/strategyboard.conf` | eric:eric 0600 | the key=value config; copy `conf/strategyboard.conf.example` and fill `application.secret` and `openttd.password`. The unit runs as `User=eric`, which is what makes a 0600 config readable |
 | `/etc/strategyboard.env` | root:root 0600 | optional `SB_*` overrides (`EnvironmentFile=-/etc/strategyboard.env`: the `-` on the path, not the key, makes a missing one non-fatal) |
-| `/home/eric/www/upload` | eric:eric, world-readable | forum attachments, read-only for the app |
+| `/home/eric/www/upload` | eric:eric, world-readable | the legacy attachment directory: orphaned data of the removed forum feature, nothing reads it |
 | `/etc/systemd/system/strategyboard.service` | root:root 0644 | `deploy/strategyboard.service` |
 
 Keys keep Play's names, so the values move from `conf/application.conf` unchanged. `SB_<KEY>` (dots become
@@ -28,8 +28,8 @@ keys, the way Play's framework id did. `SB_CONFIG` names the config file; withou
 
 The unit runs as `User=eric` / `Group=eric` with `ProtectSystem=strict` and `ProtectHome=read-only`: the whole
 filesystem read-only, `/home/` visible but not writable. That is exactly what the binary needs, because it never
-writes - its only file reads are the config file and `forum.attachments.path`. Play's `Attachment` rows are entity
-rows written by the admin CRUD, and `src/controllers/attachments.go` only opens files for download.
+writes and its only file read is `/etc/strategyboard.conf` — the embedded assets come from the binary itself, and
+the forum feature's attachment directory is orphaned data that no code opens.
 `MemoryMax=200M` makes a runaway visible; the measured figure with all five scenarios connected is 18.3 MiB.
 
 `DynamicUser=yes` would be a stronger sandbox, but not usable with a 0600 config file: the dynamic uid cannot read
@@ -38,10 +38,11 @@ as root before dropping privileges - then the config file may be world-readable.
 
 Two settings that look right and are not:
 
-- `ProtectHome=yes` makes `/home/` inaccessible rather than read-only, so the attachment directory and any config
-  path under `/home/` disappears and every download 404s.
-- `ReadWritePaths=/home/eric/www/upload` grants a write permission the service has no use for, and under
-  `DynamicUser=yes` it could not work anyway: the dynamic uid cannot write into a directory owned by eric.
+- `ProtectHome=yes` makes `/home/` inaccessible rather than read-only, so a config path under `/home/` (the dev
+  config, and any future state stored there) disappears.
+- `ReadWritePaths=/home/eric/www/upload` grants a write permission the service has no use for: the binary writes
+  no files, and that directory is the removed forum feature's orphaned attachment data. Under `DynamicUser=yes` it
+  could not work anyway: the dynamic uid cannot write into a directory owned by eric.
 
 SIGTERM is handled - the robot's admin connections close first, then the HTTP server drains in-flight requests
 with a 10 s budget, so `systemctl stop` finishes long before `TimeoutStopSec` (20 s) and never reaches SIGKILL.

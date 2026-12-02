@@ -2,7 +2,8 @@
 
 ## What this is
 
-**StrategyBoard** (www.strategyboard.net) — forums + OpenTTD game leaderboard, in Go. One static
+**StrategyBoard** (www.strategyboard.net) — OpenTTD game leaderboard, server status boxes, member
+accounts and an `/admin` CRUD console, in Go. One static
 binary (`src/cmd/strategyboard`): Echo + GORM on MariaDB, templ views (`src/views/*.templ`), static
 assets embedded from `src/assets/public/`, and the OpenTTD robot in process through the vendored
 `com.openttd` library (`src/openttd`, a nested module — see `src/openttd/UPSTREAM.md`). The gamescript
@@ -10,7 +11,10 @@ is `src/gamescript/`. One source root (`src/`), one test root (`test/`): unit te
 beside the source they test, app-level suites and harnesses under `test/go/`, gate scripts under
 `test/{parity,nginx,boot,integration}`. The legacy Play Framework 1.7.1 app
 was retired here; `test/golden/` pins its final behaviour and `MIGRATION_PLAN.md`
-(`/home/eric/.opencode/plan/MIGRATION_PLAN.md`) records the plan and the accepted deviations.
+(`/home/eric/.opencode/plan/MIGRATION_PLAN.md`) records the plan and the accepted deviations. The forum
+feature (categories, forums, topics, posts, attachments, private messages) was removed on branch
+`forum-removal`: its routes, controllers, views, queries, message keys and admin entities are gone, and
+the database keeps its forum tables as orphaned data — **no DDL, anywhere**.
 `ARCHITECTURE.md` (repo root) is the architecture overview — structure, components, data stores,
 integrations, deployment, security, glossary; read it before navigating the code, and update it as the
 code evolves.
@@ -25,11 +29,14 @@ code evolves.
 - Requires MariaDB with a `www` database and a `play` user (`db=mysql://play:play@localhost/www`). No
   systemd in the container: start it with `sudo tools/start-mariadb.sh` (TCP 3306). The gates restore
   the production dump `/home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql` (MariaDB 10.11,
-  `utf8mb3`, 13 tables, 1558 users, 227 topics, 711 posts, 33429 `PlayedGame`; the dump carries
-  `DROP TABLE` + `CREATE TABLE`, so a restore rebuilds the schema). Scratch databases: `www_test`
-  (unit suites), `www_staging` (gates).
-- Runtime directories must exist: `/home/eric/www/upload` (forum attachments), plus
-  `/home/eric/www/upload/test` for `--framework-id test`.
+  `utf8mb3`, 13 tables — 6 of them mapped, the forum ones orphaned — 1558 users, 227 topics, 711 posts,
+  33429 `PlayedGame`; the dump carries `DROP TABLE` + `CREATE TABLE`, so a restore rebuilds the schema).
+  Scratch databases: `www_test` (unit suites), `www_staging` (gates). `test/go/dbtest/schema.sql` creates
+  the same 13 tables, forum ones included: the legacy `Permission` cascade and the refused deletes the
+  CRUD suites pin only exist while those tables do, and fixtures load no forum row — a suite needing one
+  writes it with raw SQL (`legacyPostBy`, `legacyPermissionFor`).
+- No runtime directory is needed: the app reads no file of its own. `/home/eric/www/upload` is the
+  legacy attachment directory and nothing opens it.
 - `src/assets/public/` is the embedded asset tree (`src/assets/embed.go`, `go:embed all:public`) —
   **never delete it**, the build breaks. It sits beside the Go file that embeds it because `go:embed`
   cannot reach upward; the embedded FS keys stay `public/images/...` and `public/robots.txt`, so the
@@ -113,11 +120,12 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   message instead. Fixture dates inherit the machine's zone from the MySQL driver, so a January fixture
   date reads back as `01:00:00` (the same skew Play printed) while `Unix()` still carries the intended
   instant. Fixture ids restart at 1 per test, like Play's fixtures.
-- The former Play suites are ported; `test/golden/` is the byte-level oracle of the legacy markup
-  (Bulma classes, `&nbsp;` literals, pagination slices). Never edit a golden to make a test pass.
+- The former Play suites are ported; `test/golden/` is the byte-level oracle of the markup
+  (Bulma classes, `&nbsp;` literals, pagination slices). Play's bytes for the pages the forum feature
+  never touched, the Go binary's own capture for the pages the removal re-baselined. Never edit a golden
+  to make a test pass: re-capture and review, then copy the intended files (see `test/parity/README.md`).
 - MariaDB keeps `DATETIME` to the second, and prints `bit(1)` as a byte: `\0` false, `\x01` true (a
-  blank cell is *true*), `NULL` false for `hidden`/`locked`. Compare millis or relative order, never the
-  string form.
+  blank cell is *true*). Compare millis or relative order, never the string form.
 
 ## Architecture
 
@@ -125,15 +133,18 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   its route order (Play resolved against the first matching route), including the CRUD module mounted at
   `/admin`, the static files, and the catch-all. `conf/messages` is likewise reference; the merged
   message table is in `src/i18n/i18n.go` (Play merged framework, module and app messages).
-- Security: role checks per route (`VIEWER`, `LOGGED`, `REPLYER`, `moderator`, `administrator`),
-  gorilla/csrf on POSTs, session cookie `strategyboard_session` (gorilla/securecookie — Play's
-  `PLAY_SESSION` never parses here by design). Topic visibility is per category via `Permission` rows;
-  the home-page news resolves with no role check.
-- **`crud.Handler.DeleteRow` replays Hibernate's cascades by hand.** The legacy schema has no
-  `ON DELETE CASCADE`: `Forum.topics`, `Topic.posts`, `Category.forums` and `UserGroup.users` are removed
-  by the statements in `cascadeSteps`, deepest first, inside one transaction. `queries.DeleteTopic` does
-  **not** remove the attachments of those posts (`Attachment.post_id` refuses), so a topic carrying an
-  attachment stays undeletable: Go answers the 404 page where Play answered 500.
+- Security: role checks per route (`VIEWER`, `LOGGED`, `moderator`, `administrator`), collapsed by the
+  forum removal to anonymous / logged in / `UserGroup.admin`: `VIEWER` passes for any resolved address
+  (the anonymous bootstrap included), `LOGGED` needs a session user, `administrator` needs a group with
+  `admin`, and anything else answers 403. No `Permission` row is read any more. gorilla/csrf on POSTs,
+  session cookie `strategyboard_session` (gorilla/securecookie — Play's `PLAY_SESSION` never parses here
+  by design). The home page resolves with no role check.
+- **`crud.Handler.DeleteRow` replays Hibernate's cascade by hand.** The legacy schema has no
+  `ON DELETE CASCADE`, so `UserGroup.permissions` is cleared by the raw SQL statement in `cascadeSteps`
+  inside one transaction — `Permission` is a table of the retired feature, so the statement is not
+  mapped. The parent's own foreign keys still refuse: a group with members fails through `User.group_id`
+  and rolls the `Permission` DELETE back, and a `User` that a legacy `Post`, `Attachment` or `Message`
+  row points at cannot be deleted at all (Play refused the same way).
 - **Graceful shutdown waits for an in-flight `saveGame()`.** The rule writes the leaderboard rows on the
   robot's own goroutine, so SIGTERM can land between the `PlayedGame` row and its score rows;
   `Supervisor.Stop()` closes the connections, `AwaitPendingWrites(5s)` waits for the writes, and
@@ -155,13 +166,18 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 - **A POST-only route answers 404 to a GET** (legacy behaviour kept): the mutation routes are POST-only
   and the catch-all cannot match three segments; probing with curl needs `-X POST` or a `-d` body.
 - **An anonymous session is a real row** (User id 1 with an empty email in the dump). A `VIEWER` GET
-  puts `anonymous.email` in the cookie; with the dump's permissions `/forums/4` is 200 and `/forums/1`
-  is 403 by design. Dev must keep `anonymous.email=` empty; `%test.anonymous.email=anonymous@domain.com`
-  matches the fixture row.
-- The dump has no attachment files: its 96 `Attachment` rows point at paths not in the archive, and the
-  download handler never checks existence — `/attachments/{id}` answers 500 for a missing file once
-  logged in (the legacy defect, reproduced deliberately).
-- `Topic` has no label column; pages title a topic with `topic.firstPost.subject`, so SQL probing goes
-  through `Post`.
+  puts `anonymous.email` in the cookie, so the page that bootstraps it resolves to that row: every
+  `VIEWER` page (`/`, `/scores`, `/users`, `/openttd`, `/html5`) answers 200 anonymously. Dev must keep
+  `anonymous.email=` empty; `%test.anonymous.email=anonymous@domain.com` matches the fixture row. Once a
+  cookie carries the anonymous address, `/profile` redirects to `/` rather than `/login`, so an assertion
+  that expects the login redirect needs a fresh harness.
+- **The forum urls are gone and answer the 404 page** through the catch-all: `/forums`,
+  `/forums/{id}/topics/{id}`, `/messages/{inbox,outbox}` and `/attachments/{id}` name no controller this
+  app has. Their tables still hold the dump's rows (227 topics, 711 posts, 96 attachments) and stay
+  invisible; the only visible effect is `/admin/adminusers`, where a user those rows point at cannot be
+  deleted.
+- **The Members page counts scored users only.** `activeUsersSQL` has no `Post` branch any more, so the
+  dump reads 765 users where Play said 776, and every listed row carries at least one game — a `0 games`
+  row is impossible there.
 - The dev database `www` holds the production dump; browsing it anonymously needs the empty
   `anonymous.email` as above. Dev passwords are the dump's own hashes, not the MD5 of `secret`.

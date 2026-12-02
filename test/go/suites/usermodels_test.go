@@ -14,6 +14,10 @@
 //   - A blank models.User has Java's field defaults supplied elsewhere: active = Boolean.TRUE comes from
 //     crud.Entity.Defaults of adminusers and from queries.CreateUser, so Go's zero value (false) never
 //     becomes a row the application writes.
+//
+// The counters that read a user's posts, topics, categories and messages went with the forum feature: a
+// member is now graded by their scores alone. The delete cases keep the legacy foreign keys by inserting
+// a forum row with raw SQL, since production still holds those tables and refuses the delete.
 package suites_test
 
 import (
@@ -22,7 +26,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"gorm.io/gorm"
 
@@ -126,7 +129,7 @@ func TestFixtureUsersCarryTheirIDGroupAndFlags(t *testing.T) {
 	assertText(t, groupName(t, h.DB, bob.GroupID), "General")
 	assertText(t, groupName(t, h.DB, anonymous.GroupID), "Anonymous")
 
-	// Only the first group carries the admin flag, which is what User.getCategories() short-circuits on.
+	// Only the first group carries the admin flag, which is the whole of the authorization collapse now.
 	assertText(t, flagText(groupIsAdmin(t, h.DB, admin.GroupID)), "true")
 	assertText(t, flagText(groupIsAdmin(t, h.DB, modo.GroupID)), "false")
 	assertText(t, flagText(groupIsAdmin(t, h.DB, bob.GroupID)), "false")
@@ -245,176 +248,6 @@ func TestBlankUserRowHoldsNoRowOfItsOwn(t *testing.T) {
 	assertCount(t, tableCount(t, h.DB, "User"), int64(4))
 }
 
-func TestRecentPostsAreWindowedToTenAndOrderedByPostedAtDescending(t *testing.T) {
-	h := apptest.New(t)
-
-	legacy, err := h.Store.CreateUser("legacy@domain.com", auth.Hash("legacy"), "Legacy User", h.Seed.Group(t, "users"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Dates a few seconds apart, so the order of the window is decided by postedAt alone. MariaDB keeps
-	// DATETIME to the second, and one second per post is what survives that truncation.
-	for i := 0; i < 12; i++ {
-		insert(t, h.DB, &models.Post{
-			Subject:    sql.NullString{String: fmt.Sprintf("Bulk %d", i), Valid: true},
-			Content:    "body",
-			PostedAt:   time.Now().Add(time.Duration(i) * time.Second),
-			PostedByID: legacy.ID,
-			TopicID:    1,
-		})
-	}
-
-	recents := userRecentPosts(t, h.Store, legacy.ID)
-	assertCount(t, len(recents), 10)
-	assertText(t, fmt.Sprintf("%d:%s", recents[0].ID, recents[0].Subject.String), "18:Bulk 11")
-	assertText(t, fmt.Sprintf("%d:%s", recents[9].ID, recents[9].Subject.String), "9:Bulk 2")
-
-	// The window hides two of the twelve posts, the counts do not.
-	assertCount(t, userPostsCount(t, h.Store, legacy.ID), int64(12))
-	assertCount(t, userTopicsCount(t, h.Store, legacy.ID), int64(1))
-}
-
-func TestRecentPostsOfTheFixtureUsersAreThePostsTheyWroteInPostedAtOrder(t *testing.T) {
-	h := apptest.New(t)
-
-	// The fixture dates print with the zone the MySQL driver applies, so January reads 01:00:00 as
-	// Play's java.sql.Timestamp did, without Java's trailing ".0".
-	assertText(t, postLines(userRecentPosts(t, h.Store, seedUser(t, h, "bob"))),
-		"[1:Topic Normal@2024-01-01 01:00:00]")
-	assertText(t, postLines(userRecentPosts(t, h.Store, seedUser(t, h, "admin"))),
-		"[6:Second news@2024-01-06 01:00:00, 5:First news@2024-01-05 01:00:00]")
-	assertText(t, postLines(userRecentPosts(t, h.Store, seedUser(t, h, "modo"))),
-		"[3:Topic Locked@2024-01-03 01:00:00, 2:Topic Normal reply@2024-01-02 01:00:00]")
-	assertText(t, postLines(userRecentPosts(t, h.Store, seedUser(t, h, "anonymous"))), "[]")
-
-	assertCount(t, userPostsCount(t, h.Store, seedUser(t, h, "bob")), int64(1))
-	assertCount(t, userPostsCount(t, h.Store, seedUser(t, h, "admin")), int64(2))
-	assertCount(t, userPostsCount(t, h.Store, seedUser(t, h, "modo")), int64(3))
-	assertCount(t, userPostsCount(t, h.Store, seedUser(t, h, "anonymous")), int64(0))
-
-	// UserTopicsCount counts distinct topics through Post.topic, so Bob's single topic answers 1.
-	assertCount(t, userTopicsCount(t, h.Store, seedUser(t, h, "bob")), int64(1))
-	assertCount(t, userTopicsCount(t, h.Store, seedUser(t, h, "admin")), int64(2))
-	// The moderator started t2 and t3 and replied in t1: three topics, the hidden t3 included.
-	assertCount(t, userTopicsCount(t, h.Store, seedUser(t, h, "modo")), int64(3))
-}
-
-func userRecentPosts(t *testing.T, store *queries.Store, userID int64) []models.Post {
-	t.Helper()
-	posts, err := store.UserRecentPosts(userID)
-	if err != nil {
-		t.Fatalf("recent posts of user %d: %v", userID, err)
-	}
-	return posts
-}
-
-func userPostsCount(t *testing.T, store *queries.Store, userID int64) int64 {
-	t.Helper()
-	count, err := store.UserPostsCount(userID)
-	if err != nil {
-		t.Fatalf("posts of user %d: %v", userID, err)
-	}
-	return count
-}
-
-func userTopicsCount(t *testing.T, store *queries.Store, userID int64) int64 {
-	t.Helper()
-	count, err := store.UserTopicsCount(userID)
-	if err != nil {
-		t.Fatalf("topics of user %d: %v", userID, err)
-	}
-	return count
-}
-
-func TestARecentPostOfAHiddenTopicIsMissingWhileTheCountsStillSeeIt(t *testing.T) {
-	h := apptest.New(t)
-
-	// Post 4 belongs to the hidden topic t3 and is the moderator's newest post, so the window starts at
-	// post 3 instead. UserPostsCount has no hidden filter and still counts 3.
-	modo := seedUser(t, h, "modo")
-	assertText(t, postLines(userRecentPosts(t, h.Store, modo)),
-		"[3:Topic Locked@2024-01-03 01:00:00, 2:Topic Normal reply@2024-01-02 01:00:00]")
-	assertCount(t, userPostsCount(t, h.Store, modo), int64(3))
-
-	post := mustRow[models.Post](t, h.DB, "Post", 4)
-	assertCount(t, post.TopicID, int64(3))
-	topic := mustRow[models.Topic](t, h.DB, "Topic", 3)
-	assertText(t, flagText(bool(topic.Hidden)), "true")
-}
-
-func TestCategoriesOfAnAdministratorAreAllTheCategoriesOfTheForum(t *testing.T) {
-	h := apptest.New(t)
-
-	// The group flag short-circuits the permission query, so every category comes back in id order:
-	// Moderators Category then Main Category.
-	admin := mustUser(t, h.Store, "admin@domain.com")
-	assertText(t, names(userCategories(t, h.Store, admin.GroupID, groupIsAdmin(t, h.DB, admin.GroupID))),
-		"[Moderators Category, Main Category]")
-
-	// Category.forUser() needs a Permission row, and the Admin group of the fixtures has none.
-	forUser, err := h.Store.CategoriesForUser("admin@domain.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertText(t, names(forUser), "[]")
-
-	// The other three go through Permission, which carries no order by, so an unordered pair is compared
-	// as a set.
-	modo := mustUser(t, h.Store, "modo@domain.com")
-	bob := mustUser(t, h.Store, "bob@domain.com")
-	anonymous := mustUser(t, h.Store, "anonymous@domain.com")
-	assertText(t, sortedNames(userCategories(t, h.Store, modo.GroupID, false)),
-		"[Main Category, Moderators Category]")
-	assertText(t, sortedNames(userCategories(t, h.Store, bob.GroupID, false)),
-		"[Main Category, Moderators Category]")
-	assertText(t, names(userCategories(t, h.Store, anonymous.GroupID, false)), "[Main Category]")
-}
-
-func userCategories(t *testing.T, store *queries.Store, groupID int64, admin bool) []models.Category {
-	t.Helper()
-	categories, err := store.UserCategories(groupID, admin)
-	if err != nil {
-		t.Fatalf("categories of group %d: %v", groupID, err)
-	}
-	return categories
-}
-
-func TestLookupsAnswerNilForAnythingTheFixturesDoNotHold(t *testing.T) {
-	h := apptest.New(t)
-
-	if findUser(t, h.Store, "nope@domain.com") != nil {
-		t.Fatal("an unknown address must resolve nothing")
-	}
-	if findUser(t, h.Store, "") != nil {
-		t.Fatal("the empty address must resolve nothing here: the fixtures all carry an address")
-	}
-	// The collation is case insensitive, so an address written in upper case finds the same row, which is
-	// why IsEmailAvailable cannot tell BOB@DOMAIN.COM from bob@domain.com.
-	assertText(t, mustUser(t, h.Store, "BOB@DOMAIN.COM").String(), "Bob")
-	if available, err := h.Store.IsEmailAvailable("BOB@DOMAIN.COM"); err != nil || available {
-		t.Fatalf("BOB@DOMAIN.COM must not be reported available: %v", err)
-	}
-	assertText(t, findUserByName(t, h.Store, "Bob").String(), "Bob")
-	if findUserByName(t, h.Store, "Nope") != nil {
-		t.Fatal("an unknown name must resolve nothing")
-	}
-
-	// A fixture row's uuid column is NULL, so the lookup on "" matches no row - not even the rows whose
-	// uuid is itself NULL - and answers nothing instead of raising.
-	if findUserByUUID(t, h.Store, "") != nil {
-		t.Fatal("the empty uuid must resolve nothing")
-	}
-	if findUserByUUID(t, h.Store, "zzzz") != nil {
-		t.Fatal("an unknown uuid must resolve nothing")
-	}
-
-	fresh, err := h.Store.CreateUser("fresh@domain.com", auth.Hash("legacy"), "Fresh User", h.Seed.Group(t, "users"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertText(t, findUserByUUID(t, h.Store, fresh.UUID).String(), "Fresh User")
-}
-
 func TestGroupsResolveByNameAndCarryTheirMembers(t *testing.T) {
 	h := apptest.New(t)
 
@@ -462,37 +295,80 @@ func userGroupUsersCount(t *testing.T, store *queries.Store, groupID int64) int6
 	return count
 }
 
-func TestUsersActiveKeepsTheUsersThatPostedOrScoredOrderedByName(t *testing.T) {
+func TestLookupsAnswerNilForAnythingTheFixturesDoNotHold(t *testing.T) {
 	h := apptest.New(t)
 
-	// Bob, the moderator and Admin posted; the anonymous user wrote nothing, so it is absent even though
-	// its active flag is true. count() counts the same selection, not every row of the table.
-	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[Admin, Bob, Moderator]")
-	assertCount(t, activeUserCount(t, h.Store), int64(3))
+	if findUser(t, h.Store, "nope@domain.com") != nil {
+		t.Fatal("an unknown address must resolve nothing")
+	}
+	if findUser(t, h.Store, "") != nil {
+		t.Fatal("the empty address must resolve nothing here: the fixtures all carry an address")
+	}
+	// The collation is case insensitive, so an address written in upper case finds the same row, which is
+	// why IsEmailAvailable cannot tell BOB@DOMAIN.COM from bob@domain.com.
+	assertText(t, mustUser(t, h.Store, "BOB@DOMAIN.COM").String(), "Bob")
+	if available, err := h.Store.IsEmailAvailable("BOB@DOMAIN.COM"); err != nil || available {
+		t.Fatalf("BOB@DOMAIN.COM must not be reported available: %v", err)
+	}
+	assertText(t, findUserByName(t, h.Store, "Bob").String(), "Bob")
+	if findUserByName(t, h.Store, "Nope") != nil {
+		t.Fatal("an unknown name must resolve nothing")
+	}
+
+	// A fixture row's uuid column is NULL, so the lookup on "" matches no row - not even the rows whose
+	// uuid is itself NULL - and answers nothing instead of raising.
+	if findUserByUUID(t, h.Store, "") != nil {
+		t.Fatal("the empty uuid must resolve nothing")
+	}
+	if findUserByUUID(t, h.Store, "zzzz") != nil {
+		t.Fatal("an unknown uuid must resolve nothing")
+	}
+
+	fresh, err := h.Store.CreateUser("fresh@domain.com", auth.Hash("legacy"), "Fresh User", h.Seed.Group(t, "users"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertText(t, findUserByUUID(t, h.Store, fresh.UUID).String(), "Fresh User")
+}
+
+func TestUsersActiveKeepsThePlayersThatScoredOrderedByName(t *testing.T) {
+	h := apptest.New(t)
+
+	// Play's findAllActive() also matched a member who had posted. With the forum feature gone the query
+	// reads PlayedGameScore alone, so nobody of data.yml is on the list even though all four rows are
+	// active - the anonymous row included, which was never on it either.
+	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[]")
+	assertCount(t, activeUserCount(t, h.Store), int64(0))
 	assertCount(t, tableCount(t, h.DB, "User"), int64(4))
 
-	// Ordered by name, so page 2 of a window of 3 is empty.
+	h.LoadOpenttd()
+	game := newGame(t, h.DB, seedScenario(t, h, "highSpeedScenario"), daysAgo(1))
+	newScore(t, h.DB, game, seedUser(t, h, "admin"), 1.0, 100.0)
+	newScore(t, h.DB, game, seedUser(t, h, "bob"), 1.0, 80.0)
+	newScore(t, h.DB, game, seedUser(t, h, "modo"), 1.0, 60.0)
+
+	// Ordered by name; a score row makes the member active on the list.
+	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[Admin, Bob, Moderator]")
+	assertCount(t, activeUserCount(t, h.Store), int64(3))
+
+	// Page 2 of a window of 3 is empty.
 	assertText(t, names(usersActive(t, h.Store, 1, 3)), "[Admin, Bob, Moderator]")
 	assertText(t, names(usersActive(t, h.Store, 2, 3)), "[]")
 }
 
-func TestUsersActiveFollowsNewPostsAndDropsAnInactiveUser(t *testing.T) {
+func TestUsersActiveFollowsNewScoresAndDropsAnInactiveUser(t *testing.T) {
 	h := apptest.New(t)
+	h.LoadOpenttd()
 
 	legacy, err := h.Store.CreateUser("legacy@domain.com", auth.Hash("legacy"), "Legacy User", h.Seed.Group(t, "users"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	insert(t, h.DB, &models.Post{
-		Subject:    sql.NullString{String: "Bulk 0", Valid: true},
-		Content:    "body",
-		PostedAt:   time.Now(),
-		PostedByID: legacy.ID,
-		TopicID:    1,
-	})
+	game := newGame(t, h.DB, seedScenario(t, h, "highSpeedScenario"), daysAgo(1))
+	newScore(t, h.DB, game, legacy.ID, 1.0, 100.0)
 
-	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[Admin, Bob, Legacy User, Moderator]")
-	assertCount(t, activeUserCount(t, h.Store), int64(4))
+	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[Legacy User]")
+	assertCount(t, activeUserCount(t, h.Store), int64(1))
 
 	// active is the flag moderation flips; the query filters on it and the name order is unchanged.
 	legacy.Active = false
@@ -500,17 +376,15 @@ func TestUsersActiveFollowsNewPostsAndDropsAnInactiveUser(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[Admin, Bob, Moderator]")
-	assertCount(t, activeUserCount(t, h.Store), int64(3))
+	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[]")
+	assertCount(t, activeUserCount(t, h.Store), int64(0))
 	assertCount(t, tableCount(t, h.DB, "User"), int64(5))
 
-	// A player that only ever scored is active too, so the score side of the union is exercised.
+	// A second player scores too, so the list grows without the inactive row returning.
 	h.LoadScores()
-	h.LoadOpenttd()
-	game := newGame(t, h.DB, seedScenario(t, h, "highSpeedScenario"), daysAgo(1))
-	newScore(t, h.DB, game, seedUser(t, h, "scorePlayer01"), 1.0, 100.0)
-	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[Admin, Bob, Moderator, Score Player 01]")
-	assertCount(t, activeUserCount(t, h.Store), int64(4))
+	newScore(t, h.DB, game, seedUser(t, h, "scorePlayer01"), 1.0, 50.0)
+	assertText(t, names(usersActive(t, h.Store, 1, 10)), "[Score Player 01]")
+	assertCount(t, activeUserCount(t, h.Store), int64(1))
 }
 
 func usersActive(t *testing.T, store *queries.Store, page, pageSize int) []models.User {
@@ -589,23 +463,6 @@ func scoreIDs(t *testing.T, db *gorm.DB) []int64 {
 		out = append(out, row.ID)
 	}
 	return out
-}
-
-func TestNewMessagesCountIsTheUnreadMessagesAddressedToTheUser(t *testing.T) {
-	h := apptest.New(t)
-
-	// data.yml has no Message row, so every user answers 0. The round trip is in the message suite.
-	assertCount(t, newMessagesCount(t, h.Store, seedUser(t, h, "admin")), int64(0))
-	assertCount(t, newMessagesCount(t, h.Store, seedUser(t, h, "bob")), int64(0))
-}
-
-func newMessagesCount(t *testing.T, store *queries.Store, userID int64) int64 {
-	t.Helper()
-	count, err := store.NewMessagesCount(userID)
-	if err != nil {
-		t.Fatalf("unread messages of user %d: %v", userID, err)
-	}
-	return count
 }
 
 func TestIsEmailAvailableAndCheckUuidAnswerTrueOnlyForUnusedValues(t *testing.T) {
@@ -700,21 +557,39 @@ func TestDeleteRemovesAUserNothingPointsAt(t *testing.T) {
 	}
 }
 
+// Post.postedBy is a foreign key with no cascade, and the schema keeps the table even though nothing maps
+// it: production holds 711 forum posts, so deleting a member that wrote one stays refused. The row is
+// written with raw SQL, because no Go struct and no fixture path reaches that table any more.
+func legacyPostBy(t *testing.T, db *gorm.DB, userID int64) int64 {
+	t.Helper()
+	if err := db.Exec("INSERT INTO Post (subject, content, postedAt, postedBy_id) VALUES ('Legacy post', 'body', NOW(), ?)", userID).Error; err != nil {
+		t.Fatalf("legacy post of user %d: %v", userID, err)
+	}
+	var id int64
+	if err := db.Table("Post").Where("postedBy_id = ?", userID).Select("id").Scan(&id).Error; err != nil {
+		t.Fatalf("id of the legacy post of user %d: %v", userID, err)
+	}
+	return id
+}
+
 func TestDeleteOfAUserThatWroteAPostIsRefusedByThePostRelation(t *testing.T) {
 	h := apptest.New(t)
 	handler := crudHandler(t, h)
 
-	// Post.postedBy is a @OneToOne with no cascade, so MariaDB refuses the DELETE of Bob, owner of post 1.
-	assertCount(t, userPostsCount(t, h.Store, seedUser(t, h, "bob")), int64(1))
-	assertForeignKeyFailure(t, handler.DeleteRow(crudEntity(t, "adminusers"), seedUser(t, h, "bob")), "Post")
+	bob := seedUser(t, h, "bob")
+	legacyPostBy(t, h.DB, bob)
+	assertForeignKeyFailure(t, handler.DeleteRow(crudEntity(t, "adminusers"), bob), "Post")
 }
 
-func TestTheRefusedDeleteOfAUserLeavesTheRowsOfItsPostsUntouched(t *testing.T) {
+func TestTheRefusedDeleteOfAUserLeavesTheRowsThatPointAtItUntouched(t *testing.T) {
 	h := apptest.New(t)
+	bob := seedUser(t, h, "bob")
+	post := legacyPostBy(t, h.DB, bob)
 
 	// The transaction of the refused delete is rolled back, so nothing of it reached the database.
 	assertCount(t, tableCount(t, h.DB, "User"), int64(4))
-	assertCount(t, tableCount(t, h.DB, "Post"), int64(6))
+	assertCount(t, tableCount(t, h.DB, "Post"), int64(1))
 	assertText(t, mustUser(t, h.Store, "bob@domain.com").String(), "Bob")
-	assertCount(t, userPostsCount(t, h.Store, seedUser(t, h, "bob")), int64(1))
+	assertCount(t, countRowsWhere(t, h.DB, "Post", "postedBy_id", bob), int64(1))
+	assertCount(t, countRowsWhere(t, h.DB, "Post", "id", post), int64(1))
 }

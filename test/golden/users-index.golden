@@ -1,12 +1,11 @@
 status: 200
 HTTP/1.1 200 OK
-Content-Type: text/html; charset=utf-8
-Date: Sun, 29 Nov 2026 05:34:33 GMT
-Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:33 GMT; Path=/
-Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:33 GMT; Path=/
-Set-Cookie: PLAY_SESSION=c90826adab099fecb7c8a42993c3008824204fff-username=; Path=/
 Cache-Control: no-cache
-Content-Length: 7681
+Content-Type: text/html; charset=utf-8
+Set-Cookie: strategyboard_session=MTc5NjI0NTg0M3xEWDhFQVFMX2dBQUJFQUVRQUFBNl80QUFBd1p6ZEhKcGJtY01Cd0FGWm14aGMyZ1hiV0Z3VzNOMGNtbHVaMTFwYm5SbGNtWmhZMlVnZTMzX2dRUUJBdi1DQUFFTUFSQUFBQzdfZ2dJQUFBWnpkSEpwYm1jTUNBQUdaWEp5YjNKekNsdGRXMTF6ZEhKcGJtZl9oUUlCQXYtR0FBSF9oQUFBRFAtREFnRUNfNFFBQVF3QUFDUF9oZ0lBQUFaemRISnBibWNNQ2dBSWRYTmxjbTVoYldVR2MzUnlhVzVuREFJQUFBPT18YWATjytu-TIu6xx7p-nfAogsEIhfR6TUfieLirOwQOY=; Path=/; Expires=Fri, 01 Jan 2027 21:10:43 GMT; Max-Age=2592000; SameSite=Lax
+Vary: Cookie
+Date: Wed, 02 Dec 2026 21:10:43 GMT
+Transfer-Encoding: chunked
 
 
 --- body ---
@@ -16,9 +15,9 @@ Content-Length: 7681
         <title>Strategyboard - Members</title>
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
         <meta name="TITLE" content="Strategyboard OpenTTD Goal Server"/>
-        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
-        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard,Forum"/>
-        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
+        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server and leaderboard"/>
+        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard"/>
+        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server and leaderboard"/>
         <meta name="CATEGORY" content="OpenTTD Game Goal Server"/>
         <meta name="REVISIT-AFTER" content="15 DAYS"/>
         <meta name="LANGUAGE" content="EN"/>
@@ -32,216 +31,7 @@ Content-Length: 7681
         <link rel="stylesheet" type="text/css" href="/public/stylesheets/theme-slate.css" />
         <link rel="stylesheet" type="text/css" href="/public/stylesheets/app.css" />
     </head>
-    <body>
-        <a class="is-sr-only" href="#content">Skip to main content</a>
-        <nav class="navbar" role="navigation">
-            <div class="navbar-brand">
-                <a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a>
-                <a class="navbar-burger" role="button" data-target="website-navbar">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </a>
-            </div>
-            <div id="website-navbar" class="navbar-menu">
-                <div class="navbar-start">
-                                    <a class="navbar-item" href="/">News</a>
-                    <a class="navbar-item" href="/openttd">OpenTTD</a>
-                    <a class="navbar-item" href="/scores">Scores</a>
-                    <a class="navbar-item" href="/forums">Forums</a>
-                    <a class="navbar-item is-active" href="/users">Members</a>
-                    <a class="navbar-item" href="/html5">HTML5</a>
-                </div>
-                <div class="navbar-end">
-                                                    <a class="navbar-item" href="/login">Login</a>
-                    <a class="navbar-item" href="/signup">Signup</a>
-                                </div>
-            </div>
-        </nav>
-        <div id="content">
-            <div class="block">
-                <h1 class="title is-3">Members</h1>
-                <p class="subtitle is-6">776 users</p>
-            </div>
-                                    
-<nav class="pagination">
-	<ul class="pagination-list">
-							<li><a class="pagination-link is-current" href="#">1</a></li>
-														<li><a class="pagination-link" href="/users?page=2">2</a></li>
-												<li><a class="pagination-link" href="/users?page=3">3</a></li>
-														<li><a class="pagination-link" href="/users?page=5">5</a></li>
-																				<li><a class="pagination-link" href="/users?page=10">10</a></li>
-																				<li><a class="pagination-link" href="/users?page=15">15</a></li>
-																				<li><a class="pagination-link" href="/users?page=20">20</a></li>
-																				<li><a class="pagination-link" href="/users?page=25">25</a></li>
-																				<li><a class="pagination-link" href="/users?page=30">30</a></li>
-																				<li><a class="pagination-link" href="/users?page=35">35</a></li>
-																				<li><a class="pagination-link" href="/users?page=40">40</a></li>
-																				<li><a class="pagination-link" href="/users?page=45">45</a></li>
-																				<li><a class="pagination-link" href="/users?page=50">50</a></li>
-																				<li><a class="pagination-link" href="/users?page=55">55</a></li>
-																				<li><a class="pagination-link" href="/users?page=60">60</a></li>
-																				<li><a class="pagination-link" href="/users?page=65">65</a></li>
-																				<li><a class="pagination-link" href="/users?page=70">70</a></li>
-																				<li><a class="pagination-link" href="/users?page=75">75</a></li>
-																<li><a class="pagination-link" href="/users?page=78">78</a></li>
-					</ul>
-</nav>
-<div class="table-container">
-	<table class="table is-striped is-fullwidth">
-		<thead>
-			<tr>
-				<th class="main">User name</th>
-				<th class="infos">Topics</th>
-				<th class="infos">Posts</th>
-				<th class="infos">Games</th>
-			</tr>
-		</thead>
-					<tr>
-				<td class="main">
-					<a href="/users/973">Absolutis</a>
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="infos">
-					3
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/108">Achilleshiel</a>
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="infos">
-					8
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/41">acoma</a>
-				</td>
-				<td class="main">
-					2
-				</td>
-				<td class="main">
-					3
-				</td>
-				<td class="infos">
-					216
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/272">adf88</a>
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="infos">
-					5
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/2">Admin</a>
-				</td>
-				<td class="main">
-					1
-				</td>
-				<td class="main">
-					1
-				</td>
-				<td class="infos">
-					0
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/970">ads473lt</a>
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="infos">
-					3
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/171">Aerox</a>
-				</td>
-				<td class="main">
-					1
-				</td>
-				<td class="main">
-					2
-				</td>
-				<td class="infos">
-					0
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/126">afderrick</a>
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="infos">
-					2
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/555">AFROPL</a>
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="infos">
-					1
-				</td>
-			</tr>
-					<tr>
-				<td class="main">
-					<a href="/users/522">ahemsa</a>
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="main">
-					0
-				</td>
-				<td class="infos">
-					11
-				</td>
-			</tr>
-			</table>
-</div>
-        </div>
-        <!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
+<body><a class="is-sr-only" href="#content">Skip to main content</a><nav class="navbar" role="navigation"><div class="navbar-brand"><a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a> <a class="navbar-burger" role="button" data-target="website-navbar"><span></span> <span></span> <span></span> <span></span></a></div><div id="website-navbar" class="navbar-menu"><div class="navbar-start"><a class="navbar-item" href="/">News</a> <a class="navbar-item" href="/openttd">OpenTTD</a> <a class="navbar-item" href="/scores">Scores</a> <a class="navbar-item is-active" href="/users">Members</a> <a class="navbar-item" href="/html5">HTML5</a></div><div class="navbar-end"><a class="navbar-item" href="/login">Login</a> <a class="navbar-item" href="/signup">Signup</a></div></div></nav><div id="content"><div class="block"><h1 class="title is-3">Members</h1><p class="subtitle is-6">765 users</p></div><nav class="pagination"><ul class="pagination-list"><li><a class="pagination-link is-current" href="#">1</a></li><li><a class="pagination-link" href="/users?page=2">2</a></li><li><a class="pagination-link" href="/users?page=3">3</a></li><li><a class="pagination-link" href="/users?page=5">5</a></li><li><a class="pagination-link" href="/users?page=10">10</a></li><li><a class="pagination-link" href="/users?page=15">15</a></li><li><a class="pagination-link" href="/users?page=20">20</a></li><li><a class="pagination-link" href="/users?page=25">25</a></li><li><a class="pagination-link" href="/users?page=30">30</a></li><li><a class="pagination-link" href="/users?page=35">35</a></li><li><a class="pagination-link" href="/users?page=40">40</a></li><li><a class="pagination-link" href="/users?page=45">45</a></li><li><a class="pagination-link" href="/users?page=50">50</a></li><li><a class="pagination-link" href="/users?page=55">55</a></li><li><a class="pagination-link" href="/users?page=60">60</a></li><li><a class="pagination-link" href="/users?page=65">65</a></li><li><a class="pagination-link" href="/users?page=70">70</a></li><li><a class="pagination-link" href="/users?page=75">75</a></li><li><a class="pagination-link" href="/users?page=77">77</a></li></ul></nav><div class="table-container"><table class="table is-striped is-fullwidth"><thead><tr><th class="main">User name</th><th class="infos">Games</th></tr></thead> <tr><td class="main"><a href="/users/973">Absolutis</a></td><td class="infos">3</td></tr><tr><td class="main"><a href="/users/108">Achilleshiel</a></td><td class="infos">8</td></tr><tr><td class="main"><a href="/users/41">acoma</a></td><td class="infos">216</td></tr><tr><td class="main"><a href="/users/272">adf88</a></td><td class="infos">5</td></tr><tr><td class="main"><a href="/users/970">ads473lt</a></td><td class="infos">3</td></tr><tr><td class="main"><a href="/users/126">afderrick</a></td><td class="infos">2</td></tr><tr><td class="main"><a href="/users/555">AFROPL</a></td><td class="infos">1</td></tr><tr><td class="main"><a href="/users/522">ahemsa</a></td><td class="infos">11</td></tr><tr><td class="main"><a href="/users/133">ahryman</a></td><td class="infos">2</td></tr><tr><td class="main"><a href="/users/185">aiduk</a></td><td class="infos">2</td></tr></table></div></div><!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
         <script type="text/javascript">
             document.querySelectorAll('.navbar-burger').forEach(function (burger) {
                 burger.addEventListener('click', function () {
@@ -251,5 +41,4 @@ Content-Length: 7681
                 });
             });
         </script>
-    </body>
-</html>
+</body></html>

@@ -1,4 +1,4 @@
-// The CRUD admin suite for models.forum.User: test/CrudAdminUsersTest.java, controllers.admin.AdminUsers.
+// The CRUD admin suite for models.User: test/CrudAdminUsersTest.java, controllers.admin.AdminUsers.
 //
 // User exposes email (@Email @Required), passwordHash (@Required), name (@Required), group
 // (@Required @ManyToOne), uuid, confirmed (default FALSE) and active (default TRUE), so the relation is
@@ -190,7 +190,7 @@ func TestAdminUsersCreateWithoutSaveRedirectsToTheNewRowAndKeepsTheDefaultsOfThe
 	h.AssertCrudFlash(body, "flashSuccess", "The User has been created")
 	h.AssertCrudSaveForm(body, usersPath+"/5")
 	h.AssertCrudTextField(body, "name", "Fresh", "Required.")
-	// Neither checkbox was posted, so CRUD.create keeps the field initializers of models.forum.User:
+	// Neither checkbox was posted, so CRUD.create keeps the field initializers of models.User:
 	// confirmed = Boolean.FALSE (unchecked) and active = Boolean.TRUE (checked)
 	h.AssertCrudCheckbox(body, "confirmed", false)
 	h.AssertCrudCheckbox(body, "active", true)
@@ -319,7 +319,9 @@ func TestAdminUsersDeleteOfAUserThatHasPostsIsRefusedAndRedirectsToTheShowPage(t
 	h := apptest.New(t)
 	h.LoginAdmin()
 
-	// Bob owns posts p1 and p2, so the foreign key Post.postedBy blocks the delete
+	// Bob owns a post, so the foreign key Post.postedBy blocks the delete. The forum tables are unmapped,
+	// so the row that blocks it is written with raw SQL: production still holds 711 posts.
+	legacyPostBy(t, h.DB, 3)
 	response := h.Delete(usersPath + "/3")
 	h.AssertStatus(response, http.StatusFound)
 	h.AssertLocation(response, usersPath+"/3")

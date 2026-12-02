@@ -8,8 +8,9 @@
 //
 // Branches pinned below:
 //   - @Check(Profile.MODERATOR): anonymous visitors get Secure.checkAccess()'s redirect with the export url
-//     kept in the flash, Bob (replyer) gets errors/403.html, and the moderator group and the administrator
-//     pass Profile.Security.check() because an administrator is accepted by every profile.
+//     kept in the flash, Bob gets errors/403.html, and the Admin group passes Profile.Security.check() by its
+//     admin flag. The fixture's Moderators group has no admin flag, so it is refused like any other group;
+//     the dump's group 2 carries no Permission row, so production answers the same.
 //   - ScoresPageTest already covers GET /scores and /scores/{period} and the page markup, so only the export
 //     paths are exercised here.
 //
@@ -19,7 +20,7 @@
 // PlayedGameScore would block the request forever, and the empty 200 with no Content-Length and no bytes is
 // the only answer that action can produce. Go keeps the link in the template and drops the endpoint, so the
 // legacy url answers errors/404.html. The profile checks still run before the handler, so the anonymous and
-// replyer answers are Play's.
+// user answers are Play's.
 //
 // GET /openttd.scores/exportCSV (no "As") resolves through the same catch-all to an action Scores does not
 // have. Java's ActionInvoker.resolve() raised ActionNotFoundException before any body ran, and the exception
@@ -40,16 +41,15 @@ const scoresHeader = "<div class=\"block\"> <h1 class=\"title is-3\">Scores</h1>
 
 // ~~~~~~~~~~~~ GET /openttd.scores/exportAsCSV
 
-/** The moderator reaches the legacy url, and the unrouted action answers the 404 page. */
-func TestExportAsCsvIsUnroutedForAModerator(t *testing.T) {
+/** The legacy url is refused below the Admin group: @Check(MODERATOR) no longer reads a Permission row. */
+func TestExportAsCsvIsForbiddenForAModeratorOutsideTheAdminGroup(t *testing.T) {
 	h := apptest.New(t)
 	assertCount(t, tableCount(t, h.DB, "PlayedGameScore"), int64(0))
 
 	h.Login("modo@domain.com", "secret")
 	response := h.Get(exportPath)
-	// Play: 200 with Content-Type text/csv and no bytes. Go: the action is not routed (D-4).
-	h.AssertStatus(response, 404)
-	h.AssertNotFoundBody(h.Markup(response))
+	h.AssertStatus(response, 403)
+	h.AssertForbiddenBody(h.Markup(response))
 	if got := h.SessionUsername(response); got != "modo@domain.com" {
 		t.Errorf("expected session.username=modo@domain.com, got %q", got)
 	}
@@ -69,7 +69,7 @@ func TestExportAsCsvIsUnroutedForTheAdministrator(t *testing.T) {
 	}
 }
 
-func TestExportAsCsvIsForbiddenForAReplyer(t *testing.T) {
+func TestExportAsCsvIsForbiddenForAUserOutsideTheAdminGroup(t *testing.T) {
 	h := apptest.New(t)
 	h.Login("bob@domain.com", "secret")
 
@@ -113,7 +113,7 @@ func TestTheExportCsvActionOfTheLegacyRouteIsNotFound(t *testing.T) {
 /** Scores.show() normalizes the period "exportCSV" to last_month and answers the leaderboard page. */
 func TestTheExportCsvRouteIsShadowedByThePeriodRoute(t *testing.T) {
 	h := apptest.New(t)
-	h.Login("modo@domain.com", "secret")
+	h.Login("admin@domain.com", "secret")
 
 	response := h.Get("/scores/exportCSV")
 	h.AssertStatus(response, 200)
@@ -122,7 +122,7 @@ func TestTheExportCsvRouteIsShadowedByThePeriodRoute(t *testing.T) {
 	body := h.Markup(response)
 	h.AssertContains("<title>Strategyboard - Scores</title>", body)
 	h.AssertContains(scoresHeader, body)
-	// the button the template offers to moderators points at the route that never reaches the action
+	// the button the template offers to the Admin group points at the route that never reaches the action
 	h.AssertContains("<a class=\"button is-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body)
 	h.AssertNotContains("Content-Disposition", body)
 }

@@ -2,8 +2,9 @@
 // route table of src/webserver, an httptest transport, and a cookie jar that carries the session
 // from one request to the next.
 //
-// It replaces test/BaseFunctionalTest.java and test/BaseForumViewTest.java. The shape differs where the
-// framework differs:
+// It replaces test/BaseFunctionalTest.java. Java's forum-side helper BaseForumViewTest went with the
+// feature; its name is still quoted below where a method here is the counterpart of one of its helpers.
+// The shape differs where the framework differs:
 //
 //   - Play kept the flash and the validation rejections in PLAY_FLASH and PLAY_ERRORS cookies; Go keeps
 //     both inside the signed session cookie, so flashOf() and errorsOf() decode the session.
@@ -25,8 +26,6 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -60,10 +59,6 @@ type Harness struct {
 	Seed   *dbtest.Seed
 	Cfg    config.Config
 
-	// Attachments is the directory the configuration points at, the counterpart of
-	// %test.forum.attachments.path. The attachment suites write their probe files here.
-	Attachments string
-
 	// Mail keeps the two notifications the app sends, since the transport is the mock.
 	Mail *mail.Mock
 
@@ -79,8 +74,7 @@ type Harness struct {
 // New seeds data.yml and builds the server around it.
 func New(t *testing.T) *Harness {
 	t.Helper()
-	dir := t.TempDir()
-	cfg := dbtest.Config(t, dir)
+	cfg := dbtest.Config(t)
 	g := dbtest.Open(t, cfg)
 	dbtest.Reset(t, g)
 
@@ -111,32 +105,16 @@ func New(t *testing.T) *Harness {
 
 	return &Harness{
 		t: t, Server: server, DB: g, Store: store, Seed: dbtest.Load(t, g), Cfg: cfg,
-		Attachments: dir, Mail: sender, Supervisor: supervisor, client: client, baseURL: httpServer.URL,
+		Mail: sender, Supervisor: supervisor, client: client, baseURL: httpServer.URL,
 	}
 }
 
-// LoadIndex, LoadOpenttd, LoadScores and LoadAttachments add the extra fixture files. Nothing deletes
-// rows between the loads, so the per-table counters continue: index-data.yml's users are 5 and 6, and
-// attachments-data.yml's topic is 6 and its post 7.
+// LoadIndex, LoadOpenttd and LoadScores add the extra fixture files. Nothing deletes rows between the
+// loads, so the per-table counters continue: index-data.yml's users are 5 and 6, scores-data.yml's
+// players 5..16 when it is loaded on its own.
 func (h *Harness) LoadIndex()   { h.t.Helper(); dbtest.LoadIndex(h.t, h.DB, h.Seed) }
 func (h *Harness) LoadOpenttd() { h.t.Helper(); dbtest.LoadOpenttd(h.t, h.DB, h.Seed) }
 func (h *Harness) LoadScores()  { h.t.Helper(); dbtest.LoadScores(h.t, h.DB, h.Seed) }
-
-// LoadAttachments adds attachments-data.yml and writes the files it points at. probe-absent.txt is
-// deliberately never written: attachment 3 must fail to open.
-func (h *Harness) LoadAttachments() {
-	h.t.Helper()
-	dbtest.LoadAttachments(h.t, h.DB, h.Seed)
-	writeFile(h.t, h.Attachments, "probe-report.txt", []byte("1234567890ab"))
-	writeFile(h.t, h.Attachments, "probe-large.bin", make([]byte, 70000))
-}
-
-func writeFile(t *testing.T, dir, name string, body []byte) {
-	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, name), body, 0o644); err != nil {
-		t.Fatalf("apptest: write %s: %v", name, err)
-	}
-}
 
 // SetClock pins the clock the views read for Date.since(), so the relative dates on the home page and the
 // leaderboard are assertable.
@@ -144,12 +122,12 @@ func (h *Harness) SetClock(now time.Time) {
 	h.Server.App.Now = func() time.Time { return now }
 }
 
-// PageSize is forum.pageSize. The Java suites reached it by reflection; the Go app reads it from the
+// PageSize is app.pageSize. The Java suites reached it by reflection; the Go app reads it from the
 // configuration, so a suite overrides the value it has been given.
 func (h *Harness) PageSize(size int) { h.Server.App.Config.PageSize = size }
 
-// ClearCookies drops the jar, which is FunctionalTest.clearCookies(): BaseForumViewTest calls it at the
-// start of every case, because a rejection kept by an earlier request changes what a later form renders.
+// ClearCookies drops the jar, which is FunctionalTest.clearCookies(): every suite calls it at the
+// start of a case, because a rejection kept by an earlier request changes what a later form renders.
 func (h *Harness) ClearCookies() {
 	h.t.Helper()
 	jar, err := cookiejar.New(nil)
@@ -335,8 +313,8 @@ func (h *Harness) Markup(resp *Response) string {
 	return string(whitespace.ReplaceAll(resp.Body, []byte(" ")))
 }
 
-// RawBody is the bytes the app wrote, un-decoded: forum.Attachments.download() pads its 64 KB buffer
-// with NULs, which no markup assertion can pin.
+// RawBody is the bytes the app wrote, un-decoded: whitespace-collapsed markup cannot pin a body whose
+// bytes are significant (the captcha png, a page asserted byte for byte).
 func (h *Harness) RawBody(resp *Response) []byte { return resp.Body }
 
 // Header is a response header, or "" when absent.
@@ -425,7 +403,7 @@ func (h *Harness) Errors(resp *Response) []validation.Error {
 
 // ErrorText is errorsOf(response).toString(): one entry per field, the entry written last winning,
 // because decodeCookie() fills a HashMap. #{error} shows the first rejection of a field, so a suite
-// that has to prove a second one exists (forum.Users.update()'s "Wrong password" behind
+// that has to prove a second one exists (controllers.Users.Update()'s "Wrong password" behind
 // "Minimum size is 5") asserts through this instead.
 //
 // The value is the raw stored string - the message key for a framework check, the literal for
@@ -524,10 +502,10 @@ func (h *Harness) AssertHeader(resp *Response, name, want string) {
 
 // AssertContains checks a needle against markup, ignoring whitespace entirely: both sides are compacted
 // before the comparison. The Java suites copied needles from Play's indented templates, and templ writes
-// nested elements with no whitespace and drops the space before an inline expression ("3 posts in2
-// topics"), so the copied needles stay valid only if the whitespace is not significant. A void element's
-// trailing slash is dropped too: Play writes <input ... />, templ writes <input ...>. test/parity/golden-diff
-// strips whitespace the same way, so this matches the gate's notion of equality.
+// nested elements with no whitespace and drops the space before an inline expression, so the copied
+// needles stay valid only if the whitespace is not significant. A void element's trailing slash is
+// dropped too: Play writes <input ... />, templ writes <input ...>. test/parity/golden-diff strips
+// whitespace the same way, so this matches the gate's notion of equality.
 func (h *Harness) AssertContains(needle, body string) {
 	h.t.Helper()
 	if !strings.Contains(compact(body), compact(needle)) {
@@ -668,16 +646,18 @@ func (h *Harness) AssertForbiddenBody(body string) {
 		"<p class=\"subtitle is-6\">You don't have the permission to access this page.</p> </div>", body)
 }
 
-// AssertNotFoundBody is errors/404.html, which every notFoundIfNull() of the app reaches.
+// AssertNotFoundBody is errors/404.html, which every notFoundIfNull() of the app reaches. The subtitle
+// named a forum, topic or post while that was the only thing that 404ed; with the feature gone the page
+// says simply that the page does not exist.
 func (h *Harness) AssertNotFoundBody(body string) {
 	h.t.Helper()
 	h.AssertContains("<div class=\"block\"> <h1 class=\"title is-3\">Forbidden</h1> "+
-		"<p class=\"subtitle is-6\">The forum, topic, or post you search does not exist !</p> </div>", body)
+		"<p class=\"subtitle is-6\">The page you search does not exist !</p> </div>", body)
 }
 
 // TableRows is tableRows(body): the data rows in document order. Rows inside a tbody are taken as they
-// are; users/index.html and forum/Forums/show.html have no tbody, so their rows are read from the whole
-// document and the thead rows, which hold th cells, are skipped.
+// are; users/index.html has no tbody, so its rows are read from the whole document and the thead rows,
+// which hold th cells, are skipped.
 func (h *Harness) TableRows(body string) []string {
 	h.t.Helper()
 	var scanned []string
@@ -783,7 +763,7 @@ func (h *Harness) NobodyCtx(path, controller string) *web.Ctx {
 // Render is BaseForumViewTest.renderView(): render a component with no HTTP pipeline and collapse every
 // run of whitespace, which is what markup() did to a response body. Java's args map becomes the typed
 // data struct of the component, so a branch no request can reach is exercised by building that struct:
-// a nil LastPost is topic.lastPost == null.
+// a nil BestGameRow.Winner is PlayedGame.getWinner() answering null.
 func (h *Harness) Render(component templ.Component) string {
 	h.t.Helper()
 	var buffer strings.Builder

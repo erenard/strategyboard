@@ -35,8 +35,8 @@ func err404(err error, msg string) error {
 	return err
 }
 
-// orNoRow is find(...).first(): no row is null, not an error. forum.lastPost and topic.firstPost are
-// read this way, and their templates' #{else} branch prints "No post".
+// orNoRow is find(...).first(): no row is null, not an error. Users.sendPassword() and
+// Users.showEmail() read a lookup this way and reject the form when nothing answers.
 func orNoRow(err error) error {
 	if errors.Is(err, queries.ErrNotFound) {
 		return nil
@@ -56,16 +56,6 @@ func notFoundIfNull[T any](row *T, msg string) error {
 //
 // Play reverse-routes nested calls and template links; Go has no reverse router, so the paths are
 // written here, matching the route table src/cmd/strategyboard/main.go installs.
-
-func forumPath(id int64) string { return fmt.Sprintf("/forums/%d", id) }
-
-func topicPath(forumID, topicID int64) string {
-	return fmt.Sprintf("/forums/%d/topics/%d", forumID, topicID)
-}
-
-func newTopicPath(forumID int64) string { return forumPath(forumID) + "/newTopic" }
-
-func replyPath(forumID, topicID int64) string { return topicPath(forumID, topicID) + "/reply" }
 
 func userPath(id int64) string { return fmt.Sprintf("/users/%d", id) }
 
@@ -88,128 +78,6 @@ func backToPreviousPage(ctx *web.Ctx) error {
 }
 
 // ~~~~~~~~~~~~ people
-
-// isAdmin is the admin bypass of Profile.Security.check() and Forums.canSeeHiddenTopics(): the user's
-// group carries UserGroup.admin, which passes every category without reading a Permission row.
-func isAdmin(ctx *web.Ctx, user *models.User) bool {
-	if user == nil || user.GroupID == 0 {
-		return false
-	}
-	group, err := ctx.Store.UserGroupByID(user.GroupID)
-	if err != nil {
-		return false
-	}
-	return group != nil && bool(group.Admin)
-}
-
-// canSeeHiddenTopics is forum.Forums.canSeeHiddenTopics(): hidden topics and posts are counted at
-// Permission.moderate or above, per category.
-func canSeeHiddenTopics(ctx *web.Ctx, user *models.User, category models.Category) bool {
-	if user == nil {
-		return false
-	}
-	if isAdmin(ctx, user) {
-		return true
-	}
-	permission, err := ctx.Store.PermissionFor(user.GroupID, category.ID)
-	if err != nil || permission == nil {
-		return false
-	}
-	return permission.AccessLevel >= models.AccessModerate
-}
-
-// posterOf resolves post.postedBy to the name and id a template prints, plus postedBy.postsCount, the
-// number #{pluralize} puts beside the name. Play read both through lazy JPA relations, one row each.
-func posterOf(ctx *web.Ctx, userID int64) (views.Poster, int64, error) {
-	user, err := ctx.Store.UserByID(userID)
-	if err != nil {
-		return views.Poster{}, 0, err
-	}
-	posts, err := ctx.Store.UserPostsCount(userID)
-	if err != nil {
-		return views.Poster{}, 0, err
-	}
-	poster := views.Poster{}
-	if user != nil {
-		poster = views.Poster{ID: user.ID, Name: user.Name}
-	}
-	return poster, posts, nil
-}
-
-// posterName resolves a user relation to its name only: message.from, message.to and a game's winner
-// print a name, never a post count.
-func posterName(ctx *web.Ctx, userID int64) (views.Poster, error) {
-	user, err := ctx.Store.UserByID(userID)
-	if err != nil {
-		return views.Poster{}, err
-	}
-	poster := views.Poster{}
-	if user != nil {
-		poster = views.Poster{ID: user.ID, Name: user.Name}
-	}
-	return poster, nil
-}
-
-// postRow is #{showPost post /}: the post, its author, its count of posts, its attachments and, when
-// showTopic is true, the "Posted in <forum> - <subject>" line.
-func postRow(ctx *web.Ctx, post models.Post, showTopic bool) (views.PostRow, error) {
-	poster, posts, err := posterOf(ctx, post.PostedByID)
-	if err != nil {
-		return views.PostRow{}, err
-	}
-	attachments, err := ctx.Store.PostAttachments(post.ID)
-	if err != nil {
-		return views.PostRow{}, err
-	}
-	row := views.PostRow{
-		Post:         post,
-		Poster:       poster,
-		PosterPosts:  posts,
-		Attachments:  attachments,
-		TopicID:      post.TopicID,
-		TopicSubject: post.Subject.String,
-		ShowTopic:    showTopic,
-	}
-	if !showTopic {
-		return row, nil
-	}
-	topic, err := ctx.Store.TopicByID(post.TopicID)
-	if err != nil {
-		return row, err
-	}
-	if topic == nil {
-		return row, nil
-	}
-	row.TopicForumID = topic.ForumID
-	forum, err := ctx.Store.ForumByID(topic.ForumID)
-	if err != nil {
-		return row, err
-	}
-	if forum != nil {
-		row.TopicForumName = forum.Name
-	}
-	return row, nil
-}
-
-// lastPostCell is the forum.lastPost / topic.lastPost cell: the date, the author, and the topic the
-// "view" link points at, whose page is the last one of that topic's posts.
-func lastPostCell(ctx *web.Ctx, post *models.Post, forumID int64) (views.LastPost, error) {
-	poster, _, err := posterOf(ctx, post.PostedByID)
-	if err != nil {
-		return views.LastPost{}, err
-	}
-	posts, err := ctx.Store.TopicPostsCount(post.TopicID)
-	if err != nil {
-		return views.LastPost{}, err
-	}
-	return views.LastPost{
-		PostedAt:   post.PostedAt,
-		Poster:     poster,
-		TopicID:    post.TopicID,
-		TopicPosts: posts,
-		ForumID:    forumID,
-	}, nil
-}
 
 // gameRow is one row of showRecentGames: a finished game, its scenario and its winner. The winner is
 // PlayedGameScore.getWinner(game), not the player the query grouped on.
@@ -239,17 +107,14 @@ func bestGameRows(ctx *web.Ctx, rows []queries.BestPlayedGame) ([]views.BestGame
 		if err != nil {
 			return nil, err
 		}
-		row := views.BestGameRow{Game: r.Game, Score: int64(r.Achievement)}
-		if winner != nil {
-			row.Winner = &views.Poster{ID: winner.Player.ID, Name: winner.Player.Name}
-		}
+		row := views.BestGameRow{Game: r.Game, Score: int64(r.Achievement), Winner: winner}
 		out = append(out, row)
 	}
 	return out, nil
 }
 
-// connectedOrBack is the guard forum.Users.profile(), forum.Messages.inbox() and outbox() put in front
-// of every body: the anonymous session passes @Check(LOGGED) but has no real user.
+// connectedOrBack is the guard forum.Users.profile() puts in front of its body: the anonymous session
+// passes @Check(LOGGED) but has no real user.
 func connectedOrBack(ctx *web.Ctx) (*models.User, error) {
 	if ctx.Connected == nil {
 		return nil, backToPreviousPage(ctx)

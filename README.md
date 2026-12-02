@@ -7,7 +7,10 @@ One static binary (`src/cmd/strategyboard`): serves the app (Echo + GORM on Mari
 `src/views/`, static assets embedded from `src/assets/public/`) and holds the OpenTTD robot in process
 through the vendored `com.openttd` library (`src/openttd`, see `src/openttd/UPSTREAM.md`). The gamescript
 is `src/gamescript/`. One source root (`src/`), one test root (`test/`). The legacy Play
-Framework app was retired in the retirement commit; its behaviour is pinned by `test/golden/`.
+Framework app was retired in the retirement commit; its behaviour is pinned by `test/golden/`. The forum
+feature (categories, forums, topics, posts, attachments, private messages) was removed on
+`forum-removal`: the leaderboard, the server status boxes, member accounts and `/admin` remain, and the
+database keeps the forum tables as orphaned data (no DDL runs here).
 `ARCHITECTURE.md` describes the system — structure, components, data stores, integrations, deployment,
 glossary; `AGENTS.md` carries the operational rules.
 
@@ -25,8 +28,8 @@ Then, from `strategyboard/`:
 - **`conf/strategyboard.conf`** — copy `conf/strategyboard.conf.example` and fill in the two secrets
   (`application.secret`, `openttd.password`). Git-ignored; in deployment it lives at
   `/etc/strategyboard.conf`.
-- **`/home/eric/www/upload`** must exist (forum attachments), plus `/home/eric/www/upload/test` for
-  `--framework-id test`.
+- No runtime directory: the binary reads no file besides its config. `/home/eric/www/upload` is the
+  removed forum feature's attachment data and nothing opens it.
 - The gates restore the production dump
   `/home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql`.
 
@@ -67,5 +70,7 @@ file layout, the sandbox settings, and nginx (`deploy/nginx.conf` fronts :80/:44
     make boot-test  # systemd unit behaviour without systemd (test/boot/boot-test.sh)
     make nginx-test # deploy/nginx.conf + 20 proxy checks on derived unprivileged ports
 
-`test/parity/README.md` explains what the comparator ignores and why: the goldens are Play's final captured
-responses (2026-11-29) and are frozen — the legacy app is gone, nothing refreshes them.
+`test/parity/README.md` explains what the comparator ignores and why: the goldens are Play's responses
+captured on 2026-11-29, re-baselined once by the forum removal (23 forum captures deleted, 21 replaced by
+the Go binary's own response), and nothing refreshes them automatically. Never edit a golden to make the
+gate pass — re-capture, review, copy the intended files.

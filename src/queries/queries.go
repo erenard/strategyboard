@@ -4,10 +4,7 @@
 // Two rules throughout:
 //   - column names are the legacy ones (postedBy_id, playedGame_id, displayOrder, achivement);
 //   - ordering is whatever Play produced. Play's JPQL mostly has no ORDER BY, and InnoDB answers those
-//     in id order — the golden captures confirm it (categories Special then OpenTTD, forums by id).
-//     Topic lists are ordered by the latest post, which needs a GROUP BY here: Play's
-//     "select distinct t from Topic t, Post p ... order by p.postedAt desc" cannot be written as a plain
-//     DISTINCT in MySQL, because an ORDER BY column outside the select list is rejected with DISTINCT.
+//     in id order — the golden captures confirm it (the leaderboard slice, members by name).
 //
 // Paging mirrors Play's find(...).fetch(page, pageSize): page is 1-based, offset is (page-1)*pageSize.
 package queries
@@ -15,7 +12,6 @@ package queries
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"gorm.io/gorm"
@@ -43,353 +39,6 @@ func offset(page, pageSize int) int {
 		pageSize = 1
 	}
 	return (page - 1) * pageSize
-}
-
-// ~~~~~~~~~~~~ Category
-
-func (s *Store) AllCategories() ([]models.Category, error) {
-	var out []models.Category
-	err := s.g.Order("id").Find(&out).Error
-	return out, err
-}
-
-// CategoriesForUser is Category.forUser(email): the categories the user's group may see at all
-// (accessLevel > 0). An anonymous visitor is resolved by the anonymous address, which is why an
-// empty address yields no category and every @Check(VIEWER) page answers 403.
-func (s *Store) CategoriesForUser(email string) ([]models.Category, error) {
-	var out []models.Category
-	err := s.g.Raw(`
-		SELECT DISTINCT c.id, c.name, c.displayOrder
-		  FROM Category c
-		  JOIN Permission p ON p.category_id = c.id
-		  JOIN UserGroup g ON p.group_id = g.id
-		  JOIN User u ON u.group_id = g.id
-		 WHERE u.email = ? AND p.accessLevel > 0
-		 ORDER BY c.id`, email).Scan(&out).Error
-	return out, err
-}
-
-func (s *Store) CategoryForums(categoryID int64, page, pageSize int) ([]models.Forum, error) {
-	var out []models.Forum
-	err := s.g.Where("category_id = ?", categoryID).Order("id").
-		Limit(pageSize).Offset(offset(page, pageSize)).Find(&out).Error
-	return out, err
-}
-
-func (s *Store) CategoryCount(table, column string, categoryID int64, onlyVisible bool) (int64, error) {
-	// Topic and Post reach a category through their forum.
-	var q string
-	switch table {
-	case "Topic":
-		q = `SELECT COUNT(*) FROM Topic t JOIN Forum f ON f.id = t.forum_id WHERE f.category_id = ?`
-	case "Post":
-		q = `SELECT COUNT(*) FROM Post p JOIN Topic t ON t.id = p.topic_id JOIN Forum f ON f.id = t.forum_id WHERE f.category_id = ?`
-	default:
-		return 0, fmt.Errorf("queries: category count of %s", table)
-	}
-	if onlyVisible {
-		q += ` AND t.hidden = 0`
-	}
-	var n int64
-	if err := s.g.Raw(q, categoryID).Scan(&n).Error; err != nil {
-		return 0, err
-	}
-	return n, nil
-}
-
-// CategoryLastPost is Category.getLastPost(): the newest post of any forum in the category, hidden
-// topics included (Play does not filter them here).
-func (s *Store) CategoryLastPost(categoryID int64) (*models.Post, error) {
-	var post models.Post
-	err := s.g.Raw(`
-		SELECT p.id, p.subject, p.content, p.postedAt, p.editedAt, p.postedBy_id, p.topic_id
-		  FROM Post p
-		  JOIN Topic t ON t.id = p.topic_id
-		  JOIN Forum f ON f.id = t.forum_id
-		 WHERE f.category_id = ?
-		 ORDER BY p.postedAt DESC LIMIT 1`, categoryID).First(&post).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &post, err
-}
-
-// ~~~~~~~~~~~~ Forum
-
-func (s *Store) ForumByID(id int64) (*models.Forum, error) {
-	var forum models.Forum
-	err := s.g.First(&forum, id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &forum, err
-}
-
-func (s *Store) ForumByName(name string) (*models.Forum, error) {
-	var forum models.Forum
-	err := s.g.Where("name = ?", name).First(&forum).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &forum, err
-}
-
-func (s *Store) ForumCount(forumID int64, table string, onlyVisible bool) (int64, error) {
-	var q string
-	switch table {
-	case "Topic":
-		q = `SELECT COUNT(*) FROM Topic t WHERE t.forum_id = ?`
-	case "Post":
-		q = `SELECT COUNT(*) FROM Post p JOIN Topic t ON t.id = p.topic_id WHERE t.forum_id = ?`
-	default:
-		return 0, fmt.Errorf("queries: forum count of %s", table)
-	}
-	if onlyVisible {
-		q += ` AND t.hidden = 0`
-	}
-	var n int64
-	if err := s.g.Raw(q, forumID).Scan(&n).Error; err != nil {
-		return 0, err
-	}
-	return n, nil
-}
-
-// ForumTopics is Forum.getTopics() / getVisibleTopics(). Play's HQL selects distinct topics through the
-// Post join and orders by p.postedAt, so MySQL dedups the topics before applying the page limit: a page
-// holds up to pageSize topics, ordered by each topic's newest post.
-func (s *Store) ForumTopics(forumID int64, page, pageSize int, includeHidden bool) ([]models.Topic, error) {
-	q := `
-		SELECT DISTINCT t.id, t.views, t.hidden, t.locked, t.forum_id
-		  FROM Topic t JOIN Post p ON p.topic_id = t.id
-		 WHERE t.forum_id = ?`
-	if !includeHidden {
-		q += ` AND t.hidden = 0`
-	}
-	q += ` ORDER BY p.postedAt DESC LIMIT ? OFFSET ?`
-	var rows []models.Topic
-	if err := s.g.Raw(q, forumID, pageSize, offset(page, pageSize)).Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	out := make([]models.Topic, 0, len(rows))
-	seen := map[int64]bool{}
-	for _, topic := range rows {
-		if seen[topic.ID] {
-			continue
-		}
-		seen[topic.ID] = true
-		out = append(out, topic)
-	}
-	return out, nil
-}
-
-// ForumLastPost is Forum.getLastPost(): the newest post of the forum, hidden topics dropped.
-func (s *Store) ForumLastPost(forumID int64) (*models.Post, error) {
-	var post models.Post
-	err := s.g.Raw(`
-		SELECT p.id, p.subject, p.content, p.postedAt, p.editedAt, p.postedBy_id, p.topic_id
-		  FROM Post p JOIN Topic t ON t.id = p.topic_id
-		 WHERE t.forum_id = ? AND t.hidden = 0
-		 ORDER BY p.postedAt DESC LIMIT 1`, forumID).First(&post).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &post, err
-}
-
-// SetForumLocked is forum.Forums.lock()'s forum.locked = !forum.locked followed by forum.save(), which
-// Play needed explicitly because a plain field mutation is not flushed.
-func (s *Store) SetForumLocked(forumID int64, locked bool) error {
-	return s.g.Model(models.Forum{}).Where("id = ?", forumID).UpdateColumn("locked", locked).Error
-}
-
-// ~~~~~~~~~~~~ Topic
-
-func (s *Store) TopicByID(id int64) (*models.Topic, error) {
-	var topic models.Topic
-	err := s.g.First(&topic, id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &topic, err
-}
-
-func (s *Store) TopicPosts(topicID int64, page, pageSize int) ([]models.Post, error) {
-	var out []models.Post
-	err := s.g.Where("topic_id = ?", topicID).Order("id").
-		Limit(pageSize).Offset(offset(page, pageSize)).Find(&out).Error
-	return out, err
-}
-
-func (s *Store) TopicPostsCount(topicID int64) (int64, error) {
-	var n int64
-	err := s.g.Model(models.Post{}).Where("topic_id = ?", topicID).Count(&n).Error
-	return n, err
-}
-
-// TopicVoicesCount is Topic.getVoicesCount(): distinct authors of the topic's posts.
-func (s *Store) TopicVoicesCount(topicID int64) (int64, error) {
-	var n int64
-	err := s.g.Raw(`SELECT COUNT(DISTINCT p.postedBy_id) FROM Post p WHERE p.topic_id = ?`, topicID).Scan(&n).Error
-	return n, err
-}
-
-func (s *Store) topicPost(topicID int64, direction string) (*models.Post, error) {
-	var post models.Post
-	err := s.g.Raw(`
-		SELECT id, subject, content, postedAt, editedAt, postedBy_id, topic_id
-		  FROM Post WHERE topic_id = ? ORDER BY postedAt `+direction+` LIMIT 1`, topicID).First(&post).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &post, err
-}
-
-// TopicFirstPost carries the subject a page titles the topic with.
-func (s *Store) TopicFirstPost(topicID int64) (*models.Post, error) {
-	return s.topicPost(topicID, "ASC")
-}
-
-func (s *Store) TopicLastPost(topicID int64) (*models.Post, error) {
-	return s.topicPost(topicID, "DESC")
-}
-
-// IncTopicViews is Topics.show()'s topic.views += 1; Play needed an explicit save() for it, so the
-// increment is a statement here rather than a field mutation.
-func (s *Store) IncTopicViews(topicID int64) error {
-	return s.g.Model(models.Topic{}).Where("id = ?", topicID).
-		UpdateColumn("views", gorm.Expr("views + 1")).Error
-}
-
-func (s *Store) SetTopicLocked(topicID int64, locked bool) error {
-	return s.g.Model(models.Topic{}).Where("id = ?", topicID).UpdateColumn("locked", locked).Error
-}
-
-func (s *Store) SetTopicHidden(topicID int64, hidden bool) error {
-	return s.g.Model(models.Topic{}).Where("id = ?", topicID).UpdateColumn("hidden", hidden).Error
-}
-
-func (s *Store) MoveTopic(topicID, toForumID int64) error {
-	return s.g.Model(models.Topic{}).Where("id = ?", topicID).UpdateColumn("forum_id", toForumID).Error
-}
-
-// DeleteTopic removes the topic. The FKs from Post and Attachment are cascade-free in the legacy schema,
-// so the posts go first: Play's topic.delete() relied on Hibernate's CascadeType.ALL on the posts
-// collection. The attachments of those posts are deliberately not removed - Attachment.post is a plain
-// @ManyToOne with no cascade, so Hibernate refused through Attachment.post_id and Play answered 500, and
-// a topic carrying an attachment is still undeletable here.
-func (s *Store) DeleteTopic(topicID int64) error {
-	return s.g.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("topic_id = ?", topicID).Delete(&models.Post{}).Error; err != nil {
-			return err
-		}
-		return tx.Delete(&models.Topic{}, topicID).Error
-	})
-}
-
-// ~~~~~~~~~~~~ Post
-
-func (s *Store) PostByID(id int64) (*models.Post, error) {
-	var post models.Post
-	err := s.g.First(&post, id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &post, err
-}
-
-func (s *Store) PostAttachments(postID int64) ([]models.Attachment, error) {
-	var out []models.Attachment
-	err := s.g.Where("post_id = ?", postID).Order("id").Find(&out).Error
-	return out, err
-}
-
-// AttachmentByID is Attachment.findById(id), the row forum.Attachments.download() streams.
-func (s *Store) AttachmentByID(id int64) (*models.Attachment, error) {
-	var attachment models.Attachment
-	err := s.g.First(&attachment, id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrNotFound
-	}
-	return &attachment, err
-}
-
-// CreateTopic is Forum.newTopic(): the topic and its first post in one transaction, because a topic
-// without a post would never appear in a list ordered by postedAt.
-func (s *Store) CreateTopic(forumID, userID int64, subject, content string) (*models.Topic, error) {
-	var topic models.Topic
-	err := s.g.Transaction(func(tx *gorm.DB) error {
-		topic = models.Topic{ForumID: forumID}
-		if err := tx.Create(&topic).Error; err != nil {
-			return err
-		}
-		post := models.Post{
-			Subject:    sql.NullString{String: subject, Valid: true},
-			Content:    content,
-			PostedAt:   time.Now(),
-			PostedByID: userID,
-			TopicID:    topic.ID,
-		}
-		return tx.Create(&post).Error
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &topic, nil
-}
-
-// Reply adds a post to an existing topic. subject is NULL when the reply form sent none, exactly as
-// forum.Topics.createReply() binds the parameter it declares but never renders an input for.
-func (s *Store) Reply(topicID, userID int64, subject sql.NullString, content string) (*models.Post, error) {
-	post := models.Post{
-		Subject:    subject,
-		Content:    content,
-		PostedAt:   time.Now(),
-		PostedByID: userID,
-		TopicID:    topicID,
-	}
-	if err := s.g.Create(&post).Error; err != nil {
-		return nil, err
-	}
-	return &post, nil
-}
-
-// ~~~~~~~~~~~~ Message
-
-// MessageInbox is Message.inbox(user, page, pageSize).
-func (s *Store) MessageInbox(userID int64, page, pageSize int) ([]models.Message, error) {
-	var out []models.Message
-	err := s.g.Where("to_id = ?", userID).Order("id").
-		Limit(pageSize).Offset(offset(page, pageSize)).Find(&out).Error
-	return out, err
-}
-
-func (s *Store) MessageInboxCount(userID int64) (int64, error) {
-	var n int64
-	err := s.g.Model(models.Message{}).Where("to_id = ?", userID).Count(&n).Error
-	return n, err
-}
-
-// MessageOutbox is Message.outbox(): the alias is needed because "from" is reserved, exactly as the
-// Java comment says.
-func (s *Store) MessageOutbox(userID int64, page, pageSize int) ([]models.Message, error) {
-	var out []models.Message
-	err := s.g.Raw(`
-		SELECT m.id, m.subject, m.content, m.at, m.readed, m.from_id, m.to_id
-		  FROM Message m WHERE m.from_id = ? ORDER BY m.id LIMIT ? OFFSET ?`,
-		userID, pageSize, offset(page, pageSize)).Scan(&out).Error
-	return out, err
-}
-
-func (s *Store) MessageOutboxCount(userID int64) (int64, error) {
-	var n int64
-	err := s.g.Raw(`SELECT COUNT(*) FROM Message m WHERE m.from_id = ?`, userID).Scan(&n).Error
-	return n, err
-}
-
-func (s *Store) NewMessagesCount(userID int64) (int64, error) {
-	var n int64
-	err := s.g.Model(models.Message{}).Where("to_id = ? AND readed = 0", userID).Count(&n).Error
-	return n, err
 }
 
 // ~~~~~~~~~~~~ User
@@ -494,24 +143,15 @@ func (s *Store) CountActiveUsers() (int64, error) {
 	return n, err
 }
 
+// activeUsersSQL is User.findAllActive() and User.countActive(): a member counts when the row is active
+// and they have scored a game. Play also counted a member who had posted, which is what made the dump's
+// list 776 long; with the forum feature gone the Post branch is dropped, so 11 accounts that posted but
+// never played leave the Members page (765 remain).
 const activeUsersSQL = `
 	SELECT u.id, u.email, u.name, u.passwordHash, u.uuid, u.active, u.confirmed, u.group_id
 	  FROM User u
 	 WHERE u.active = 1
-	   AND (u.id IN (SELECT s.user_id FROM PlayedGameScore s) OR u.id IN (SELECT p.postedBy_id FROM Post p))`
-
-func (s *Store) UserPostsCount(userID int64) (int64, error) {
-	var n int64
-	err := s.g.Model(models.Post{}).Where("postedBy_id = ?", userID).Count(&n).Error
-	return n, err
-}
-
-// UserTopicsCount is User.getTopicsCount(): distinct topics the user has posted in.
-func (s *Store) UserTopicsCount(userID int64) (int64, error) {
-	var n int64
-	err := s.g.Raw(`SELECT COUNT(DISTINCT t.id) FROM Topic t JOIN Post p ON p.topic_id = t.id WHERE p.postedBy_id = ?`, userID).Scan(&n).Error
-	return n, err
-}
+	   AND u.id IN (SELECT s.user_id FROM PlayedGameScore s)`
 
 func (s *Store) UserGamesCount(userID int64) (int64, error) {
 	var n int64
@@ -519,19 +159,6 @@ func (s *Store) UserGamesCount(userID int64) (int64, error) {
 	return n, err
 }
 
-// UserRecentPosts is User.getRecentsPosts(): the 10 newest posts in visible topics.
-func (s *Store) UserRecentPosts(userID int64) ([]models.Post, error) {
-	var out []models.Post
-	err := s.g.Raw(`
-		SELECT p.id, p.subject, p.content, p.postedAt, p.editedAt, p.postedBy_id, p.topic_id
-		  FROM Post p JOIN Topic t ON t.id = p.topic_id
-		 WHERE p.postedBy_id = ? AND t.hidden = 0
-		 ORDER BY p.postedAt DESC LIMIT 10`, userID).Scan(&out).Error
-	return out, err
-}
-
-// UserRecentGames is User.getRecentsGames(): the 10 newest scored games of the user. The scores rows
-// are walked, so a game scored twice appears twice, as in Java.
 func (s *Store) UserRecentGames(userID int64) ([]models.PlayedGame, error) {
 	var out []models.PlayedGame
 	err := s.g.Raw(`
@@ -539,21 +166,6 @@ func (s *Store) UserRecentGames(userID int64) ([]models.PlayedGame, error) {
 		  FROM PlayedGameScore s JOIN PlayedGame g ON g.id = s.playedGame_id
 		 WHERE s.user_id = ?
 		 ORDER BY g.end DESC LIMIT 10`, userID).Scan(&out).Error
-	return out, err
-}
-
-// UserCategories is User.getCategories(): every category for an admin group, otherwise the ones its
-// group has a Permission row for.
-func (s *Store) UserCategories(groupID int64, admin bool) ([]models.Category, error) {
-	if admin {
-		return s.AllCategories()
-	}
-	var out []models.Category
-	err := s.g.Raw(`
-		SELECT DISTINCT c.id, c.name, c.displayOrder
-		  FROM Category c JOIN Permission p ON p.category_id = c.id
-		 WHERE p.group_id = ? AND p.accessLevel > 0
-		 ORDER BY c.id`, groupID).Scan(&out).Error
 	return out, err
 }
 
@@ -588,19 +200,6 @@ func (s *Store) UserGroupUsersCount(groupID int64) (int64, error) {
 	var n int64
 	err := s.g.Model(models.User{}).Where("group_id = ?", groupID).Count(&n).Error
 	return n, err
-}
-
-// ~~~~~~~~~~~~ Permission
-
-// PermissionFor is Permission.findByUserGroupAndCategory(): one row per (group, category), nil when
-// the group has none, which is what refuses every profile.
-func (s *Store) PermissionFor(groupID, categoryID int64) (*models.Permission, error) {
-	var permission models.Permission
-	err := s.g.Where("group_id = ? AND category_id = ?", groupID, categoryID).First(&permission).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	return &permission, err
 }
 
 // ~~~~~~~~~~~~ Leaderboard

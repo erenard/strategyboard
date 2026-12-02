@@ -10,21 +10,16 @@ import (
 )
 
 func TestLoadAssignsPlaysIds(t *testing.T) {
-	cfg := dbtest.Config(t, t.TempDir())
+	cfg := dbtest.Config(t)
 	g := dbtest.Open(t, cfg)
 	dbtest.Reset(t, g)
 	seed := dbtest.Load(t, g)
 
-	// The ids test/data.yml assigns, in the order its entries appear.
+	// The ids test/data.yml assigns, in the order its entries appear. The forum entities of the file are
+	// not loaded any more, so only the groups and users of data.yml are pinned here.
 	want := map[string]map[string]int64{
 		"UserGroup": {"admin": 1, "moderators": 2, "users": 3, "anonymous": 4},
-		"Category":  {"moderatorsCategory": 1, "mainCategory": 2},
-		"Permission": {"postMain": 1, "moderateMain": 2, "postModerators": 3, "viewModerators": 4,
-			"viewAnonymous": 5},
-		"User":  {"admin": 1, "modo": 2, "bob": 3, "anonymous": 4},
-		"Forum": {"mainForum1": 1, "mainForum2": 2, "modoForum1": 3, "modoForum2": 4, "homePage": 5},
-		"Topic": {"t1": 1, "t2": 2, "t3": 3, "news1": 4, "news2": 5},
-		"Post":  {"p1": 1, "p2": 2, "p3": 3, "p4": 4, "p5": 5, "p6": 6},
+		"User":      {"admin": 1, "modo": 2, "bob": 3, "anonymous": 4},
 	}
 	for table, aliases := range want {
 		for alias, id := range aliases {
@@ -42,18 +37,8 @@ func seedAlias(t *testing.T, seed *dbtest.Seed, table, alias string) int64 {
 	switch table {
 	case "UserGroup":
 		return seed.Group(t, alias)
-	case "Category":
-		return seed.Category(t, alias)
-	case "Permission":
-		return seed.Permission(t, alias)
 	case "User":
 		return seed.User(t, alias)
-	case "Forum":
-		return seed.Forum(t, alias)
-	case "Topic":
-		return seed.Topic(t, alias)
-	case "Post":
-		return seed.Post(t, alias)
 	default:
 		t.Fatalf("unknown fixture table %s", table)
 		return 0
@@ -61,7 +46,7 @@ func seedAlias(t *testing.T, seed *dbtest.Seed, table, alias string) int64 {
 }
 
 func TestResetRestartsWithFixtureLoad(t *testing.T) {
-	cfg := dbtest.Config(t, t.TempDir())
+	cfg := dbtest.Config(t)
 	g := dbtest.Open(t, cfg)
 	dbtest.Reset(t, g)
 	first := dbtest.Load(t, g)
@@ -82,17 +67,26 @@ func TestResetRestartsWithFixtureLoad(t *testing.T) {
 }
 
 func TestBitColumnsRoundTrip(t *testing.T) {
-	cfg := dbtest.Config(t, t.TempDir())
+	cfg := dbtest.Config(t)
 	g := dbtest.Open(t, cfg)
 	dbtest.Reset(t, g)
 	seed := dbtest.Load(t, g)
 
-	var topic models.Topic
-	if err := g.First(&topic, seed.Topic(t, "t3")).Error; err != nil {
-		t.Fatalf("read topic t3: %v", err)
+	// A bit(1) column written as true reads back as true: UserGroup.admin is the only flag the app
+	// decides a profile on now.
+	var adminGroup models.UserGroup
+	if err := g.First(&adminGroup, seed.Group(t, "admin")).Error; err != nil {
+		t.Fatalf("read group admin: %v", err)
 	}
-	if !topic.Hidden || topic.Locked {
-		t.Errorf("t3 must be hidden and not locked, got hidden=%v locked=%v", topic.Hidden, topic.Locked)
+	if !adminGroup.Admin {
+		t.Errorf("the Admin group must carry admin = true")
+	}
+	var generalGroup models.UserGroup
+	if err := g.First(&generalGroup, seed.Group(t, "users")).Error; err != nil {
+		t.Fatalf("read group users: %v", err)
+	}
+	if generalGroup.Admin {
+		t.Errorf("the General group must not be an admin one")
 	}
 
 	// A bit(1) column holding NULL scans as false: the anonymous row's confirmed is NULL in Play's data.

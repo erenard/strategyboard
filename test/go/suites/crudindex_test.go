@@ -124,7 +124,7 @@ func TestAnonymousVisitorIsSentToLoginFromTheRootOfTheAdminMount(t *testing.T) {
 	h.AssertFlashValue(withoutSlash, "url", "/admin")
 }
 
-func TestTheRootOfTheAdminMountListsTheSevenObjectTypesTheAdminControllersExpose(t *testing.T) {
+func TestTheRootOfTheAdminMountListsTheTwoObjectTypesTheAdminControllersExpose(t *testing.T) {
 	h := apptest.New(t)
 	h.ClearCookies()
 	h.Login("admin@domain.com", "secret")
@@ -179,19 +179,15 @@ func TestTheListPageOfARealObjectTypeIsStillReachable(t *testing.T) {
 		`<li>&gt; <a href="/admin/adminusers">AdminUsers</a></li> </ul> </div>`, body)
 }
 
-// crudTypeRow is one chooser entry, and crudTypeRows are the seven types the module lists, in the order
-// CRUD.types() emits: the admin controllers in alphabetical order of their controller names.
+// crudTypeRow is one chooser entry, and crudTypeRows are the two types the module lists, in the order
+// CRUD.types() emits: the slice of src/crud/entities.go, which starts with the controller /admin answers
+// CRUD.index() on. The forum entities of Play's list are gone with the feature.
 type crudTypeRow struct {
 	url  string
 	name string
 }
 
 var crudTypeRows = []crudTypeRow{
-	{"adminattachments", "AdminAttachments"},
-	{"admincategories", "AdminCategories"},
-	{"adminforums", "AdminForums"},
-	{"adminpermissions", "AdminPermissions"},
-	{"admintopics", "AdminTopics"},
 	{"adminusers", "AdminUsers"},
 	{"adminusergroups", "AdminUserGroups"},
 }

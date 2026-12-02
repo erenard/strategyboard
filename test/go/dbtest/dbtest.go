@@ -52,9 +52,8 @@ const Secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 // (5ebe2294ecd0e0f08eab7690d2a6ee69), which is what login() sends.
 const Password = "secret"
 
-// Config is the test-mode configuration: Play's %test.* keys, the scratch database, and an attachments
-// directory of the test's own so nothing lands in /home/eric/www/upload.
-func Config(t *testing.T, attachmentsDir string) config.Config {
+// Config is the test-mode configuration: Play's %test.* keys and the scratch database.
+func Config(t *testing.T) config.Config {
 	t.Helper()
 	name := os.Getenv(Env)
 	if name == "" {
@@ -67,7 +66,6 @@ func Config(t *testing.T, attachmentsDir string) config.Config {
 		Port:            0, // httptest binds its own port
 		AnonymousEmail:  "anonymous@domain.com",
 		PageSize:        10,
-		AttachmentsPath: attachmentsDir,
 		OpenttdPassword: "test",
 		AdminPortBase:   4977,
 		DB:              fmt.Sprintf("mysql://play:play@localhost/%s", name),
