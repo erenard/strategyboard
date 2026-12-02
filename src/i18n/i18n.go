@@ -30,17 +30,7 @@ const (
 // messages is the merged table. Values are exactly what Play serves.
 var messages = map[string]string{
 	// conf/messages
-	"success.forum.locked":   "The forum has been locked.",
-	"success.forum.unlocked": "The forum has been unlocked.",
-	"error.forum.locked":     "This forum is not open for posting.",
-	"success.topic.hidden":   "The topic has been hidden.",
-	"success.topic.restored": "The topic has been restored.",
-	"success.topic.locked":   "The topic has been locked.",
-	"success.topic.unlocked": "The topic has been unlocked.",
-	"success.topic.moved":    "The topic has been moved.",
-	"success.topic.deleted":  "The topic has been deleted.",
-	"error.topic.locked":     "This topic is not open for replying.",
-	"secure.error":           "Oops, unknown email or password.",
+	"secure.error": "Oops, unknown email or password.",
 
 	// modules/crud/conf/messages
 	"crud.title":               "Administration",

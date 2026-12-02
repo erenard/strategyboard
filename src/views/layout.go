@@ -12,13 +12,14 @@ const headBeforeTitle = `<!DOCTYPE html>
         <title>Strategyboard - `
 
 // headAfterTitle closes the title element and carries the static meta block, Bulma and Font
-// Awesome from jsDelivr, then the slate theme and app.css.
+// Awesome from jsDelivr, then the slate theme and app.css. The forum words of the DESCRIPTION,
+// SUBJECT and KEYWORDS went with the feature, so these three cells are re-worded.
 const headAfterTitle = `</title>
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
         <meta name="TITLE" content="Strategyboard OpenTTD Goal Server"/>
-        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
-        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard,Forum"/>
-        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server, forum and leaderboard"/>
+        <meta name="DESCRIPTION" content="Strategyboard is an OpenTTD Goal Server and leaderboard"/>
+        <meta name="KEYWORDS" content="OpenTTD,Goal,Server,LeaderBoard"/>
+        <meta name="SUBJECT" content="Strategyboard is an OpenTTD Goal Server and leaderboard"/>
         <meta name="CATEGORY" content="OpenTTD Game Goal Server"/>
         <meta name="REVISIT-AFTER" content="15 DAYS"/>
         <meta name="LANGUAGE" content="EN"/>

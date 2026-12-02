@@ -1,8 +1,9 @@
 # Cutover (Phase 6)
 
 One step, one commit: nginx's upstream moves from Play's `:9000` to the binary's `:8080`, and Play stops.
-Everything else - MariaDB, the dump, `/home/eric/www/upload`, the gameservers on 3977..4377 - is untouched by
-either side, so the flip has no data migration.
+Everything else - MariaDB, the dump, the gameservers on 3977..4377 - is untouched by either side, so the flip has
+no data migration. `/home/eric/www/upload` is left in place too: it is the removed forum feature's attachment data,
+and the Go binary never opens it.
 
 ## Before the flip
 
@@ -28,10 +29,12 @@ either side, so the flip has no data migration.
    `deploy/nginx.conf`'s `proxy_pass http://127.0.0.1:8080;`, then `nginx -t && nginx -s reload`. Keep the
    existing `ssl_certificate`/`ssl_certificate_key` and the http->https redirect; add
    `proxy_set_header X-Forwarded-Proto $scheme;` if the block does not already have it.
-4. Smoke over the public hostname: `/`, `/forums`, `/forums/4` (200 for the anonymous group) and `/forums/1`
-   (403 by design), `/scores`, `/users`, `/login` with a real account, `/messages`, `/admin/`, an attachment
-   download, `/openttd` with the status boxes live, then `POST /openttd/start/3` and `POST /openttd/stop/3`.
-   `/healthz` should answer `ok goroutines=8` idle and `11` with one scenario connected.
+4. Smoke over the public hostname: `/`, `/scores`, `/scores/forever`, `/users`, `/openttd` with the status boxes
+   live, `/html5`, `/login` with a real account, `/profile`, `/admin/` then `/admin/adminusers` and
+   `/admin/adminusergroups`, then `POST /openttd/start/3` and `POST /openttd/stop/3`. The forum urls answer the
+   404 page on purpose - `/forums`, `/messages/inbox` and `/attachments/1` name no controller this binary has -
+   so confirming that 404 is part of the smoke, not a failure. `/healthz` should answer `ok goroutines=8` idle
+   and `11` with one scenario connected.
 
 ## Sessions
 

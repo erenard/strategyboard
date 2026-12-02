@@ -58,19 +58,11 @@ func UsersIndex(ctx *web.Ctx) error {
 
 	rows := make([]views.UserRow, 0, len(users))
 	for _, user := range users {
-		topics, err := ctx.Store.UserTopicsCount(user.ID)
-		if err != nil {
-			return err
-		}
-		posts, err := ctx.Store.UserPostsCount(user.ID)
-		if err != nil {
-			return err
-		}
 		games, err := ctx.Store.UserGamesCount(user.ID)
 		if err != nil {
 			return err
 		}
-		rows = append(rows, views.UserRow{User: user, Topics: topics, Posts: posts, Games: games})
+		rows = append(rows, views.UserRow{User: user, Games: games})
 	}
 
 	return web.Render(views.UsersIndexPage(views.UsersIndexData{
@@ -96,14 +88,6 @@ func UsersShow(ctx *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	posts, err := ctx.Store.UserPostsCount(user.ID)
-	if err != nil {
-		return err
-	}
-	topics, err := ctx.Store.UserTopicsCount(user.ID)
-	if err != nil {
-		return err
-	}
 
 	recentGames, err := ctx.Store.UserRecentGames(user.ID)
 	if err != nil {
@@ -118,27 +102,11 @@ func UsersShow(ctx *web.Ctx) error {
 		gameRows = append(gameRows, row)
 	}
 
-	recentPosts, err := ctx.Store.UserRecentPosts(user.ID)
-	if err != nil {
-		return err
-	}
-	postRows := make([]views.PostRow, 0, len(recentPosts))
-	for _, post := range recentPosts {
-		row, err := postRow(ctx, post, true)
-		if err != nil {
-			return err
-		}
-		postRows = append(postRows, row)
-	}
-
 	return web.Render(views.UserShowPage(views.UserShowData{
 		Ctx:         ctx,
 		User:        *user,
 		Games:       games,
-		Posts:       posts,
-		Topics:      topics,
 		RecentGames: gameRows,
-		RecentPosts: postRows,
 	}))
 }
 

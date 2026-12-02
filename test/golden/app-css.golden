@@ -1,11 +1,9 @@
 status: 200
 HTTP/1.1 200 OK
-Cache-Control: no-cache
-Last-Modified: Wed, 25 Nov 2026 16:16:58 GMT
-ETag: "1795623418148-456973424"
-Content-Length: 2938
-Content-Type: text/css; charset=utf-8
 Accept-Ranges: bytes
+Content-Length: 1969
+Content-Type: text/css; charset=utf-8
+Date: Wed, 02 Dec 2026 21:10:44 GMT
 
 
 --- body ---
@@ -38,19 +36,7 @@ body {
     margin-top: 0.5rem;
 }
 
-/* Bulma lays .message-header out with space-between, which lands the date written first in the
-   markup on the right, where Bootstrap's .pull-right used to put it. */
-.message-header .date {
-    order: 1;
-    margin-inline-end: 0;
-}
-
-/* The unread counter of the Messages item, pushed to the end of the dropdown Bulma stacks. */
-.navbar-dropdown .navbar-item .tag {
-    margin-inline-start: auto;
-}
-
-/* The tables that carry no Bulma class: the mailboxes and the category and forum tables. */
+/* The tables that carry no Bulma class: the CRUD list and index tables. */
 #content table:not(.table) {
     width: 100%;
     border-collapse: collapse;
@@ -75,28 +61,9 @@ body {
     white-space: nowrap;
 }
 
-.infos.count {
-    width: 10%;
-    text-align: center;
-}
-
-/* Secondary text under a name: the forum and category description, the mailbox caption. */
-.light {
-    color: var(--bulma-text-weak);
-    font-size: 0.9em;
-    margin-bottom: 0.25rem;
-}
-
-/* The "last page" link of forum/Forums/show.html. */
+/* The "last page" link of tags/crud/pagination.html. */
 .last {
     font-size: 0.85em;
-}
-
-/* The heading of forum/Messages/inbox.html, which keeps its own id instead of the page header. */
-#title {
-    font-size: 2rem;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
 }
 
 /* The validation text of the Categories form, which no Bulma class carries. Same red as Bulma's
@@ -104,12 +71,6 @@ body {
 .error {
     color: var(--bulma-danger-on-scheme);
     font-size: 0.85em;
-}
-
-/* The administrator block of app/views/Categories/*.html. */
-#youreadmin {
-    margin-top: 1.5rem;
-    font-weight: 600;
 }
 
 /* The scenario icons of the OpenTTD panels. */

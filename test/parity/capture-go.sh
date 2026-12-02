@@ -30,11 +30,6 @@ cap() {
 
 # Anonymous, no cookie first.
 cap root                    /
-cap forums-index            /forums
-cap forum-special-403       /forums/1
-cap forum-general-200       /forums/4
-cap topic-show              /forums/4/topics/225
-cap topic-show-forum1       /forums/1/topics/1
 cap openttd                 /openttd
 cap scores-index            /scores
 cap scores-forever          /scores/forever
@@ -46,16 +41,15 @@ cap logout                  /logout
 cap signup                  /signup
 cap forgotten-password      /forgottenPassword
 cap forgotten-email         /forgottenEmail
-cap messages-inbox-nocookie /messages/inbox
-cap messages-outbox-nocookie /messages/outbox
 cap profile-nocookie        /profile
 cap admin-nocookie          /admin
 cap html5                   /html5
 cap html5-life              /html5/life
 cap html5-mandelbrot        /html5/mandelbrot
 cap not-found               /no/such/page
-cap legacy-catchall         /forum.messages/inbox
-cap attachments-anon        /attachments/1
+# A bare url naming a controller class. forum.messages is gone with the forum feature, so the capture
+# pins the legacy catch-all against forum.users, a controller the binary still knows.
+cap legacy-catchall         /forum.users/index
 cap captcha                 /captcha?id=golden-uuid
 cap app-css                 /public/stylesheets/app.css
 cap theme-css               /public/stylesheets/theme-slate.css
@@ -65,12 +59,9 @@ cap logo                    /images/openttd/openttdLogo.png
 
 # Anonymous with a bootstrap session.
 cap profile-anon-session    /profile
-cap messages-inbox-session  /messages/inbox
-cap messages-outbox-session /messages/outbox
 
-# State-changing GETs: Go answers 405 (D-2), so Play's goldens stay as reference.
-cap forum-lock-get          /forums/4/lock
-cap topic-lock-get          /forums/4/topics/1/lock
+# State-changing GETs: Go answers 405 (D-2), so Play's goldens stay as reference. The forum (Un)lock
+# urls went with the feature, so only the OpenTTD ones are captured here.
 cap openttd-start-get       /openttd/start/3
 cap openttd-stop-get        /openttd/stop/3
 
@@ -88,21 +79,10 @@ cap admin-users-list        /admin/adminusers
 cap admin-users-show        /admin/adminusers/2
 cap admin-users-edit        /admin/adminusers/2/edit
 cap admin-users-new         /admin/adminusers/new
-cap admin-categories-list   /admin/admincategories
-cap admin-forums-list       /admin/adminforums
-cap admin-permissions-list  /admin/adminpermissions
-cap admin-topics-list       /admin/admintopics
 cap admin-usergroups-list   /admin/adminusergroups
-cap admin-attachments-list  /admin/adminattachments
-cap forums-moderator        /forums
-cap forum-special-moderator /forums/1
-cap topic-show-moderator    /forums/1/topics/1
 cap users-index-logged      /users
 cap user-show-logged        /users/2
 cap profile-logged          /profile
-cap messages-inbox-logged   /messages/inbox
-cap messages-outbox-logged  /messages/outbox
 cap scores-export-logged    /scores/exportCSV
 cap openttd-logged          /openttd
-cap attachments-logged      /attachments/1
 mariadb -uplay -pplay -h 127.0.0.1 --protocol=tcp "$DB" -e "delete from User where email='golden@example.com'" >/dev/null 2>&1

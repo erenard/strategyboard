@@ -1,9 +1,19 @@
-// The CRUD admin suite for models.forum.UserGroup: test/CrudAdminUserGroupsTest.java,
+// The CRUD admin suite for models.UserGroup: test/CrudAdminUserGroupsTest.java,
 // controllers.admin.AdminUserGroups.
 //
-// UserGroup exposes name (@Required @MaxSize(50)), description (@MaxSize(1000)), permissions (@OneToMany,
-// which renders as crud_unknown) and admin (Boolean, no annotation). Its toString() is the name, which is
-// what the breadcrumb and the list rows print, and the generated key is id.
+// UserGroup exposes name (@Required @MaxSize(50)), description (@MaxSize(1000)) and admin (Boolean, no
+// annotation). Its toString() is the name, which is what the breadcrumb and the list rows print, and the
+// generated key is id. The permissions collection the entity also declared belonged to the forum feature
+// and is not a field of this application, so no form field stands for it.
+//
+// test/data.yml provides groups 1..4: Admin (admin=true), Moderators, General and Anonymous (admin=false),
+// so a group created through the form takes id 5.
+//
+// Deleting a group the fixture users belong to is refused by User.group_id. src/crud/store.go issues
+// the DELETE on Permission first inside the same transaction, and the refusal rolls it back: Play's
+// transaction was rollback-only after the failed flush, so the permissions of group 1 survive here too.
+// Permission is a table of the retired feature that production still holds, so the row the cascade needs
+// is written with raw SQL (legacyPermissionFor of the user-group model suite).
 //
 // test/data.yml provides groups 1..4: Admin (admin=true), Moderators, General and Anonymous (admin=false),
 // so a group created through the form takes id 5.
@@ -54,9 +64,10 @@ func TestAdminUserGroupsBlankFormShowsTheTextFieldTheLongTextAndTheUnknownCollec
 	h.AssertCrudTextField(body, "name", "", groupNameHelp)
 	h.AssertCrudLongTextField(body, "description", "", groupDescriptionHelp)
 
-	// UserGroup.permissions is a one-to-many collection, so ObjectField.type is "unknown" and
-	// tags/crud/form.html writes a bare div with no label and no input
-	h.AssertCrudUnknownField(body, "permissions")
+	// UserGroup.permissions was a one-to-many collection, so ObjectField.type was "unknown" and
+	// tags/crud/form.html wrote a bare div for it. The forum feature owned that collection, and the
+	// descriptor no longer lists it, so the form renders no crud_unknown field at all.
+	h.AssertNotContains(`class="crudField crud_unknown"`, body)
 
 	// admin has no declared default, so the object field is null and the box stays unticked
 	h.AssertCrudCheckbox(body, "admin", false)
@@ -85,7 +96,7 @@ func TestAdminUserGroupsShowFormCarriesTheValuesOfTheAdministratorGroup(t *testi
 
 	h.AssertCrudTextField(body, "name", "Admin", groupNameHelp)
 	h.AssertCrudLongTextField(body, "description", "Admin", groupDescriptionHelp)
-	h.AssertCrudUnknownField(body, "permissions")
+	h.AssertNotContains(`class="crudField crud_unknown"`, body)
 	h.AssertCrudCheckbox(body, "admin", true)
 }
 
@@ -194,11 +205,12 @@ func TestAdminUserGroupsCreateWithSaveAndAddAnotherRedirectsToBlankAgain(t *test
 	assertCount(t, tableCount(t, h.DB, "UserGroup"), int64(5))
 }
 
-func TestAdminUserGroupsCreateIgnoresTheCollectionFieldThatTheFormCannotEdit(t *testing.T) {
+func TestAdminUserGroupsCreateIgnoresAParameterTheEntityHasNoFieldFor(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()
 
-	// crud_unknown renders no input, so object.permissions.id is nothing the binder can read
+	// permissions is not a field of the descriptor, so object.permissions.id is nothing the binder
+	// writes: the row is created with its own columns alone, and the legacy table stays empty for it.
 	h.Post(userGroupsPath, "object.name", "Extra", "object.permissions.id", "1")
 
 	assertCount(t, tableCount(t, h.DB, "UserGroup"), int64(5))
@@ -270,11 +282,13 @@ func TestAdminUserGroupsSaveOfAnUnknownIdIsNotFound(t *testing.T) {
 
 // ~~~~~~~~~~~~ delete (DELETE /admin/adminusergroups/{id})
 
-// models.forum.User.group is a @ManyToOne to this row, so the foreign key blocks the delete. The cascade
-// in src/crud/store.go removes the permissions of the group first, and the refusal rolls them back.
+// User.group is a @ManyToOne to this row, so the foreign key blocks the delete. The cascade in
+// src/crud/store.go removes the legacy Permission rows of the group first, and the refusal rolls them
+// back. Nothing maps that table any more, so the row the cascade needs is written with raw SQL.
 func TestAdminUserGroupsDeleteOfAGroupThatUsersBelongToIsRefusedAndRedirectsToTheShowPage(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()
+	legacyPermissionFor(t, h.DB, 1)
 
 	response := h.Delete(userGroupsPath + "/1")
 	h.AssertStatus(response, http.StatusFound)
@@ -288,7 +302,7 @@ func TestAdminUserGroupsDeleteOfAGroupThatUsersBelongToIsRefusedAndRedirectsToTh
 	h.AssertNotContains("The UserGroup has been deleted", body)
 
 	assertCount(t, tableCount(t, h.DB, "UserGroup"), int64(4))
-	assertCount(t, tableCount(t, h.DB, "Permission"), int64(5))
+	assertCount(t, tableCount(t, h.DB, "Permission"), int64(1))
 }
 
 func TestAdminUserGroupsDeleteOfAGroupNobodyBelongsToRemovesTheRow(t *testing.T) {
@@ -297,6 +311,9 @@ func TestAdminUserGroupsDeleteOfAGroupNobodyBelongsToRemovesTheRow(t *testing.T)
 
 	h.Post(userGroupsPath, "object.name", "Extra")
 	assertCount(t, tableCount(t, h.DB, "UserGroup"), int64(5))
+	// The cascade of store.go clears the legacy permissions of the group before the DELETE of the row.
+	legacyPermissionFor(t, h.DB, 5)
+	assertCount(t, permissionCount(t, h.DB, 5), int64(1))
 
 	response := h.Delete(userGroupsPath + "/5")
 	h.AssertStatus(response, http.StatusFound)
@@ -309,6 +326,7 @@ func TestAdminUserGroupsDeleteOfAGroupNobodyBelongsToRemovesTheRow(t *testing.T)
 	h.AssertNotContains(userGroupsPath+"/5", body)
 
 	assertDeleted(t, h.DB, "UserGroup", 5)
+	assertCount(t, tableCount(t, h.DB, "Permission"), int64(0))
 }
 
 func TestAdminUserGroupsDeleteOfAnUnknownIdIsNotFound(t *testing.T) {

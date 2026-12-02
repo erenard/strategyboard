@@ -102,7 +102,9 @@ sql "insert into User(email,passwordHash,name,uuid,active,confirmed,group_id) va
 
 HOST="www.strategyboard.net"
 check "home"          200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/)"                       "rendered through the proxy"
-check "forums"        200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/forums)"                 "anonymous bootstrap still works behind nginx"
+# /users, not /scores: the leaderboard redirects anonymously (scores-index.golden is a 302), so only
+# the members list proves that an anonymous page renders through the proxy.
+check "users"         200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/users)"               "the members list answers anonymously behind nginx"
 check "embedded css"  200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/public/stylesheets/app.css)" "the binary serves public/ from its embedded assets"
 check "embedded gif"  200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/images/openttd/artic_on.gif)" "the /images/ route is served by the binary too"
 check "404 page"      404 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/no/controller/here)"     "nginx must not swallow the app's 404 page"

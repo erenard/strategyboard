@@ -10,7 +10,7 @@
 //   - environment overrides:  SB_<KEY> with '.' mapped to '_' wins over the file
 //
 // The framework id comes from STRATEGYBOARD_FRAMEWORK_ID (dev / test / prod), defaulting to "dev", so
-// Go tests can reuse Play's %test.* keys (the anonymous row, the test attachment dir).
+// Go tests can reuse Play's %test.* keys (the anonymous row).
 package config
 
 import (
@@ -24,20 +24,19 @@ import (
 
 // Defaults reproduce the values Play falls back to in the code (getProperty(key, default)).
 const (
-	defaultAppName         = "StrategyBoard"
-	defaultPort            = 9000
-	defaultPageSize        = 10
-	defaultAttachmentsPath = "/home/eric/www/upload"
-	defaultFrameworkID     = "dev"
-	defaultMailFrom        = "root@strategyboard.net"
-	defaultMailFromName    = "Strategy Board Notifier"
-	defaultReplyToName     = "Do not reply"
-	defaultDBPoolSize      = 30
-	defaultSessionName     = "strategyboard_session"
-	defaultCrudPageSize    = 30
-	defaultRememberMeDays  = 30
-	defaultAdminPortBase   = 3977
-	empty                  = ""
+	defaultAppName        = "StrategyBoard"
+	defaultPort           = 9000
+	defaultPageSize       = 10
+	defaultFrameworkID    = "dev"
+	defaultMailFrom       = "root@strategyboard.net"
+	defaultMailFromName   = "Strategy Board Notifier"
+	defaultReplyToName    = "Do not reply"
+	defaultDBPoolSize     = 30
+	defaultSessionName    = "strategyboard_session"
+	defaultCrudPageSize   = 30
+	defaultRememberMeDays = 30
+	defaultAdminPortBase  = 3977
+	empty                 = ""
 )
 
 // Config is everything the handlers and the robot supervisor need.
@@ -48,15 +47,13 @@ type Config struct {
 	Secret          string
 	Port            int
 
-	// AnonymousEmail is the address of the anonymous row. Production leaves it empty, which is why
-	// anonymous visitors only reach the pages their group's Permission row grants.
+	// AnonymousEmail is the address of the anonymous row. Production leaves it empty, which is why an
+	// anonymous visitor is sent to the login page instead of resolving a row.
 	AnonymousEmail string
 
-	// PageSize is forum.pageSize: 10 posts, topics, users, messages per page everywhere.
+	// PageSize is app.pageSize: 10 users, leaderboard rows, admin list rows per page everywhere. It was
+	// forum.pageSize, which paginated posts and topics too.
 	PageSize int
-
-	// AttachmentsPath is forum.attachments.path, the dir holding uploaded files.
-	AttachmentsPath string
 
 	// OpenttdPassword is the admin password of the dedicated servers (was openttd.password).
 	OpenttdPassword string
@@ -130,7 +127,6 @@ func Load(path, frameworkID string) (Config, error) {
 		Port:            defaultPort,
 		AnonymousEmail:  empty,
 		PageSize:        defaultPageSize,
-		AttachmentsPath: defaultAttachmentsPath,
 		MailSMTP:        "mock",
 		MailFrom:        defaultMailFrom,
 		MailFromName:    defaultMailFromName,
@@ -171,12 +167,10 @@ func (c *Config) apply(key, value string) {
 		}
 	case "anonymous.email":
 		c.AnonymousEmail = value
-	case "forum.pageSize":
+	case "app.pageSize":
 		if n, err := strconv.Atoi(value); err == nil {
 			c.PageSize = n
 		}
-	case "forum.attachments.path":
-		c.AttachmentsPath = value
 	case "openttd.password":
 		c.OpenttdPassword = value
 	case "openttd.adminport.base":

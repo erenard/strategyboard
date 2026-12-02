@@ -14,7 +14,7 @@
 //     render the chooser instead of the module's forbidden() (golden admin-chooser).
 //
 // The catch-all still resolves dotted controller names, which Play looked up case-insensitively:
-// /forum.messages/inbox is controllers.forum.Messages.inbox.
+// /forum.users/index is controllers.forum.Users.index.
 package webserver
 
 import (
@@ -159,9 +159,10 @@ func (s *Server) routes() {
 	s.open("/logout", "Secure", controllers.SecureLogout)
 
 	// Import CRUD routes (* /admin module:crud). The module expands `GET /?` per type before its
-	// `GET /`, so /admin answers CRUD.index() on the first admin controller: the chooser.
-	s.adminRoute(http.MethodGet, "/admin", "admin.AdminAttachments", func(ctx *web.Ctx) error { return s.CRUD.Index(ctx) })
-	s.adminRoute(http.MethodGet, "/admin/", "admin.AdminAttachments", func(ctx *web.Ctx) error { return s.CRUD.Index(ctx) })
+	// `GET /`, so /admin answers CRUD.index() on the first admin controller: the chooser. That type was
+	// AdminAttachments; the forum entities are gone, so the chooser is admin.AdminUsers now.
+	s.adminRoute(http.MethodGet, "/admin", "admin.AdminUsers", func(ctx *web.Ctx) error { return s.CRUD.Index(ctx) })
+	s.adminRoute(http.MethodGet, "/admin/", "admin.AdminUsers", func(ctx *web.Ctx) error { return s.CRUD.Index(ctx) })
 	for i := range crud.Entities {
 		entity := &crud.Entities[i]
 		name := entity.ControllerName
@@ -202,23 +203,6 @@ func (s *Server) routes() {
 	// interceptor never runs for it: an anonymous GET / renders (golden root).
 	s.open("/", "Application", controllers.Index)
 
-	// Forums
-	s.get("/forums", "forum.Forums", auth.ProfileViewer, controllers.ForumsIndex)
-	s.get("/forums/:forumId", "forum.Forums", auth.ProfileViewer, controllers.ForumsShow)
-	// D-2: the (Un)lock button is a POST form; the legacy GET answers 405.
-	s.post("/forums/:forumId/lock", "forum.Forums", auth.ProfileModerator, controllers.ForumsLock)
-
-	// Topics
-	s.get("/forums/:forumId/newTopic", "forum.Topics", auth.ProfilePoster, controllers.TopicsPost)
-	s.post("/forums/:forumId/topics", "forum.Topics", auth.ProfilePoster, controllers.TopicsCreate)
-	s.get("/forums/:forumId/topics/:topicId", "forum.Topics", auth.ProfileViewer, controllers.TopicsShow)
-	s.post("/forums/:forumId/topics/:topicId", "forum.Topics", auth.ProfileReplyer, controllers.TopicsCreateReply)
-	s.get("/forums/:forumId/topics/:topicId/reply", "forum.Topics", auth.ProfileReplyer, controllers.TopicsReply)
-	s.post("/forums/:forumId/topics/:topicId/delete", "forum.Topics", auth.ProfileAdministrator, controllers.TopicsDelete)
-	s.post("/forums/:forumId/topics/:topicId/lock", "forum.Topics", auth.ProfileModerator, controllers.TopicsLock)
-	s.post("/forums/:forumId/topics/:topicId/hide", "forum.Topics", auth.ProfileModerator, controllers.TopicsHide)
-	s.post("/forums/:forumId/topics/:topicId/move/:toForumId", "forum.Topics", auth.ProfileModerator, controllers.TopicsMove)
-
 	// Registration/Authentication. Neither /signup request is exempt: Profile's @Before unless list names
 	// the bare actions ("signup", "login", ...), while the action of GET /signup is forum.Users.signup,
 	// so the interceptor runs and Profile.checkAccess() puts anonymous@domain.com in the session - curl
@@ -241,14 +225,6 @@ func (s *Server) routes() {
 	s.post("/forgottenEmail", "forum.Users", auth.ProfileViewer, controllers.ShowEmail)
 	s.get("/users/:id", "forum.Users", auth.ProfileViewer, controllers.UsersShow)
 
-	// Messages. inbox and outbox were reachable only as /forum.messages/inbox until the app's routes
-	// gave the navbar a real url.
-	s.get("/messages/inbox", "forum.Messages", auth.ProfileLogged, controllers.MessagesInbox)
-	s.get("/messages/outbox", "forum.Messages", auth.ProfileLogged, controllers.MessagesOutbox)
-
-	// Attachments
-	s.get("/attachments/:id", "forum.Attachments", auth.ProfileReplyer, controllers.AttachmentsDownload)
-
 	// Leaderboard. /scores/{period} is registered before /scores/exportCSV, exactly as conf/routes
 	// orders them, so exportCSV stays a leaderboard page and controllers.ExportScoresCSV is unreachable
 	// in Go, as it is in Play (D-4).
@@ -260,11 +236,9 @@ func (s *Server) routes() {
 	s.post("/openttd/start/:scenarioId", "openttd.Openttd", auth.ProfileModerator, controllers.OpenttdStart)
 	s.post("/openttd/stop/:scenarioId", "openttd.Openttd", auth.ProfileModerator, controllers.OpenttdStop)
 
-	// The four state-changing GETs conf/routes still declares. D-2 made them POST forms, so the legacy
+	// The two state-changing GETs conf/routes still declares. D-2 made them POST forms, so the legacy
 	// GET is refused with 405 rather than mutating state: registering them explicitly is what answers
 	// 405 instead of the catch-all's 404.
-	s.Echo.GET("/forums/:forumId/lock", methodNotAllowed("POST"))
-	s.Echo.GET("/forums/:forumId/topics/:topicId/lock", methodNotAllowed("POST"))
 	s.Echo.GET("/openttd/start/:scenarioId", methodNotAllowed("POST"))
 	s.Echo.GET("/openttd/stop/:scenarioId", methodNotAllowed("POST"))
 
@@ -451,13 +425,13 @@ func (s *Server) mountLegacy(c echo.Context, entry legacyEntry) error {
 	return s.App.Auth.Middleware(s.App.HandlerFunc(act))(c)
 }
 
-// knownLegacyController is every controller class Play had, so /forum.messages answers 500 (no
-// forum/Messages/index.html) while /adminx answers 404.
+// knownLegacyController is every controller class Play had, so /forum.users answers 500 (no
+// forum/Users/index.html) while /adminx answers 404. The forum, topic, message and attachment
+// controllers are gone with the feature, so their names answer 404 now.
 func knownLegacyController(controller string) bool {
 	switch controller {
 	case "application", "html5", "secure", "profile", "crud",
-		"forum.forums", "forum.topics", "forum.users", "forum.messages", "forum.attachments",
-		"openttd.openttd", "openttd.scores":
+		"forum.users", "openttd.openttd", "openttd.scores":
 		return true
 	default:
 		return strings.HasPrefix(controller, "admin.") || controller == "admin"
@@ -486,18 +460,6 @@ func legacyEntries(handler *crud.Handler) map[string]legacyEntry {
 	out["secure.authenticate"] = exempt("Secure", controllers.SecureAuthenticate)
 	out["secure.logout"] = exempt("Secure", controllers.SecureLogout)
 
-	out["forum.forums.index"] = checked("forum.Forums", auth.ProfileViewer, controllers.ForumsIndex)
-	out["forum.forums.show"] = checked("forum.Forums", auth.ProfileViewer, controllers.ForumsShow)
-	out["forum.forums.lock"] = checked("forum.Forums", auth.ProfileModerator, controllers.ForumsLock)
-	out["forum.topics.show"] = checked("forum.Topics", auth.ProfileViewer, controllers.TopicsShow)
-	out["forum.topics.post"] = checked("forum.Topics", auth.ProfilePoster, controllers.TopicsPost)
-	out["forum.topics.create"] = checked("forum.Topics", auth.ProfilePoster, controllers.TopicsCreate)
-	out["forum.topics.reply"] = checked("forum.Topics", auth.ProfileReplyer, controllers.TopicsReply)
-	out["forum.topics.createReply"] = checked("forum.Topics", auth.ProfileReplyer, controllers.TopicsCreateReply)
-	out["forum.topics.hide"] = checked("forum.Topics", auth.ProfileModerator, controllers.TopicsHide)
-	out["forum.topics.lock"] = checked("forum.Topics", auth.ProfileModerator, controllers.TopicsLock)
-	out["forum.topics.move"] = checked("forum.Topics", auth.ProfileModerator, controllers.TopicsMove)
-	out["forum.topics.delete"] = checked("forum.Topics", auth.ProfileAdministrator, controllers.TopicsDelete)
 	out["forum.users.index"] = checked("forum.Users", auth.ProfileViewer, controllers.UsersIndex)
 	out["forum.users.show"] = checked("forum.Users", auth.ProfileViewer, controllers.UsersShow)
 	out["forum.users.resendConfirmation"] = checked("forum.Users", auth.ProfileViewer, controllers.ResendConfirmation)
@@ -510,9 +472,6 @@ func legacyEntries(handler *crud.Handler) map[string]legacyEntry {
 	out["forum.users.showEmail"] = checked("forum.Users", auth.ProfileViewer, controllers.ShowEmail)
 	out["forum.users.profile"] = checked("forum.Users", auth.ProfileLogged, controllers.Profile)
 	out["forum.users.update"] = checked("forum.Users", auth.ProfileLogged, controllers.Update)
-	out["forum.messages.inbox"] = checked("forum.Messages", auth.ProfileLogged, controllers.MessagesInbox)
-	out["forum.messages.outbox"] = checked("forum.Messages", auth.ProfileLogged, controllers.MessagesOutbox)
-	out["forum.attachments.download"] = checked("forum.Attachments", auth.ProfileReplyer, controllers.AttachmentsDownload)
 	out["openttd.openttd.index"] = checked("openttd.Openttd", auth.ProfileViewer, controllers.OpenttdIndex)
 	out["openttd.openttd.start"] = checked("openttd.Openttd", auth.ProfileModerator, controllers.OpenttdStart)
 	out["openttd.openttd.stop"] = checked("openttd.Openttd", auth.ProfileModerator, controllers.OpenttdStop)

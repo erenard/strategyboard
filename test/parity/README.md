@@ -3,8 +3,13 @@
 `test/golden/*.golden` are Play 1.7.1's own responses (`status`, headers, body), captured with
 `capture-play.sh` on 2026-11-29 and committed. The Go binary answers the same requests with the same
 bytes; `golden-diff.py` is the comparator and exits non-zero when anything but the recorded deviations
-differ. Play is retired, so the goldens are **frozen**: they are the final oracle of the legacy app's
-behaviour, and nothing refreshes them anymore.
+differ. Play is retired, so the goldens are **frozen**: nothing captures them automatically anymore.
+
+Removing the forum feature re-baselined them once by hand: the 23 captures of forum, topic, message and
+attachment urls were deleted, and 21 others whose markup or routing the feature touched (the navbar, the
+`DESCRIPTION`/`KEYWORDS`/`SUBJECT` metas, the `Forbidden` subtitle, the Members count, the CRUD chooser,
+`app.css`, the legacy catch-all url) were replaced with the Go binary's own response. The rest are still
+Play's bytes, and they still pin the legacy markup.
 
     . /home/eric/www/tools/env.sh          # go, python3
     make staging                           # = bash test/parity/staging.sh
@@ -14,10 +19,9 @@ the production dump at `/home/eric/backup/mysql_dump-www-2026-11-22-17h57.sql`.
 
 ## Why the database is reset twice
 
-Play's requests mutated rows: `/forums/{id}/topics/{id}` increments `Topic.views`, and a lock or hide
-writes `Topic.locked`/`Topic.hidden`. The leaderboard pages also read a rolling one-month window, so the
-rows they show move as the clock moves. Restoring `www_staging` to the dump before and after the capture
-keeps the gate reproducible against the frozen oracle.
+The leaderboard pages read a rolling one-month window, so the rows they show move as the clock moves, and
+the logged-in captures insert and delete a throwaway admin row. Restoring `www_staging` to the dump before
+and after the capture keeps the gate reproducible against the oracle.
 
 ## What the comparator ignores, and why
 
@@ -35,11 +39,12 @@ By construction, never content:
 
 Rewritten rather than ignored, because D-2 deliberately changed them:
 
-- `<a href="/forums/{id}/lock">(Un)lock</a>` and `<a href="/openttd/{start|stop}/{id}">Start|Stop</a>` become
-  POST forms; the legacy GET paths answer 405 (`Allow: POST`).
-- Play's 500 pages where Go has no route or no file: `admin-users-edit` 500→404, `admin-categories-list`
-  500→200, `attachments-logged` 500→404, and the four legacy GET mutations 403→405. Their bodies are not
-  compared.
+- `<a href="/openttd/{start|stop}/{id}">Start|Stop</a>` becomes a POST form; the legacy GET paths answer
+  405 (`Allow: POST`). The forum (Un)lock anchors of the same rule went with the feature, and their
+  captures are gone.
+- Play's 500 pages where Go has no route or no file: `admin-users-edit` 500→404, and the two legacy GET
+  mutations 403→405. Their bodies are not compared. The `admin-categories-list` 500→200 and
+  `attachments-logged` 500→404 pairs went with the entities they pinned.
 - `captcha` is a generated image in both implementations; only the shape is compared.
 - the OpenTTD best-game tables (`Player` / `Score` / `Since`) are compared by their score sequence, and their
   rows apart. Play's query was `group by s.user order by ma desc` and never broke a tie, so a `LIMIT 10`
@@ -48,8 +53,8 @@ Rewritten rather than ignored, because D-2 deliberately changed them:
   score sequence is a failure; rows sharing a score are compared as a set, and a set that differs at the
   boundary is recorded as a deviation, because Play's page was genuinely nondeterministic there.
 
-Mutable columns (`Topic.views`) are pinned only because the gate starts from the dump; the goldens carry
-the dump's values as captured.
+The leaderboard window and the game dates are pinned only because the gate starts from the dump and pins
+the clock (`SB_NOW`); the goldens carry the dump's values as captured.
 
 Every one of these is listed in `MIGRATION_PLAN.md` (PART D, observed parity deviations).
 
@@ -81,3 +86,19 @@ The database knob is `SB_SQL_DB`, not `SB_DB`: `SB_<KEY>` is how the binary over
 `SB_DB` would reach `db` and a bare database name is not a valid DSN (`invalid DSN: missing the slash
 separating the database name`). An exported `SB_DB` therefore breaks the server the gate is testing. `SB_DB`
 as an override must carry the whole `mysql://user:pass@host/name` URL.
+
+## Re-baselining the goldens
+
+A golden is never edited to make the gate pass. When a change to the app is *meant* to change a response,
+its golden is re-captured and reviewed:
+
+    . /home/eric/www/tools/env.sh
+    SB_SQL_DB=www_staging SB_STAGING=1 SB_NOW=2026-11-29T06:34:34+01:00 \
+      GO_BASE=http://localhost:8081 SB_GO_OUT=/tmp/opencode/go-out-staging bash test/parity/capture-go.sh
+    SB_STAGING=1 SB_GO_OUT=/tmp/opencode/go-out-staging python3 test/parity/golden-diff.py
+
+The capture lands in `SB_GO_OUT`, not in `test/golden/`, so the comparator shows what would change before
+anything is committed. Only the reviewed files are copied over, and the deletion of a golden whose url no
+longer exists is part of the same commit as the code that removed the url. The clock stays pinned to
+`2026-11-29T06:34:34+01:00`: the leaderboard window the goldens carry is that instant's, and a live clock
+captures a different set of games.

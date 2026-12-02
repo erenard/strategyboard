@@ -102,7 +102,8 @@ func ForbiddenPage(rc *web.Ctx) templ.Component {
 }
 
 // NotFoundPage is errors/404.html through main.html. Its title is "Forbidden": the app carries the 403
-// title here too, and the parity keeps the mistake.
+// title here too, and the parity keeps the mistake. The subtitle named the forum, topic and post lookups
+// that the feature retired, so it now names a page.
 func NotFoundPage(rc *web.Ctx) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -123,7 +124,7 @@ func NotFoundPage(rc *web.Ctx) templ.Component {
 		templ_7745c5c3_Err = Layout(Page{
 			Ctx:      rc,
 			Title:    "Forbidden",
-			Subtitle: "The forum, topic, or post you search does not exist !",
+			Subtitle: "The page you search does not exist !",
 			Body:     NotFoundBody(),
 		}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {

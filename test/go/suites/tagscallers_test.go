@@ -1,25 +1,23 @@
 // The tag-caller suite: test/TagsCallersTest.java. The tags of app/views/tags/ reached through the
 // templates that call them, so the caller side of each tag variable is covered too:
-//   - ShowPost: forum/Topics/show.html calls it without the topic link (the false side of
-//     #{if _showTopic}), forum/Users/show.html passes showTopic:true and reads the loop variable of
-//     #{list items:user.recentsPosts, as:'post'}.
-//   - Attachments: reached through showPost on a topic page, not only through showNews.
-//   - pluralize: the thousands grouping of ${_size.format('###,###')} on forum/Users/index.html, which
-//     needs at least 1000 members.
-//   - pagination: nbPages > 5 on forum/Users/index.html, whose page count is driven by the number of
-//     members rather than by the literal size:10 of Application/index.html.
-//   - forum/Users/show.html: #{if user.recentsGames} and #{if user.recentsPosts} in both directions.
+//   - pluralize: the thousands grouping of ${_size.format('###,###')} on the members page, which needs
+//     at least 1000 members.
+//   - pagination: nbPages > 5 on the members page, whose page count is driven by the number of members
+//     rather than by the literal size:10 of the home page.
+//   - forum/Users/show.html: #{if user.recentsGames} in both directions.
+//
+// showPost and its nested attachments went with the forum feature, so the topic-page case (the false side
+// of #{if _showTopic}) and the user-page case (showTopic:true over user.recentsPosts) are gone with them.
 //
 // Every request is answered anonymously, as the Java suite's getPage() does, and the cache is cleared
-// first: the forum pages cache their totals.
+// first: the members page caches its total.
 //
-// The bulk fixtures are 1000 members plus one post each. User.countActive() only counts members that
-// posted or played a game, so a member without a post stays invisible on the Members page; the three
-// fixture accounts also posted, so the count is 1003 and the grouping is what ${_size.format} prints.
+// The bulk fixtures are 1000 members plus one score row each. User.countActive() only counts members that
+// scored a game now, so Java's one post per member is replaced by one PlayedGameScore: a member without a
+// score stays invisible on the Members page, which is what the quiet member below pins.
 package suites_test
 
 import (
-	"database/sql"
 	"fmt"
 	"testing"
 
@@ -31,73 +29,30 @@ import (
 // quietPasswordHash is the md5 of "secret", the value the Java suite writes for the members it seeds.
 const quietPasswordHash = "5ebe2294ecd0e0f08eab7690d2a6ee69"
 
-// int32p points at a downloads count: Attachment.downloads is a pointer because NULL means "never
-// counted", and a downloaded attachment carries a real number.
-func int32p(value int32) *int32 { return &value }
+// ~~~~~~~~~~~~ #{if user.recentsGames} on forum/Users/show.html
 
-// ~~~~~~~~~~~~ #{showPost post /} and #{attachments _arg /} on a topic page
-
-func TestTopicPageRendersShowPostWithoutTheTopicLink(t *testing.T) {
+func TestUserPageRendersOnlyTheRecentGamesSection(t *testing.T) {
 	h := apptest.New(t)
-	h.ClearCache()
-
-	response := h.Get("/forums/1/topics/1")
-	h.AssertStatus(response, 200)
-	body := h.Markup(response)
-
-	// the #{else} side of #{if _showTopic}
-	h.AssertNotContains("Posted in", body)
-	h.AssertContains("<a href=\"/users/3\">Bob</a>", body)
-	h.AssertContains("First post of the normal topic.", body)
-	// pluralize of the poster's post count: bob has one post, modo has three
-	h.AssertContains("1 post", body)
-	h.AssertContains("3 posts", body)
-	h.AssertContains("<p class=\"date\">01/01, 2024 ", body)
-	h.AssertContains("<p class=\"date\">01/02, 2024 ", body)
-	// no attachment on any of the fixture posts -> attachments' empty branch
-	h.AssertNotContains("<div class=\"box\">", body)
-	h.AssertNotContains("fa-solid fa-file", body)
-}
-
-func TestTopicPageRendersTheAttachmentBlockOfAReply(t *testing.T) {
-	h := apptest.New(t)
-	seedReplyWithAttachment(t, h, "modo@domain.com")
-	h.ClearCache()
-
-	body := h.Markup(h.Get("/forums/1/topics/1"))
-	h.AssertContains("<div class=\"box\">", body)
-	h.AssertContains("<span class=\"icon\"><i class=\"fa-solid fa-file\"></i></span>", body)
-	h.AssertContains(">report.txt</a>", body)
-	h.AssertContains("2 downloads", body)
-	// nl2br escapes the markup, raw() keeps the break real
-	h.AssertContains("&lt;em&gt;x&lt;/em&gt;", body)
-	h.AssertContains("First line<br/>Second line", body)
-	h.AssertNotContains("Posted in", body)
-}
-
-// ~~~~~~~~~~~~ #{showPost arg:post, showTopic:true /} on a user page
-
-func TestUserPageRendersShowPostWithItsTopicLink(t *testing.T) {
-	h := apptest.New(t)
-	seedReplyWithAttachment(t, h, "bob@domain.com")
+	h.LoadOpenttd()
+	seedGameForUser(t, h, "bob@domain.com", 3, 5)
 	h.ClearCache()
 
 	response := h.Get("/users/3")
 	h.AssertStatus(response, 200)
 	body := h.Markup(response)
 
-	// the #{if} side: forum/Users/show.html passes showTopic:true
-	h.AssertContains("Posted in <a href=\"/forums/1/topics/1\">mainForum1 - Reply with attachments</a>", body)
-	h.AssertContains("<div class=\"box\">", body)
-	h.AssertContains(">report.txt</a>", body)
-	h.AssertContains(">Recents posts ...</h3>", body)
-	// #{if user.recentsGames} false side: bob has no PlayedGameScore in this suite
-	h.AssertNotContains(">Recents games ...</h3>", body)
-	// pluralize on the subtitle: 0 games, 2 posts, 1 topic
-	h.AssertContains("<p class=\"subtitle is-6\">0 games, 2 posts in 1 topic</p>", body)
+	// the #{if} side: the user has a scored game, so showRecentGames lists it
+	h.AssertContains(">Recents games ...</h3>", body)
+	h.AssertContains("<a href=\"/users/3\">Bob</a>", body)
+	// the recent-posts block is gone with the forum feature, so nothing in the page names a post
+	h.AssertNotContains(">Recents posts ...</h3>", body)
+	h.AssertNotContains("Posted in", body)
+	h.AssertNotContains("fa-solid fa-file", body)
+	// the subtitle pluralizes the games count alone
+	h.AssertContains("<p class=\"subtitle is-6\">1 game</p>", body)
 }
 
-func TestUserPageWithoutPostsOrGamesOmitsBothSections(t *testing.T) {
+func TestUserPageWithoutGamesOmitsTheRecentSection(t *testing.T) {
 	h := apptest.New(t)
 	quiet := newQuietUser(t, h)
 	h.ClearCache()
@@ -106,12 +61,10 @@ func TestUserPageWithoutPostsOrGamesOmitsBothSections(t *testing.T) {
 	h.AssertStatus(response, 200)
 	body := h.Markup(response)
 
-	h.AssertNotContains(">Recents posts ...</h3>", body)
 	h.AssertNotContains(">Recents games ...</h3>", body)
 	h.AssertNotContains("<div class=\"message-body\">", body)
-	h.AssertNotContains("Posted in", body)
-	// all three pluralize calls take the plural form of a zero count
-	h.AssertContains("<p class=\"subtitle is-6\">0 games, 0 posts in 0 topics</p>", body)
+	// the surviving pluralize call takes the plural form of a zero count
+	h.AssertContains("<p class=\"subtitle is-6\">0 games</p>", body)
 }
 
 // ~~~~~~~~~~~~ pluralize and pagination on forum/Users/index.html
@@ -133,13 +86,15 @@ func TestMembersIndexSkipsPagesOutsideTheWindowOfTheCurrentOne(t *testing.T) {
 	seedMembers(t, h, 1000)
 	h.ClearCache()
 
+	// 1000 members on a page of 10 is 100 pages: Java's 1003 counted the three fixture accounts, whose
+	// posts made them active, and nothing here scores them any more.
 	body := h.Markup(h.Get("/users?page=60"))
 	h.AssertContains("<li><a class=\"pagination-link is-current\" href=\"#\">60</a></li>", body)
 	h.AssertContains("<li><a class=\"pagination-link\" href=\"/users?page=1\">1</a></li>", body)     // i == 1
 	h.AssertContains("<li><a class=\"pagination-link\" href=\"/users?page=58\">58</a></li>", body)   // abs(i-page) <= 2
 	h.AssertContains("<li><a class=\"pagination-link\" href=\"/users?page=62\">62</a></li>", body)   // abs(i-page) <= 2
 	h.AssertContains("<li><a class=\"pagination-link\" href=\"/users?page=65\">65</a></li>", body)   // i % 5 == 0
-	h.AssertContains("<li><a class=\"pagination-link\" href=\"/users?page=101\">101</a></li>", body) // i == nbPages
+	h.AssertContains("<li><a class=\"pagination-link\" href=\"/users?page=100\">100</a></li>", body) // i == nbPages
 	h.AssertNotContains("<li><a class=\"pagination-link\" href=\"/users?page=57\">57</a></li>", body)
 	h.AssertNotContains("<li><a class=\"pagination-link\" href=\"/users?page=63\">63</a></li>", body)
 	h.AssertNotContains("<li><a class=\"pagination-link\" href=\"/users?page=3\">3</a></li>", body)
@@ -147,36 +102,8 @@ func TestMembersIndexSkipsPagesOutsideTheWindowOfTheCurrentOne(t *testing.T) {
 
 // ~~~~~~~~~~~~ fixtures
 
-// seedReplyWithAttachment is Java's seedReplyWithAttachment(): a reply on topic 1 with a two-line
-// content and one attachment carrying a description and two downloads. It answers the post's id, which
-// TagsTest needs to build the #{showPost} argument.
-func seedReplyWithAttachment(t *testing.T, h *apptest.Harness, email string) int64 {
-	t.Helper()
-	author := mustUser(t, h.Store, email)
-	post := models.Post{
-		TopicID:    1,
-		PostedByID: author.ID,
-		Subject:    sql.NullString{String: "Reply with attachments", Valid: true},
-		Content:    "First line\nSecond line <em>x</em>",
-		PostedAt:   daysAgo(3),
-	}
-	id := insert(t, h.DB, &post)
-	insert(t, h.DB, &models.Attachment{
-		Mimetype:     "text/plain",
-		Filename:     "report.txt",
-		RealFilename: "report.txt",
-		Description:  "Attachment report",
-		Size:         12,
-		Downloads:    int32p(2),
-		At:           daysAgo(3),
-		PostID:       &id,
-		UserID:       &author.ID,
-	})
-	return id
-}
-
-// newQuietUser is Java's newQuietUser(): a member with no post, no topic and no game, so both #{if}
-// sections of forum/Users/show.html stay empty.
+// newQuietUser is Java's newQuietUser(): a member with no post, no topic and no game, so the recent-games
+// section of forum/Users/show.html stays empty.
 func newQuietUser(t *testing.T, h *apptest.Harness) *models.User {
 	t.Helper()
 	group := findGroup(t, h.Store, "General")
@@ -195,14 +122,18 @@ func newQuietUser(t *testing.T, h *apptest.Harness) *models.User {
 	return &user
 }
 
-// seedMembers is Java's seedMembers(): bulk members, each with one post on topic 1 so that
-// User.countActive() sees them, and the count that page reports.
+// seedMembers is Java's seedMembers(): bulk members, each with one score row on one game so that
+// User.countActive() sees them, and the count that page reports. Java wrote a post for each member; the
+// forum tables are unmapped now, so a PlayedGameScore is the row that makes a member active.
 func seedMembers(t *testing.T, h *apptest.Harness, count int) int64 {
 	t.Helper()
 	group := findGroup(t, h.Store, "General")
 	if group == nil {
 		t.Fatalf("no General group")
 	}
+	h.LoadOpenttd()
+	game := newGame(t, h.DB, h.Seed.Scenario(t, "highSpeedScenario"), daysAgo(4))
+
 	for i := 0; i < count; i++ {
 		user := models.User{
 			Email:        fmt.Sprintf("member%04d@domain.com", i),
@@ -213,13 +144,7 @@ func seedMembers(t *testing.T, h *apptest.Harness, count int) int64 {
 			GroupID:      group.ID,
 		}
 		userID := insert(t, h.DB, &user)
-		insert(t, h.DB, &models.Post{
-			TopicID:    1,
-			PostedByID: userID,
-			Subject:    sql.NullString{String: fmt.Sprintf("Post %04d", i), Valid: true},
-			Content:    "A post by a bulk member.",
-			PostedAt:   daysAgo(4),
-		})
+		newScore(t, h.DB, game, userID, 1.0, 100.0)
 	}
 	active, err := h.Store.CountActiveUsers()
 	if err != nil {

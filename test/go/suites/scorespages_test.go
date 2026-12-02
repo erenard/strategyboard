@@ -329,17 +329,18 @@ func TestScoresIndexRedirectsToTheLastMonthPage(t *testing.T) {
 
 // ~~~~~~~~~~~~ moderator, user, admin
 
-func TestModeratorSeesTheExportButtonAndExportCsvIsShadowedByThePeriodRoute(t *testing.T) {
+// The account named "Moderator" sits in the Moderators group, which has no admin flag. Under Play it saw the
+// export button through Permission.moderate on the fallback category; that row is forum data and the check
+// no longer reads it, so the button is absent - exactly what the dump answers, where group 2 has no
+// Permission row at all.
+func TestModeratorOutsideTheAdminGroupSeesNoExportButtonAndExportCsvIsShadowedByThePeriodRoute(t *testing.T) {
 	h := apptest.New(t)
 	h.LoadScores()
 	h.Login("modo@domain.com", "secret")
 
-	// Permission.moderateMain gives the moderators group accessLevel 4 on the fallback category
 	body := showScores(t, h, lastMonthPath)
-	h.AssertContains("<a class=\"button is-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", body)
-	if got := h.Count("/scores/exportCSV", body); got != 1 {
-		t.Errorf("expected 1 export link, got %d", got)
-	}
+	h.AssertNotContains("Export as CSV", body)
+	h.AssertNotContains("/scores/exportCSV", body)
 	// logged in: main.html #{if connectedUser} true path, flash.success branch
 	h.AssertContains("<a class=\"navbar-link\">Moderator</a>", body)
 	h.AssertSuccessAlert("Welcome back Moderator !", body)
@@ -347,11 +348,11 @@ func TestModeratorSeesTheExportButtonAndExportCsvIsShadowedByThePeriodRoute(t *t
 
 	// conf/routes declares GET /scores/{period} before GET /scores/exportCSV, so the export link is
 	// handled by show("exportCSV", null): this template, as text/html, with the period normalized to
-	// last_month. openttd.Scores.exportAsCSV() never runs.
+	// last_month. @Check(MODERATOR) never runs, so the page is not forbidden either.
 	export := showScores(t, h, "/scores/exportCSV")
 	h.AssertContains("<p class=\"subtitle is-6\">0 scores</p>", export)
 	h.AssertMatchesRaw(`<a href="/scores/last_month\?page=1" class="button\s*is-active">last month</a>`, buttonGroup(t, export))
-	h.AssertContains("<a class=\"button is-danger\" href=\"/scores/exportCSV\">Export as CSV</a>", export)
+	h.AssertNotContains("Export as CSV", export)
 }
 
 func TestUserDoesNotSeeTheExportButtonAndExportCsvIsNeverForbidden(t *testing.T) {
@@ -359,7 +360,7 @@ func TestUserDoesNotSeeTheExportButtonAndExportCsvIsNeverForbidden(t *testing.T)
 	h.LoadScores()
 	h.Login("bob@domain.com", "secret")
 
-	// secure.check 'moderator' false path for the users group (accessLevel 3 < moderate 4)
+	// secure.check 'moderator' false path: the General group carries no admin flag.
 	body := showScores(t, h, lastMonthPath)
 	h.AssertNotContains("Export as CSV", body)
 	h.AssertNotContains("/scores/exportCSV", body)

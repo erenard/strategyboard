@@ -14,18 +14,17 @@
 //     apptest.Harness.NobodyCtx, which PageCtx cannot express because it looks the address up.
 //   - _arg becomes the profile name passed to the predicate: auth.ProfileAdministrator etc., the same
 //     strings conf/routes writes into @Check.
-//   - request.routeArgs.forumId becomes Ctx.ForumID. Zero is Play's "no forumId", which falls back to
-//     Category id 2, exactly as Profile.Security.check() does.
 //
-// renderArgs.accessLevel is pinned through Ctx.AccessLevel(): check() stores it before it compares, so
-// a refused profile still reports the level of the Permission row it read (Play.java line 116).
+// The cases that graded a profile through request.routeArgs.forumId - the Permission row of that forum's
+// category, and Play's hardcoded Category id 2 fallback - went with the forum feature, and so did
+// renderArgs.accessLevel, which only reported the level those rows carried. What is left is the collapse:
+// an address that resolves, the Admin group, and the two profiles above VIEWER.
 package suites_test
 
 import (
 	"testing"
 
 	"strategyboard/src/auth"
-	"strategyboard/src/models"
 	"strategyboard/test/go/apptest"
 )
 
@@ -33,7 +32,7 @@ import (
 
 func TestSecureIsConnectedRendersTheBodyOfALoggedInAccount(t *testing.T) {
 	h := apptest.New(t)
-	ctx := h.PageCtx("bob@domain.com", "/forums", "forum.Forums")
+	ctx := h.PageCtx("bob@domain.com", "/users", "forum.Users")
 
 	if !ctx.IsConnected() {
 		t.Errorf("bob is a real account, so isConnected must render its body")
@@ -44,7 +43,7 @@ func TestSecureIsConnectedRendersNothingForTheAnonymousAccount(t *testing.T) {
 	// Profile.Security.connected() turns Profile.ANONYMOUS_EMAIL into null, so the anonymous row is
 	// not "connected" even though it is a real User row.
 	h := apptest.New(t)
-	ctx := h.PageCtx("anonymous@domain.com", "/forums", "forum.Forums")
+	ctx := h.PageCtx("anonymous@domain.com", "/users", "forum.Users")
 
 	assertText(t, ctx.User.Email, h.Cfg.AnonymousEmail)
 	if ctx.IsConnected() {
@@ -54,7 +53,7 @@ func TestSecureIsConnectedRendersNothingForTheAnonymousAccount(t *testing.T) {
 
 func TestSecureIsConnectedRendersNothingWhenNobodyIsLogged(t *testing.T) {
 	h := apptest.New(t)
-	ctx := h.NobodyCtx("/forums", "forum.Forums")
+	ctx := h.NobodyCtx("/users", "forum.Users")
 
 	if ctx.IsConnected() {
 		t.Errorf("no session username means no body")
@@ -65,65 +64,48 @@ func TestSecureIsConnectedRendersNothingWhenNobodyIsLogged(t *testing.T) {
 
 func TestSecureCheckNotRendersTheBodyWhenTheProfileIsRefused(t *testing.T) {
 	h := apptest.New(t)
-	ctx := h.PageCtx("bob@domain.com", "/admin", "admin.AdminCategories")
+	ctx := h.PageCtx("bob@domain.com", "/admin", "admin.AdminUsers")
 
 	if !ctx.NotProfile(auth.ProfileAdministrator) {
 		t.Errorf("the General group is not an admin one, so checkNot must render its body")
+	}
+	if !ctx.NotProfile(auth.ProfileModerator) {
+		t.Errorf("a profile above VIEWER needs the Admin group, so checkNot must render its body")
 	}
 }
 
 func TestSecureCheckNotRendersNothingForAnAdministrator(t *testing.T) {
 	h := apptest.New(t)
-	ctx := h.PageCtx("admin@domain.com", "/admin", "admin.AdminCategories")
+	ctx := h.PageCtx("admin@domain.com", "/admin", "admin.AdminUsers")
 
 	assertBool(t, ctx.HasProfile(auth.ProfileAdministrator), true)
-	assertCount(t, ctx.AccessLevel(), models.AccessAdministrate)
+	assertBool(t, ctx.HasProfile(auth.ProfileModerator), true)
 	assertBool(t, ctx.NotProfile(auth.ProfileAdministrator), false)
+	assertBool(t, ctx.NotProfile(auth.ProfileModerator), false)
 }
 
-func TestSecureCheckNotUsesThePermissionOfTheDefaultCategoryWhenTheRouteHasNoForumId(t *testing.T) {
-	h := apptest.New(t)
-	// Category.findById(2) is mainCategory, and the General group holds postMain (3) there.
-	ctx := h.PageCtx("bob@domain.com", "/forums", "forum.Forums")
-
-	// replyer (2) <= 3 -> granted, so checkNot renders nothing
-	assertBool(t, ctx.HasProfile(auth.ProfileReplyer), true)
-	assertCount(t, ctx.AccessLevel(), models.AccessPost)
-	assertBool(t, ctx.NotProfile(auth.ProfileReplyer), false)
-
-	// moderator (4) > 3 -> refused
-	assertBool(t, ctx.NotProfile(auth.ProfileModerator), true)
-	assertCount(t, ctx.AccessLevel(), models.AccessPost)
-
-	// a profile that matches none of the four names keeps permissionLevel at administrate
-	assertBool(t, ctx.NotProfile("wizard"), true)
-	assertCount(t, ctx.AccessLevel(), models.AccessPost)
-}
-
-func TestSecureCheckNotUsesThePermissionOfTheForumNamedByTheRoute(t *testing.T) {
+func TestSecureCheckNotGrantsViewerAndLoggedToAnyResolvedAddress(t *testing.T) {
 	h := apptest.New(t)
 
-	// modoForum1 belongs to moderatorsCategory, whose General group has no permission at all, so Bob
-	// fails; Moderator has postModerators (3) on that category and passes.
-	modo := h.PageCtx("modo@domain.com", "/forums/3", "forum.Forums")
-	modo.ForumID = 3
-	assertBool(t, modo.HasProfile(auth.ProfilePoster), true)
-	assertCount(t, modo.AccessLevel(), models.AccessPost)
-	assertBool(t, modo.NotProfile(auth.ProfilePoster), false)
+	// VIEWER is the anonymous bootstrap's own profile, so it grants whatever the bootstrap resolves -
+	// including the Anonymous row - and LOGGED asks only that an address resolves.
+	bob := h.PageCtx("bob@domain.com", "/users", "forum.Users")
+	assertBool(t, bob.HasProfile(auth.ProfileViewer), true)
+	assertBool(t, bob.HasProfile(auth.ProfileLogged), true)
 
-	bob := h.PageCtx("bob@domain.com", "/forums/3", "forum.Forums")
-	bob.ForumID = 3
-	assertBool(t, bob.NotProfile(auth.ProfilePoster), true)
-	// The General group's only row on moderatorsCategory is view (1), which is below poster (3).
-	assertCount(t, bob.AccessLevel(), models.AccessView)
+	anonymous := h.PageCtx("anonymous@domain.com", "/users", "forum.Users")
+	assertBool(t, anonymous.HasProfile(auth.ProfileViewer), true)
+	assertBool(t, anonymous.HasProfile(auth.ProfileLogged), true)
 }
 
 func TestSecureCheckNotRendersTheBodyWhenNobodyIsLogged(t *testing.T) {
 	h := apptest.New(t)
-	ctx := h.NobodyCtx("/forums", "forum.Forums")
+	ctx := h.NobodyCtx("/users", "forum.Users")
 
-	assertBool(t, ctx.NotProfile(auth.ProfileAdministrator), true)
-	assertCount(t, ctx.AccessLevel(), 0)
+	for _, profile := range []string{auth.ProfileViewer, auth.ProfileLogged, auth.ProfileModerator,
+		auth.ProfileAdministrator} {
+		assertBool(t, ctx.NotProfile(profile), true)
+	}
 }
 
 // ~~~~~~~~~~~~ assertions

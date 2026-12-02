@@ -4,11 +4,15 @@ This document is the fast path to understanding StrategyBoard's architecture. Re
 navigating the code, and update it as the codebase evolves — it exists so an agent (or a person) can
 contribute from day one without reading every file.
 
-The application is **one static Go binary**: forums + an OpenTTD game leaderboard, serving the
-MariaDB database the legacy Play Framework 1.7.1 app used. Play is retired (commit `e121741`, branch
-`go-migration`); its final behaviour is pinned byte-for-byte by `test/golden/`, and the accepted
-deviations are recorded in `/home/eric/.opencode/plan/MIGRATION_PLAN.md`. Operational rules for
-working in this repo are in `AGENTS.md`; this file describes *what the system is*.
+The application is **one static Go binary**: an OpenTTD game leaderboard, the five server status boxes,
+member accounts and an `/admin` CRUD console, serving the MariaDB database the legacy Play Framework
+1.7.1 app used. Play is retired (commit `e121741`, branch `go-migration`); its final behaviour is pinned
+byte-for-byte by `test/golden/`, and the accepted deviations are recorded in
+`/home/eric/.opencode/plan/MIGRATION_PLAN.md`. The forum feature (categories, forums, topics, posts,
+attachments, private messages) was removed on branch `forum-removal`: the routes, controllers, views,
+queries and admin entities are gone, while the legacy schema keeps its forum tables as orphaned data
+(no DDL runs here). Operational rules for working in this repo are in `AGENTS.md`; this file describes
+*what the system is*.
 
 ## 1. Project Structure
 
@@ -20,14 +24,15 @@ project_dir/
 ├── src/                            # all application code, one Go module (`strategyboard`)
 │   ├── cmd/strategyboard/main.go   # entry point: config, MariaDB, routes, robot, signals, shutdown
 │   ├── webserver/                  # Echo route table mirroring conf/routes, static mounts, catch-all
-│   ├── web/                        # request pipeline: Ctx, profile/Permission checks, flash,
+│   ├── web/                        # request pipeline: Ctx, profile checks, flash,
 │   │                               #   validation, redirects, the 403/404/500 pages
-│   ├── controllers/                # one handler per legacy action (Application, Forums, Topics,
-│   │                               #   Users, Messages, Attachments, Scores, Openttd, Secure)
+│   ├── controllers/                # one handler per legacy action (Application, Users,
+│   │                               #   Scores, Openttd, Secure)
 │   ├── crud/                       # the /admin CRUD module: entity metadata, handler, hand-written cascades
 │   ├── views/                      # templ templates (*.templ) + committed generated *_templ.go + data structs
-│   ├── models/                     # 13 entities with exact column tags, TableName(), the bit(1) type
-│   ├── queries/                    # every SQL replacement for Play's HQL (leaderboard, visible topics, counts)
+│   ├── models/                     # the 6 mapped tables (User, UserGroup, Scenario, Game, PlayedGame,
+│   │                               #   PlayedGameScore) with exact column tags, TableName(), the bit(1) type
+│   ├── queries/                    # every SQL replacement for Play's HQL (leaderboard, active users, counts)
 │   ├── db/                         # GORM open + pool caps + schema fingerprint; runs no DDL
 │   ├── config/                     # key=value config file, %id.key framework ids, SB_<KEY> env overrides
 │   ├── auth/                       # signed session cookie, profile names, rememberme, CSRF wiring
@@ -42,12 +47,13 @@ project_dir/
 │   └── gamescript/                 # VENDORED AdminCmd gamescript (main/info/version.nut + make_tar.py)
 ├── test/
 │   ├── go/                         # app-level suites and harnesses
-│   │   ├── suites/                 # 44 httptest suites (package suites_test), the ported Play suites
+│   │   ├── suites/                 # 27 httptest suites (package suites_test), the ported Play suites
 │   │   ├── apptest/                # the FunctionalTest replacement: request + cookie jar + markup asserts
 │   │   ├── dbtest/                 # fixture loader + scratch database www_test + schema.sql
 │   │   ├── integration/robot/      # the live robot ladder (opt-in, SB_LADDER=1)
 │   │   └── openttd/admin/          # the library's two live-server suites + TestMain chdir to repo root
-│   ├── golden/                     # the frozen Play oracle: 62 captured responses, never edited
+│   ├── golden/                     # the response oracle: 39 captures, Play's pages re-baselined once
+│   │                               #   by the forum removal, never edited to make a gate pass
 │   ├── parity/                     # staging.sh, capture-go.sh, golden-diff.py — the golden parity gate
 │   ├── nginx/                      # nginx-test.sh — proxy checks on derived unprivileged ports
 │   ├── boot/                       # boot-test.sh — the systemd unit's behaviour without systemd
@@ -64,8 +70,8 @@ project_dir/
 ├── Makefile                        # the only build interface: gen, vet, test, build, gamescript, the 4 gates
 ├── go.mod, go.sum                  # module `strategyboard`, replace com.openttd => ./src/openttd
 ├── README.md, AGENTS.md, ARCHITECTURE.md, .gitignore
-└── upload/                         # untracked scratch dir (empty); attachments are read from
-                                    #   forum.attachments.path, which is /home/eric/www/upload
+└── upload/                         # the legacy attachment directory (/home/eric/www/upload): untracked,
+                                    #   and nothing reads it now that the forum feature is gone
 ```
 
 Two module boundaries matter: the root module is `strategyboard`; `src/openttd/` is a **nested**
@@ -76,7 +82,7 @@ second ladder inside that directory.
 
 ```
 [Browser] ── TLS ──▶ [nginx] ── proxy ──▶ [strategyboard: ONE Go binary] ── TCP ──▶ [MariaDB www]
-  HTML in/out         X-Forwarded-Proto       │            GORM, reads/writes    13 tables, no DDL
+  HTML in/out         X-Forwarded-Proto       │            GORM, reads/writes    13 tables, 6 mapped, no DDL
                                               │
                                               │ OpenTTD admin protocol over TCP
                                               │ ports base + 100*i (3977..4377 prod; 4977..5377 staging)
@@ -84,9 +90,9 @@ second ladder inside that directory.
                                      [5 OpenTTD dedicated servers]
                                       └ AdminCmd gamescript (openttd/game/AdminCmd-v1.tar)
 
-Side effects: filesystem reads (attachment files under forum.attachments.path), outbound SMTP (or
-the in-memory mock), embedded static assets served from the binary. No SPA, no queue, no CDN API:
-HTML is rendered server-side by templ, and the robot runs in-process.
+Side effects: outbound SMTP (or the in-memory mock), and embedded static assets served from the binary —
+the app reads no directory of its own. No SPA, no queue, no CDN API: HTML is rendered server-side by
+templ, and the robot runs in-process.
 ```
 
 Architectural boundaries worth respecting:
@@ -96,6 +102,11 @@ Architectural boundaries worth respecting:
   pipeline applies. There is no second entry point besides `/healthz`.
 - **No DDL.** The binary never creates, alters or drops tables; `src/db` opens the legacy schema and
   hashes its column set (`SchemaFingerprint`) so an accidental migration shows up as a changed hash.
+- **The forum tables stay in the schema as orphaned data.** Nothing maps or reads `Forum`, `Category`,
+  `Topic`, `Post`, `Attachment`, `Permission` or `Message`, but production keeps their rows and their
+  foreign keys: a `User` still cannot be deleted while a legacy `Post`, `Attachment` or `Message` points
+  at it, and `src/crud` still clears a `UserGroup`'s `Permission` rows by hand. The scratch schema
+  (`test/go/dbtest/schema.sql`) keeps all 13 tables for the same reason.
 - **The robot is in-process, not a sidecar** (decision D-12). Protocol and rule code lives in the
   vendored library; `src/robot` is glue: the port table, the service implementations, the supervisor.
 - **The gameserver is a separate process.** The robot speaks the OpenTTD *admin* protocol over TCP; it
@@ -107,13 +118,15 @@ Architectural boundaries worth respecting:
 
 **Name:** Server-rendered web UI (no SPA)
 
-**Description:** Bulma-styled HTML pages produced by templ: forums/categories/topics/posts, user
-signup + profile, private messages, the leaderboard (`/scores`), the five OpenTTD server status boxes
-(`/openttd`), and the `/admin` CRUD pages. Templates reproduce Play's markup byte-for-byte where the
-goldens pin it (Bulma classes, `&nbsp;` literals, pagination slices). A few lines of inline vanilla JS
-(navigation burger) and inline canvas/WebGL pages (`/html5/life`, `/html5/mandelbrot`, served through
-the legacy catch-all — `conf/routes` never lists them explicitly) are kept verbatim. CSS/JS frameworks
-are CDN links, not vendored.
+**Description:** Bulma-styled HTML pages produced by templ: the home page (the leaderboard column), user
+signup + profile, the Members list and page (`/users`), the leaderboard (`/scores`), the five OpenTTD
+server status boxes (`/openttd`), the inline canvas pages, and the `/admin` CRUD pages. Templates
+reproduce Play's markup byte-for-byte where the goldens pin it (Bulma classes, `&nbsp;` literals,
+pagination slices). A few lines of inline vanilla JS (navigation burger) and inline canvas/WebGL pages
+(`/html5/life`, `/html5/mandelbrot`, served through the legacy catch-all — `conf/routes` never lists them
+explicitly) are kept verbatim. CSS/JS frameworks are CDN links, not vendored. The navbar carries News,
+OpenTTD, Scores, Members, HTML5 and the login/signup or profile items; the forum and message items are
+gone with the feature.
 
 **Technologies:** `a-h/templ` (generated `*_templ.go` committed; `make gen` regenerates), Bulma 1.0.4
 + Font Awesome 7.3.1 via CDN, embedded assets in `src/assets/public/`.
@@ -131,7 +144,7 @@ resolved a request against the first matching route — that ordering is load-be
 `controllers.ExportScoresCSV` stays unreachable, deviation D-4). Registers the CRUD module mounted at
 `/admin`, the Secure actions (`/login`, `/logout`), static files (`/public`, `/images`,
 `/favicon.ico`, `/robots.txt`, `/public/stylesheets/crud.css`), the Go-only `/healthz` probe, the
-four legacy GETs that now answer 405 (`methodNotAllowed`), and the catch-all
+two legacy GETs that now answer 405 (`methodNotAllowed`), and the catch-all
 `/{controller}` + `/{controller}/{action}` for every method Play's `*` routes accepted.
 
 **Technologies:** `labstack/echo/v4`, gorilla/csrf, Go stdlib `http.Server`
@@ -145,11 +158,13 @@ four legacy GETs that now answer 405 (`methodNotAllowed`), and the catch-all
 **Name:** `src/web` — `App`, `Ctx`, `Result`, `Pages`
 
 **Description:** The counterpart of Play's `ActionInvoker` + `Profile.Security` interceptors. Resolves
-the session, the connected user, the forum/category row a route argument names, the profile checks a
-route asks for, `accessLevel`, flash keys and validation rejections; then renders, redirects, or
-applies the 403/404/500 page. Also carries the shared services (`Cache`, `Captcha`, `Mail`, `Robot`)
-so handlers never reach for globals, and the `Pages` interface so `web` does not import `views` while
-`views` imports `web`.
+the session, the connected user, the profile check a route asks for (anonymous, logged in, or member of
+an `admin` group — no category grants any more), flash keys and validation rejections; then renders,
+redirects, or applies the 403/404/500 page. Also carries the shared services (`Cache`, `Captcha`,
+`Mail`, `Robot`) so handlers never reach for globals, and the `Pages` interface so `web` does not import
+`views` while `views` imports `web`. `Result` is the only shape a handler returns; `ResultBinary`
+(`Content-Disposition: inline`) answers the captcha, and there is no streaming helper left, since
+nothing served a file download.
 
 **Technologies:** gorilla/sessions + gorilla/securecookie (signed cookie `strategyboard_session`),
 gorilla/csrf, `src/i18n`, `src/validation`, `src/queries`.
@@ -158,22 +173,23 @@ gorilla/csrf, `src/i18n`, `src/validation`, `src/queries`.
 
 **Name:** `src/controllers` — one function per legacy action
 
-**Description:** Forum/topic/message/user/scores/openttd/secure handlers, each declaring the profiles
-its Play `@Check` asked for. Behaviours the goldens pin live here: the anonymous bootstrap, flash
-translation (D-3), topic title from `topic.firstPost.subject`, attachment download (which answers 500
-for a missing file, the legacy defect reproduced deliberately), and the POST-only mutation routes.
+**Description:** Application/user/scores/openttd/secure handlers, each declaring the profile its Play
+`@Check` asked for. Behaviours the goldens pin live here: the anonymous bootstrap, flash translation
+(D-3), the POST-only mutation routes, and the Members page whose subtitle counts the users that scored.
+`controllers.Index` is the leaderboard-only home page: Play's news column went with the forum feature.
 
 ### 3.5. Admin CRUD module
 
 **Name:** `src/crud` — generic `Handler` over entity metadata
 
-**Description:** The Play CRUD module's replacement, mounted at `/admin`: 7 entities
-(`AdminAttachments`, `AdminCategories`, `AdminForums`, `AdminPermissions`, `AdminTopics`,
-`AdminUserGroups`, `AdminUsers`), list + chooser index + show/edit/create/delete, field metadata
+**Description:** The Play CRUD module's replacement, mounted at `/admin`: 2 entities (`AdminUsers`,
+`AdminUserGroups`), list + chooser index + show/edit/create/delete, field metadata
 (text/longtext/password/number/date/boolean/relation-select), validation mirroring
-`@Required`/`@MaxSize`, and legacy Hibernate naming. **`DeleteRow` replays Hibernate's cascades by
-hand** (`cascadeSteps`, deepest first, one transaction), because the legacy schema has no
-`ON DELETE CASCADE`.
+`@Required`/`@MaxSize`, and legacy Hibernate naming. The chooser opens on the first type, which was
+`AdminAttachments` under Play and is `AdminUsers` now. **`DeleteRow` replays Hibernate's cascades by
+hand** (`cascadeSteps`, one transaction), because the legacy schema has no `ON DELETE CASCADE`: the only
+chain left is `UserGroup`'s raw SQL `DELETE FROM Permission WHERE group_id = ?`, which keeps deleting a
+group from failing on rows of the retired feature.
 
 **Technologies:** GORM raw SQL for the cascades, templ views (`src/views/crud.templ`), `crud.css`
 embedded from `src/assets`.
@@ -244,12 +260,15 @@ the live gates use picks up.
 **Purpose:** All application state. The binary reads and writes it through GORM and never runs DDL;
 the schema belongs to the legacy database and the production dump owns the data.
 
-**Key tables (13):** `User`, `UserGroup`, `Permission`, `Category`, `Forum`, `Topic`, `Post`,
-`Attachment`, `Message`, `Scenario`, `Game`, `PlayedGame`, `PlayedGameScore`.
+**Key tables (13):** `User`, `UserGroup`, `Scenario`, `Game`, `PlayedGame` and `PlayedGameScore` are
+mapped by `src/models`. `Permission`, `Category`, `Forum`, `Topic`, `Post`, `Attachment` and `Message`
+are no longer mapped, but the database still holds them and their foreign keys, and no DDL removes them.
 
 Notes that bite: `DATETIME` is stored to the second; `bit(1)` prints as a byte (`\0` false, `\x01`
-true, a blank cell is *true*, `NULL` false for `hidden`/`locked`); `Topic` has no label column (pages
-title a topic from `Post.subject`); no `ON DELETE CASCADE` anywhere.
+true, a blank cell is *true*) — the mapped bit columns are `User.confirmed`, `User.active` and
+`UserGroup.admin`; no `ON DELETE CASCADE` anywhere, so a `User` that legacy `Post`, `Attachment` or
+`Message` rows point at cannot be deleted, and a `UserGroup` with members is refused through
+`User.group_id`.
 
 ### 4.2. Scratch databases
 
@@ -257,15 +276,19 @@ title a topic from `Post.subject`); no `ON DELETE CASCADE` anywhere.
 `www_staging` (the golden parity, boot and ladder gates, restored from the production dump)
 
 **Purpose:** Isolation for tests. `-p 1` in `make test` is required because `dbtest` and `suites`
-share `www_test` and `Reset` drops/recreates its tables.
+share `www_test` and `Reset` drops/recreates its tables. `schema.sql` still creates all 13 tables,
+forum ones included, unmapped: the legacy `Permission` cascade and the refused deletes the CRUD suites
+pin only exist while those tables do. Fixtures load no forum row; a suite that needs a legacy row writes
+it with raw SQL (`legacyPostBy`, `legacyPermissionFor` in `test/go/suites`).
 
-### 4.3. Filesystem — forum attachments
+### 4.3. Filesystem — embedded assets only
 
-**Type:** Directory, read-only for the app (`forum.attachments.path`, production
-`/home/eric/www/upload`)
+**Type:** `src/assets/public/` embedded into the binary by `go:embed`; `/home/eric/www/upload` is the
+legacy attachment directory, untracked and no longer read
 
-**Purpose:** Attachment files opened by `/attachments/{id}`. The app never writes: `Attachment` rows
-are entity rows written by the admin CRUD.
+**Purpose:** `/public/...` and `/images/...` are served from the embed (so there is no document root to
+keep in sync, and no `Last-Modified`/`ETag`). The app writes no files: the forum feature's attachment
+reads went with it, and `forum.attachments.path` is no longer a config key.
 
 ### 4.4. In-memory state
 
@@ -276,7 +299,7 @@ the five admin connections plus their listener goroutines (which `/healthz` repo
 
 ### 4.5. Test fixtures and oracle
 
-**Type:** Files — `test/golden/` (62 captured responses, frozen), `test/go/dbtest/schema.sql` +
+**Type:** Files — `test/golden/` (39 captured responses), `test/go/dbtest/schema.sql` +
 `fixtures.go`, `openttd/openttd.cfg` + `openttd/secrets.cfg`, `/home/eric/backup/mysql_dump-www-*.sql`
 
 **Purpose:** The parity oracle and the deterministic fixtures the suites pin (ids restart at 1 per
@@ -342,10 +365,13 @@ HMAC-SHA1 signed with `application.secret` and valid for `secure.rememberme.dura
 cutover. **An anonymous session is a real row** — a `VIEWER` GET puts `anonymous.email` (empty in
 production) into the cookie, which resolves to User id 1.
 
-**Authorization:** Per-route profiles (`anonymous`/`""`/`replyer`/`poster`/`moderator`/`administrator`)
-resolved against a `Permission` row's `accessLevel` for the request's category (1 view, 2 reply, 3
-post, 4 moderate, 5 administrate); a group with `admin` bypasses the table. A missing forum row answers
-404 inside the check; a missing grant answers 403. Topic visibility is per category.
+**Authorization:** Per-route profiles, collapsed to three states by the forum removal: `VIEWER` passes
+for any resolved address (the anonymous bootstrap included), `LOGGED` requires a session user, and
+`administrator` requires membership of a group with `admin`. No `Permission` row is consulted any more —
+the category grants (`accessLevel` 1..5) belonged to the forum feature — so `moderator` and
+`administrator` in a non-admin group answer 403, and a route with no resolved user answers 403.
+`ProfileReplyer` and `ProfilePoster` are gone; `ProfileModerator` and `ProfileAdministrator` remain
+because the `/admin` mount and the legacy Secure checks still name them.
 
 **CSRF:** gorilla/csrf on mutating requests. A TLS request needs an `Origin` or a same-origin `https`
 `Referer`; plain http is exempted explicitly (`csrf.PlaintextHTTPRequest`). Templates put the token in
@@ -366,8 +392,8 @@ process read-only over the filesystem except `/home/` reads.
 2. `sudo tools/start-mariadb.sh` (no systemd in the container) — TCP 3306, databases `www`,
    `www_staging`, `www_test`, user `play`/`play`.
 3. `cp conf/strategyboard.conf.example conf/strategyboard.conf` and fill the two secrets.
-4. Runtime dirs must exist: `/home/eric/www/upload` (and `/home/eric/www/upload/test` for
-   `--framework-id test`).
+4. No runtime directory: the app reads no file of its own (`/home/eric/www/upload` is the legacy
+   attachment dir and nothing opens it).
 5. Dev launch: `SB_CONFIG=conf/strategyboard.conf bin/strategyboard --port 9001`
    (`SB_CONFIG` must be set, or `/etc/strategyboard.conf` wins when it exists).
 
@@ -390,13 +416,15 @@ nested module needs its own vet/test run; `src/assets/public/` must stay beside 
 
 - **Password hashing:** transparent rehash from MD5 to bcrypt on successful login (non-destructive
   column reuse). Not implemented.
-- **Attachment downloads:** the dump's 96 `Attachment` rows point at files that do not exist, and the
-  handler never checks — `/attachments/{id}` answers 500 (the legacy defect, kept on purpose). Fixing
-  it changes golden responses and needs a recorded deviation.
+- **Orphaned forum rows:** the dump's `Forum`, `Category`, `Topic`, `Post`, `Attachment`, `Permission`
+  and `Message` rows are untouched data of a feature the app no longer serves. They are visible only as
+  refused deletes: a `User` carrying a legacy `Post`, `Attachment` or `Message` cannot be removed from
+  `/admin/adminusers`. Dropping the tables would be a schema change, and `src/db` runs no DDL.
 - **Unreachable handler:** `controllers.ExportScoresCSV` is dead code kept for parity (route order,
   D-4). It can be removed only together with the golden that pins the url's behaviour.
-- **Schema cascades:** the legacy schema has no `ON DELETE CASCADE`; `src/crud` replays them by hand.
-  Adding real cascades would be a schema change and is out of scope until the dump is migrated.
+- **Schema cascades:** the legacy schema has no `ON DELETE CASCADE`; `src/crud` replays the one chain
+  that survives by hand (`UserGroup` → `Permission`). Adding real cascades would be a schema change and
+  is out of scope until the dump is migrated.
 - **Systemd sandbox:** `DynamicUser=yes` becomes possible if the two secrets move out of the config
   file into `EnvironmentFile=/etc/strategyboard.env`.
 - **Vendored library:** re-imports are deliberate syncs (`src/openttd/UPSTREAM.md`), and the live-suite
@@ -420,10 +448,10 @@ nested module needs its own vet/test run; `src/assets/public/` must stay beside 
 
 | Term | Meaning |
 | --- | --- |
-| **Profile** | Play's role name a route's `@Check` asks for: `VIEWER` (anonymous allowed), `""` (LOGGED), `REPLYER`, `POSTER`, `moderator`, `administrator`. |
-| **accessLevel** | A `Permission` row's level for a (group, category) pair: 1 view, 2 reply, 3 post, 4 moderate, 5 administrate. `UserGroup.admin` bypasses the table. |
-| **Anonymous row** | User id 1 with an empty email. `anonymous.email` is put in the cookie on a `VIEWER` GET; production keeps it empty, which is why anonymous visitors only reach pages their group's `Permission` grants. |
-| **Golden** | A response Play produced before retirement, captured in `test/golden/`. The oracle the parity gate diffs against; frozen, never edited. |
+| **Profile** | Play's role name a route's `@Check` asks for. Only `VIEWER` (anonymous allowed), `""` (LOGGED), `moderator` and `administrator` remain; `REPLYER` and `POSTER` went with the forum feature. |
+| **accessLevel** | The `Permission` row's level for a (group, category) pair: 1 view, 2 reply, 3 post, 4 moderate, 5 administrate. Retired — nothing reads the table; authorization is anonymous / logged in / `UserGroup.admin`. |
+| **Anonymous row** | User id 1 with an empty email. `anonymous.email` is put in the cookie on a `VIEWER` GET, which resolves to that row; production keeps the address empty, so an anonymous visitor reaches only the pages that allow `VIEWER`. |
+| **Golden** | A captured response in `test/golden/`, the oracle the parity gate diffs against. Play's bytes wherever the forum feature never touched the page; the Go binary's own capture where the removal re-baselined it. Never edited to make a gate pass. |
 | **Deviation** | An accepted difference from Play's behaviour, recorded in MIGRATION_PLAN.md and printed by `golden-diff.py` (e.g. D-4 route order, D-2 GET→405, D-3 flash translation, D-12 in-process robot, D-15 session format). |
 | **Ladder** | The ordered gate sequence: `make all` → `staging` → `nginx-test` → `boot-test` → `ladder`. Also the robot's live integration test (`test/go/integration/robot`). |
 | **Staging** | The gate run against `www_staging` on :8081 with gameservers on the parallel admin port set (4977..5377), so the Go robot never shares a port with Play's. |
@@ -436,4 +464,4 @@ nested module needs its own vet/test run; `src/assets/public/` must stay beside 
 | **SB_<KEY>** | Environment override for a config key (dots → underscores). Must be a **full** value: `SB_DB` needs a whole `mysql://user:pass@host/name` URL. The harness's database knob is `SB_SQL_DB`, never `SB_DB`. |
 | **SB_NOW** | Pins the clock the app reads, so leaderboard windows replay a golden captured at an instant. |
 | **Framework id** | `--framework-id` selects the `%<id>.<key>` config variants (like Play's application mode); `dev` by default, `test` for the fixtures. |
-| **Catch-all** | Legacy `* /{controller}` and `* /{controller}/{action}` routes Go still answers for every method Play accepted; unknown urls answer the 404 page. The four mutations Play declared as GET answer 405, and a POST-only route the catch-all cannot match (three segments) answers 404 to a GET — probe with `-X POST`. |
+| **Catch-all** | Legacy `* /{controller}` and `* /{controller}/{action}` routes Go still answers for every method Play accepted; unknown urls answer the 404 page. The two mutations Play declared as GET (`/openttd/start`, `/openttd/stop`) answer 405, and a POST-only route the catch-all cannot match (three segments) answers 404 to a GET — probe with `-X POST`. |

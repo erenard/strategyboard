@@ -41,14 +41,14 @@ mail.smtp=mock
 # SB_MAIL_USER and SB_MAIL_PASSWORD carry the SMTP credentials, which Play read from
 # mail.smtp.user / mail.smtp.password.
 
-# Forum settings
+# Application settings
 # ~~~~~
-forum.pageSize=10
-# Where forum attachments are stored on disk (must exist and be writable).
-forum.attachments.path=/home/eric/www/upload
+# Rows per page: the members list, the leaderboard, the home page. It was forum.pageSize, which
+# paginated posts and topics as well.
+app.pageSize=10
 
-# Identity used for anonymous posts and notifications. Profile.checkAccess() puts it in the session
-# and Security.check() looks the user up by email, so the value must match the Anonymous row: the
+# Identity of a visitor who is not logged in. Profile.checkAccess() puts it in the session and
+# Security.check() looks the user up by email, so the value must match the Anonymous row: the
 # production dump stores it empty, so empty is the correct production value here.
 anonymous.email=
 
@@ -81,5 +81,4 @@ openttd.adminport.base=3977
 # Anonymous user as anonymous@domain.com, so an empty anonymous.email would answer 403 to visitors.
 %test.db=mysql://play:play@localhost/www
 %test.mail.smtp=mock
-%test.forum.attachments.path=/home/eric/www/upload/test
 %test.anonymous.email=anonymous@domain.com

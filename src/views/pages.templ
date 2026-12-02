@@ -1,28 +1,25 @@
-// The pages of Application and Html5: the home page news, and the three HTML5 demos.
+// The pages of Application and Html5: the home page leaderboard, and the three HTML5 demos.
 package views
 
 import (
 	"strategyboard/src/web"
 )
 
-// NewsData is Application.index(). #{pagination page:page ?: 1, size:10 /} hardcodes 10, not the number
-// of news topics, so with crud.pageSize (30) it never renders a nav — Play's behaviour, kept.
-templ NewsPage(p NewsData) {
-	@Layout(Page{Ctx: p.Ctx, Title: "News", Body: NewsBody(p)})
+// HomePage is Application.index(). #{pagination page:page ?: 1, size:10 /} hardcodes 10, so with the
+// configured app.pageSize (10) it never renders a nav — Play's behaviour, kept.
+templ HomePage(p HomeData) {
+	@Layout(Page{Ctx: p.Ctx, Title: "News", Body: HomeBody(p)})
 }
 
-templ NewsBody(p NewsData) {
+// HomeBody is the home page: the news column of index.html read the topics of the Home Page forum and is
+// gone with the forum feature, so only the leaderboard column and the pagination block remain.
+templ HomeBody(p HomeData) {
 	<div class="columns">
 		<div class="column is-full-mobile is-one-third-tablet is-one-quarter-desktop">
 			if p.Ctx.Connected != nil {
 				@IngameLogin(p.Ctx.Connected)
 			}
 			@MiniLeaderBoard(p.Scores)
-		</div>
-		<div class="column is-full-mobile is-two-thirds-tablet is-three-quarters-desktop">
-			for _, row := range p.News {
-				@ShowNews(row)
-			}
 		</div>
 	</div>
 	@Pagination(p.Ctx, p.Page, 10)

@@ -11,7 +11,6 @@
 package suites_test
 
 import (
-	"database/sql"
 	"errors"
 	"regexp"
 	"strings"
@@ -32,6 +31,12 @@ const secretHash = "5ebe2294ecd0e0f08eab7690d2a6ee69"
 func TestUsersIndexCountsUsersPlurallyAndListsTheirTotals(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()
+	h.LoadOpenttd()
+	// Java's three fixture accounts were active because they had posts. Nothing but a score row makes a
+	// member active now, so each of them gets one - and the games column reads that many.
+	seedScores(t, h, "admin@domain.com", 1)
+	seedScores(t, h, "bob@domain.com", 2)
+	seedScores(t, h, "modo@domain.com", 3)
 
 	resp := h.Get("/users")
 	h.AssertStatus(resp, 200)
@@ -42,19 +47,19 @@ func TestUsersIndexCountsUsersPlurallyAndListsTheirTotals(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("expected 3 rows, got %d: %v", len(rows), rows)
 	}
-	h.AssertContains("<td class=\"main\"> <a href=\"/users/1\">Admin</a> </td> <td class=\"main\"> 2 </td>"+
-		" <td class=\"main\"> 2 </td> <td class=\"infos\"> 0 </td>", rows[0])
-	h.AssertContains("<td class=\"main\"> <a href=\"/users/3\">Bob</a> </td> <td class=\"main\"> 1 </td>"+
-		" <td class=\"main\"> 1 </td> <td class=\"infos\"> 0 </td>", rows[1])
-	h.AssertContains("<td class=\"main\"> <a href=\"/users/2\">Moderator</a> </td> <td class=\"main\"> 3 </td>"+
-		" <td class=\"main\"> 3 </td> <td class=\"infos\"> 0 </td>", rows[2])
+	// The Topics and Posts columns went with the forum feature, so a row is the name and the games.
+	h.AssertContains("<td class=\"main\"> <a href=\"/users/1\">Admin</a> </td> <td class=\"infos\"> 1 </td>", rows[0])
+	h.AssertContains("<td class=\"main\"> <a href=\"/users/3\">Bob</a> </td> <td class=\"infos\"> 2 </td>", rows[1])
+	h.AssertContains("<td class=\"main\"> <a href=\"/users/2\">Moderator</a> </td> <td class=\"infos\"> 3 </td>", rows[2])
+	h.AssertNotContains(">Topics</th>", body)
+	h.AssertNotContains(">Posts</th>", body)
 
 	// #{pagination ...}: nbPages == 1 at the configured pageSize, so the tag renders nothing.
 	if block := h.PaginationBlock(body); block != "" {
 		t.Errorf("expected no pagination at pageSize 10, got %s", block)
 	}
 
-	// User.findAllActive only counts users that posted or scored, so Anonymous is not listed.
+	// User.findAllActive only counts members that scored, so Anonymous is not listed.
 	h.AssertNotContains(">Anonymous</a>", body)
 	h.AssertSuccessAlert("Welcome back Admin !", body)
 }
@@ -62,6 +67,10 @@ func TestUsersIndexCountsUsersPlurallyAndListsTheirTotals(t *testing.T) {
 func TestUsersIndexPaginatesWhenUsersExceedPageSize(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()
+	h.LoadOpenttd()
+	seedScores(t, h, "admin@domain.com", 1)
+	seedScores(t, h, "bob@domain.com", 2)
+	seedScores(t, h, "modo@domain.com", 3)
 	h.PageSize(2)
 
 	firstPage := h.Markup(h.Get("/users"))
@@ -106,6 +115,11 @@ func TestUsersIndexPaginatesWhenUsersExceedPageSize(t *testing.T) {
 
 func TestUsersIndexCountsASingleUserInSingular(t *testing.T) {
 	h := apptest.New(t)
+	h.LoadOpenttd()
+	seedScores(t, h, "admin@domain.com", 1)
+	seedScores(t, h, "bob@domain.com", 1)
+	seedScores(t, h, "modo@domain.com", 1)
+	// All three scored, so the flag moderation flips is what leaves one of them on the list.
 	setUserActive(t, h, "admin@domain.com", false)
 	setUserActive(t, h, "modo@domain.com", false)
 	h.Login("bob@domain.com", "secret")
@@ -127,49 +141,37 @@ func TestUsersIndexShowsTheGamesColumnOfAUserWithScores(t *testing.T) {
 	h := apptest.New(t)
 	h.LoadOpenttd()
 	seedGameForUser(t, h, "bob@domain.com", 12, 3)
+	// Admin has two games and Moderator one, so all three are on the list: a member with no score row is
+	// absent, which is the branch Java reached through their posts.
+	seedScores(t, h, "admin@domain.com", 2)
+	seedScores(t, h, "modo@domain.com", 1)
 	h.LoginAdmin()
 
 	rows := h.TableRows(h.Markup(h.Get("/users")))
 	if len(rows) != 3 {
 		t.Fatalf("expected 3 rows, got %d", len(rows))
 	}
-	h.AssertContains("<a href=\"/users/3\">Bob</a> </td> <td class=\"main\"> 1 </td> <td class=\"main\"> 1 </td>"+
-		" <td class=\"infos\"> 1 </td>", rows[1])
-	h.AssertContains("<a href=\"/users/1\">Admin</a> </td> <td class=\"main\"> 2 </td> <td class=\"main\"> 2 </td>"+
-		" <td class=\"infos\"> 0 </td>", rows[0])
+	h.AssertContains("<a href=\"/users/3\">Bob</a> </td> <td class=\"infos\"> 1 </td>", rows[1])
+	h.AssertContains("<a href=\"/users/1\">Admin</a> </td> <td class=\"infos\"> 2 </td>", rows[0])
 }
 
 // ~~~~~~~~~~~~ show.html
 
-func TestUserPageOmitsBothSectionsForAUserWithoutPostsOrGames(t *testing.T) {
+func TestUserPageOmitsTheRecentSectionForAUserWithoutGames(t *testing.T) {
 	h := apptest.New(t)
 	h.LoginAdmin()
 
 	body := h.Markup(h.Get("/users/4"))
-	h.AssertPageHeader(body, "Anonymous", "0 games, 0 posts in 0 topics")
+	h.AssertPageHeader(body, "Anonymous", "0 games")
 	h.AssertContains("<nav class=\"breadcrumb\"> <ul> <li><a href=\"/users\">Members</a></li>"+
 		" <li class=\"is-active\">Anonymous</li> </ul> </nav>", body)
-	// #{if user.recentsGames} and #{if user.recentsPosts} are both empty lists.
+	// #{if user.recentsGames} is an empty list.
 	h.AssertNotContains("<h3>Recents games ...</h3>", body)
-	h.AssertNotContains("<h3>Recents posts ...</h3>", body)
 	h.AssertNotContains("message-body", body)
 	h.AssertNotContains("<th>Won by</th>", body)
-}
-
-func TestUserPageShowsOnlyThePostsSectionForAUserWithoutGames(t *testing.T) {
-	h := apptest.New(t)
-	h.LoginAdmin()
-
-	body := h.Markup(h.Get("/users/3"))
-	h.AssertPageHeader(body, "Bob", "0 games, 1 post in 1 topic")
-	h.AssertNotContains("<h3>Recents games ...</h3>", body)
-	h.AssertNotContains("<th>Won by</th>", body)
-	h.AssertContains("<h3>Recents posts ...</h3>", body)
-
-	// #{showPost arg:post, showTopic:true /}: the tag's #{if _showTopic} branch.
-	h.AssertContains("Posted in <a href=\"/forums/1/topics/1\">mainForum1 - Topic Normal</a>", body)
-	h.AssertContains("First post of the normal topic.", body)
-	h.AssertContains("<a href=\"/users/3\">Bob</a> 1 post </div>", body)
+	// the posts block and the "N posts in M topics" subtitle are gone with the forum feature
+	h.AssertNotContains("<h3>Recents posts ...</h3>", body)
+	h.AssertNotContains(" posts in ", body)
 }
 
 func TestUserPageShowsTheGamesTableWhenTheUserHasPlayedGames(t *testing.T) {
@@ -179,8 +181,8 @@ func TestUserPageShowsTheGamesTableWhenTheUserHasPlayedGames(t *testing.T) {
 	h.Login("bob@domain.com", "secret")
 
 	body := h.Markup(h.Get("/users/3"))
-	// #{pluralize} singular branches for game, post and topic.
-	h.AssertPageHeader(body, "Bob", "1 game, 1 post in 1 topic")
+	// #{pluralize} singular branch for the games count alone.
+	h.AssertPageHeader(body, "Bob", "1 game")
 
 	// #{if user.recentsGames} true branch.
 	h.AssertContains("<h3>Recents games ...</h3>", body)
@@ -194,28 +196,8 @@ func TestUserPageShowsTheGamesTableWhenTheUserHasPlayedGames(t *testing.T) {
 	h.AssertContains("<td> <a href=\"/users/3\">Bob</a> with 12 points </td>", rows[0])
 	h.AssertNotContains(">Anonymous<", body)
 
-	h.AssertContains("<h3>Recents posts ...</h3>", body)
-	h.AssertContains("Posted in <a href=\"/forums/1/topics/1\">mainForum1 - Topic Normal</a>", body)
-}
-
-func TestUserPageExcludesPostsMadeOnHiddenTopics(t *testing.T) {
-	h := apptest.New(t)
-	h.LoadOpenttd()
-	seedGameForUser(t, h, "bob@domain.com", 12, 3)
-	seedPostForUser(t, h, "bob@domain.com", 3, "Post on the hidden topic", "Hidden topic content.", 1)
-	h.Login("bob@domain.com", "secret")
-
-	body := h.Markup(h.Get("/users/3"))
-	// The counters include the hidden post, the recent list does not: getRecentsPosts() filters
-	// topic.hidden = false while getPostsCount() and getTopicsCount() do not.
-	h.AssertPageHeader(body, "Bob", "1 game, 2 posts in 2 topics")
-	h.AssertContains("<h3>Recents posts ...</h3>", body)
-	h.AssertContains("Posted in <a href=\"/forums/1/topics/1\">mainForum1 - Topic Normal</a>", body)
-	h.AssertNotContains("Topic Hidden", body)
-	h.AssertNotContains("/forums/1/topics/3", body)
-	if got := h.Count("Posted in", body); got != 1 {
-		t.Errorf("expected 1 Posted in, got %d", got)
-	}
+	h.AssertNotContains("<h3>Recents posts ...</h3>", body)
+	h.AssertNotContains("Posted in", body)
 }
 
 func TestUnknownUserPageIsNotFound(t *testing.T) {
@@ -225,7 +207,7 @@ func TestUnknownUserPageIsNotFound(t *testing.T) {
 	resp := h.Get("/users/999")
 	h.AssertStatus(resp, 404)
 	body := h.Markup(resp)
-	h.AssertPageHeader(body, "Forbidden", "The forum, topic, or post you search does not exist !")
+	h.AssertPageHeader(body, "Forbidden", "The page you search does not exist !")
 	h.AssertContains("Please go back to the <a href=\"/\">home page</a>.", body)
 }
 
@@ -525,8 +507,8 @@ func TestProfileRejectsAnonymousUsersWithARedirectToLogin(t *testing.T) {
 // profile form.
 func TestAnonymousSessionIsSentToTheHomePageFromTheProfileForm(t *testing.T) {
 	h := apptest.New(t)
-	h.AssertStatus(h.Get("/forums"), 200)
-	if got := h.SessionUsername(h.Get("/forums")); got != "anonymous@domain.com" {
+	h.AssertStatus(h.Get("/users"), 200)
+	if got := h.SessionUsername(h.Get("/users")); got != "anonymous@domain.com" {
 		t.Errorf("expected the anonymous address in the session, got %q", got)
 	}
 
@@ -542,18 +524,18 @@ func TestAnonymousSessionIsSentToTheHomePageFromTheProfileForm(t *testing.T) {
 // The referer branch of backToPreviousPage(): the page the anonymous visitor came from.
 func TestAnonymousSessionWithARefererIsSentBackToThePageThatReferredIt(t *testing.T) {
 	h := apptest.New(t)
-	h.AssertStatus(h.Get("/forums"), 200)
+	h.AssertStatus(h.Get("/users"), 200)
 
-	resp := h.GetFrom("/profile", "/forums")
+	resp := h.GetFrom("/profile", "/users")
 	h.AssertStatus(resp, 302)
-	h.AssertLocation(resp, "/forums")
+	h.AssertLocation(resp, "/users")
 }
 
 // The form posts to the page it is on, so its referer is /profile itself, and bouncing back there would
 // loop: the home page answers instead. Nothing is written, and the anonymous row is untouched.
 func TestAnonymousSessionPostingTheProfileFormIsSentToTheHomePageAndWritesNothing(t *testing.T) {
 	h := apptest.New(t)
-	h.AssertStatus(h.Get("/forums"), 200)
+	h.AssertStatus(h.Get("/users"), 200)
 	assertText(t, emailOf(t, h, "anonymous@domain.com"), "anonymous@domain.com")
 	if hash := passwordHashOf(t, h, "anonymous@domain.com"); hash != "" {
 		t.Errorf("the anonymous row must hold no password hash, got %q", hash)
@@ -780,6 +762,19 @@ func setUserActive(t *testing.T, h *apptest.Harness, email string, active bool) 
 	}
 }
 
+// seedScores gives a member n score rows on n games, so the games column of index.html reads n. A score
+// row is the only thing that puts a member on the Members page now - Java also counted a member who had
+// posted, which is what made the three fixture accounts appear without playing. It needs the openttd
+// fixtures loaded, the way seedGameForUser does.
+func seedScores(t *testing.T, h *apptest.Harness, email string, games int) {
+	t.Helper()
+	userID := mustUser(t, h.Store, email).ID
+	for i := 1; i <= games; i++ {
+		gameID := newGame(t, h.DB, 1, daysAgo(i))
+		newScore(t, h.DB, gameID, userID, 1.0, 100.0)
+	}
+}
+
 // seedGameForUser is BaseUsersPageTest.seedGameEndedDaysAgo(): one game that ended daysAgo days ago, won
 // by the given user. Java writes begin as daysAgo(daysAgo + 10), so the game spans ten days.
 func seedGameForUser(t *testing.T, h *apptest.Harness, email string, points, daysAgoDays int) {
@@ -789,19 +784,6 @@ func seedGameForUser(t *testing.T, h *apptest.Harness, email string, points, day
 	insert(t, h.DB, &models.PlayedGameScore{
 		PlayedGameID: gameID, UserID: mustUser(t, h.Store, email).ID, PresenceRatio: 1, Achivement: float64(points),
 	})
-}
-
-// seedPostForUser is BaseUsersPageTest.seedPost(): a post by the given user on the given topic. Java sets
-// subject, so the column is not NULL - the NULL subject is what a reply leaves behind.
-func seedPostForUser(t *testing.T, h *apptest.Harness, email string, topicID int64, subject, content string, days int) int64 {
-	t.Helper()
-	post := models.Post{
-		TopicID: topicID, PostedByID: mustUser(t, h.Store, email).ID,
-		Subject: sql.NullString{String: subject, Valid: true}, Content: content,
-		PostedAt: daysAgo(days),
-	}
-	id := insert(t, h.DB, &post)
-	return id
 }
 
 // newUserState is the Java suite's inTransaction read after register(): "[uuid=... confirmed=false

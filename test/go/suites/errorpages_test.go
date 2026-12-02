@@ -76,7 +76,7 @@ func TestARealForbiddenResponseRendersThePlainSentence(t *testing.T) {
 	h := apptest.New(t)
 	h.Login("modo@domain.com", "secret")
 
-	response := h.Get("/admin/adminforums")
+	response := h.Get("/admin/adminusergroups")
 	h.AssertStatus(response, 403)
 	body := h.Markup(response)
 
@@ -89,13 +89,14 @@ func TestARealForbiddenResponseRendersThePlainSentence(t *testing.T) {
 
 // ~~~~~~~~~~~~ errors/500.html
 
-// The production page: the heading and the logged id, and nothing of the dev-mode detail. /forum.messages is
-// a bare catch-all url whose controller has no index template, so Play raised TemplateNotFoundException and
-// Go reports the same failure through its 500 page.
+// The production page: the heading and the logged id, and nothing of the dev-mode detail. /secure is a
+// bare catch-all url whose controller has no index template, so Play raised TemplateNotFoundException and
+// Go reports the same failure through its 500 page. The bare /forum.messages that Java used here answers
+// 404 now, since that controller is gone with the forum feature.
 func TestTheErrorPageLogsAnIdForAFailingAction(t *testing.T) {
 	h := apptest.New(t)
 
-	response := h.Get("/forum.messages")
+	response := h.Get("/secure")
 	h.AssertStatus(response, 500)
 	body := h.Markup(response)
 
@@ -121,13 +122,27 @@ func TestTheErrorPageLogsAnIdForAFailingAction(t *testing.T) {
 func TestTheDevErrorPageHasNoCounterpart(t *testing.T) {
 	h := apptest.New(t)
 
-	response := h.Get("/forum.messages")
+	response := h.Get("/secure")
 	h.AssertStatus(response, 500)
 	body := h.Markup(response)
 
 	h.AssertContains("<p> This exception has been logged with id <strong>", body)
 	h.AssertNotContains("<div id=\"header\"", body)
 	h.AssertNotContains("<div id=\"more\"", body)
+}
+
+// The urls of the retired feature answer the 404 page: neither the controller nor the action resolves in
+// the catch-all, and no route matches them either.
+func TestTheForumMessagesAndAttachmentURLsAreNotFound(t *testing.T) {
+	h := apptest.New(t)
+	h.Login("admin@domain.com", "secret")
+
+	for _, path := range []string{"/forums", "/forums/1", "/forums/1/topics/1", "/messages/inbox",
+		"/messages/outbox", "/attachments/1", "/forum.messages/inbox", "/forum.forums/index"} {
+		resp := h.Get(path)
+		h.AssertStatus(resp, 404)
+		h.AssertNotFoundBody(h.Markup(resp))
+	}
 }
 
 // ~~~~~~~~~~~~ errors/404.html
@@ -141,7 +156,7 @@ func TestAnUnknownUUIDNotFoundSTheRegistrationPage(t *testing.T) {
 	h.AssertStatus(response, 404)
 	body := h.Markup(response)
 
-	h.AssertPageHeader(body, "Forbidden", "The forum, topic, or post you search does not exist !")
+	h.AssertPageHeader(body, "Forbidden", "The page you search does not exist !")
 	h.AssertContains(goBackParagraph, body)
 	h.AssertContains("<a class=\"navbar-item\" href=\"/login\">Login</a>", body)
 }

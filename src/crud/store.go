@@ -76,7 +76,7 @@ func (h *Handler) listRows(entity *Entity, search string, fields []string, order
 }
 
 // count is CRUD.ObjectType.count(): the filtered count. An empty searchable list means no where clause,
-// so a search on an entity with no String property counts every row (AdminTopics, AdminPermissions).
+// so a search on an entity with no String property counts every row.
 func (h *Handler) count(entity *Entity, search string, fields []string) (int64, error) {
 	where, args := searchClause(entity, search, fields)
 	query := h.DB.Table(entity.Table).Select("count(*)")
@@ -125,8 +125,7 @@ func searchClause(entity *Entity, search string, fields []string) (string, []any
 }
 
 // cellsFor is the body of tags/crud/table.html: the overridden field list, or the single toString
-// column. Play prints object[field]?.toString() — so a relation column shows the related row's
-// toString(), "Post[126]" for a post and a name for a user.
+// column. Play prints object[field]?.toString(), so a relation column shows the related row's name.
 func cellsFor(entity *Entity, db *gorm.DB, row map[string]any, fields []string) []string {
 	if len(fields) == 0 {
 		return []string{entity.Label(db, row)}
@@ -138,13 +137,9 @@ func cellsFor(entity *Entity, db *gorm.DB, row map[string]any, fields []string) 
 	return cells
 }
 
-// cellText is one <td> of the overridden table. A column the entity has no field for (Category's
-// 'description' and 'forums') comes from Entity.Cells; Play raised a NullPointerException on those, so
-// the value here is our own, documented in MIGRATION_PLAN.md.
+// cellText is one <td> of an overridden table column. Play prints object[field]?.toString(), so a
+// relation column shows the related row's name and a boolean shows true or false.
 func cellText(entity *Entity, db *gorm.DB, row map[string]any, name string) string {
-	if fn, ok := entity.Cells[name]; ok {
-		return fn(db, row)
-	}
 	for _, f := range entity.Fields {
 		if f.Name != name {
 			continue
@@ -255,10 +250,11 @@ func (h *Handler) update(entity *Entity, id int64, values Values) error {
 // and turns into flash.error.
 //
 // cascadeSteps mirrors the CascadeType.ALL chains the entities declare, because the legacy schema has no
-// ON DELETE CASCADE: Forum.topics, Topic.posts, Category.forums and UserGroup.permissions have to be
-// removed by hand, deepest first, exactly as Hibernate orders the statements of one cascade. The whole cascade runs
-// in one transaction, so a refused parent rolls the children back too: Play's transaction is
-// rollback-only after the failed flush, and its suites assert that nothing is left removed.
+// ON DELETE CASCADE: UserGroup.permissions has to be removed by hand, exactly as Hibernate orders the
+// statements of one cascade. The whole cascade runs in one transaction, so a refused parent rolls the
+// children back too: Play's transaction is rollback-only after the failed flush, and its suites assert
+// that nothing is left removed. The forum entities' chains (Forum.topics, Topic.posts, Category.forums)
+// went with the feature, and nothing else of the schema cascades.
 func (h *Handler) DeleteRow(entity *Entity, id int64) error {
 	return h.DB.Transaction(func(tx *gorm.DB) error {
 		for _, statement := range cascadeSteps[entity.Table] {
@@ -273,22 +269,11 @@ func (h *Handler) DeleteRow(entity *Entity, id int64) error {
 // cascadeSteps is the child tables of one entity, in the order their DELETEs are issued. The placeholder
 // is the id of the row being removed.
 var cascadeSteps = map[string][]string{
-	"Forum": {
-		"DELETE FROM Post WHERE topic_id IN (SELECT id FROM Topic WHERE forum_id = ?)",
-		"DELETE FROM Topic WHERE forum_id = ?",
-	},
-	"Topic": {
-		"DELETE FROM Post WHERE topic_id = ?",
-	},
-	"Category": {
-		"DELETE FROM Post WHERE topic_id IN (SELECT id FROM Topic WHERE forum_id IN (SELECT id FROM Forum WHERE category_id = ?))",
-		"DELETE FROM Topic WHERE forum_id IN (SELECT id FROM Forum WHERE category_id = ?)",
-		"DELETE FROM Forum WHERE category_id = ?",
-	},
 	"UserGroup": {
 		// UserGroup.permissions is the only cascade the entity declares. User.group_id is a plain
 		// foreign key, so a group that still has a member is refused by MariaDB through User, exactly
-		// as Play's suite pins it.
+		// as Play's suite pins it. Permission is a table of the retired feature that production still
+		// holds, so the statement is raw SQL.
 		"DELETE FROM Permission WHERE group_id = ?",
 	},
 }

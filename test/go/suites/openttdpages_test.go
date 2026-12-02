@@ -13,7 +13,9 @@
 //   - The caches. Openttd.index() caches the leaderboard and the game lists for 5s, so Java cleared
 //     Cache before every request. openttdPage does the same with apptest.Harness.ClearCache.
 //   - secure.check 'moderator'. Java renders the tag; Go gates the moderation box on
-//     web.Ctx.HasProfile("moderator"), the same Profile.Security.check() the annotation runs.
+//     web.Ctx.HasProfile("moderator"), the same Profile.Security.check() the annotation runs. With the
+//     Permission rows gone, only a group carrying admin = true passes it: the dump's Moderators group had
+//     no Permission row at all, so its accounts were already refused.
 //   - Relative dates. Java compares against JavaExtensions.since(end); Go compares against
 //     i18n.Since(end, App.Now()), which is what views.since calls.
 //   - Markup slicing. Java cut regions out of un-collapsed content with the Bulma column classes as
@@ -28,7 +30,7 @@
 //     where Java printed <a class="button" href="/openttd/start/3">Start</a>. The legacy GET answers
 //     405 with Allow: POST, and the method mismatch lands before the access check, so an anonymous or
 //     user GET of those urls reports 405 instead of Play's 302 to /login and 403. The POST keeps Play's
-//     statuses: 302 to /login for nobody logged in, 403 below Permission.moderate.
+//     statuses: 302 to /login for nobody logged in, 403 for anybody outside the Admin group.
 //   - start() is still not exercised as a moderator, for Java's reason: OpenttdAdminHandler.startup()
 //     opened real admin sockets, and Supervisor.Startup() opens the same ports (base + 100 per
 //     scenario). The page's links are what index.html needs, and stop() is safe because nothing is
@@ -193,7 +195,8 @@ func TestOpenttdUserSeesInGameLoginUuidWelcomeAndNoModerationPanel(t *testing.T)
 	// Profile.Security.authenticate sets flash.success -> main.html notification is-success branch
 	h.AssertSuccessAlert("Welcome back Bob !", body)
 
-	// secure.check 'moderator' false path for the users group (Permission.postMain 3 < moderate 4)
+	// secure.check 'moderator' false path: Bob's General group carries no admin flag, and the Permission
+	// rows that used to grade it are gone with the forum feature.
 	h.AssertNotContains(openttdModeratorLabel, left)
 	h.AssertNotContains("/openttd/start/", left)
 }
@@ -322,11 +325,11 @@ func TestOpenttdRecentGameWithoutAnyScoreIsReportedAsAnonymous(t *testing.T) {
 	h.AssertContains("Toyland Scenario", tbody)
 }
 
-// ~~~~~~~~~~~~ moderator: secure.check 'moderator' true path
+// ~~~~~~~~~~~~ the Admin group: secure.check 'moderator' true path
 
-func TestOpenttdModeratorSeesAllFiveStartStopLinkGroups(t *testing.T) {
+func TestOpenttdAdministratorSeesAllFiveStartStopLinkGroups(t *testing.T) {
 	h := apptest.New(t)
-	h.Login("modo@domain.com", "secret")
+	h.Login("admin@domain.com", "secret")
 
 	left := openttdLeftColumn(t, openttdPage(t, h))
 
@@ -351,8 +354,30 @@ func TestOpenttdModeratorSeesAllFiveStartStopLinkGroups(t *testing.T) {
 	assertCount(t, h.Count("/openttd/stop/", left), 5)
 	assertCount(t, h.Count("<div class=\"buttons\">", left), 5)
 
-	// the moderator is logged in, so ingameLogin takes its #{if} path
-	h.AssertContains("!login "+uuidOf(t, h, "modo@domain.com"), left)
+	// the administrator is logged in, so ingameLogin takes its #{if} path
+	h.AssertContains("!login "+uuidOf(t, h, "admin@domain.com"), left)
+}
+
+// The account named "Moderator" is in the Moderators group, which holds no admin flag. Under Play it
+// reached the moderation box through Permission.moderate on the main category; that row is forum data and
+// is gone from the check, so the box is absent and the two actions answer 403 - which is what the dump
+// already answered, since group 2 carries no Permission row there.
+func TestOpenttdModeratorOutsideTheAdminGroupSeesNoModerationPanel(t *testing.T) {
+	h := apptest.New(t)
+	h.Login("modo@domain.com", "secret")
+
+	left := openttdLeftColumn(t, openttdPage(t, h))
+	h.AssertNotContains(openttdModeratorLabel, left)
+	h.AssertNotContains("<p>Moderation options</p>", left)
+	assertCount(t, h.Count("/openttd/start/", left), 0)
+	assertCount(t, h.Count("/openttd/stop/", left), 0)
+
+	for _, path := range []string{"/openttd/start/2", "/openttd/stop/2"} {
+		h.AssertStatus(h.Post(path), http.StatusForbidden)
+		legacy := h.Get(path)
+		h.AssertStatus(legacy, http.StatusMethodNotAllowed)
+		h.AssertHeader(legacy, "Allow", "POST")
+	}
 }
 
 func TestOpenttdPageStructureMatchesTheMarkupOfTheTemplate(t *testing.T) {
@@ -383,13 +408,12 @@ func TestOpenttdPageStructureMatchesTheMarkupOfTheTemplate(t *testing.T) {
 	}
 }
 
-func TestOpenttdModeratorStopOfAnUnrunningServerRedirectsToThePageItRenders(t *testing.T) {
+func TestOpenttdAdministratorStopOfAnUnrunningServerRedirectsToThePageItRenders(t *testing.T) {
 	h := apptest.New(t)
-	h.Login("modo@domain.com", "secret")
+	h.Login("admin@domain.com", "secret")
 
 	// Openttd.stop() ends with index(), which Play turns into a framework redirect to the nested action's
-	// url (same shape as Topics.lock() -> Forums.show()). IsRunning(3) is false, so nothing is shut down
-	// and the followed request renders index.html.
+	// url. IsRunning(3) is false, so nothing is shut down and the followed request renders index.html.
 	response := h.Post("/openttd/stop/3")
 	h.AssertStatus(response, http.StatusFound)
 	h.AssertLocation(response, "/openttd")

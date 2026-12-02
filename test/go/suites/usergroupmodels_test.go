@@ -1,14 +1,14 @@
 // The user-group model suite: test/UserGroupModelTest.java.
 //
-// Java reads the permission collection of a managed row; Go has no collection, so the size and the label
-// of that collection are asserted through Permission rows (permissionLines joins the two names the way
-// models.forum.Permission.toString() does). Where Java's blank row answers null, Go answers its zero
-// value, and the difference is pinned rather than hidden:
+// Java reads the permission collection of a managed row; the forum feature is gone, so what is left of
+// that collection is the legacy rows the schema still holds. Where Java's blank row answers null, Go
+// answers its zero value, and the difference is pinned rather than hidden:
 //
 //   - admin is a Boolean in Java and a bit(1) column in Go: a row the CRUD form never ticked reads back
 //     NULL, which Bit reads as false. Java's fresh row keeps the null field until it is read back.
-//   - permissions is a @OneToMany the entity never initialises, so Java's fresh row prints null; the
-//     equivalent question in Go is "how many Permission rows point at this group", which answers 0.
+//   - permissions was a @OneToMany the entity never initialises, so Java's fresh row prints null. There is
+//     no collection field in Go, and src/crud/store.go deletes the legacy rows of a group by hand; a suite
+//     that wants to see that statement runs it against a Permission row written with raw SQL.
 package suites_test
 
 import (
@@ -20,14 +20,28 @@ import (
 	"strategyboard/test/go/apptest"
 )
 
-// groupPermissions is UserGroup.permissions: every grant of a group in insertion order, which is id order.
-func groupPermissions(t *testing.T, db *gorm.DB, groupID int64) []models.Permission {
+// legacyPermissionFor writes one Permission row of a group with raw SQL. Nothing maps that table any
+// more, but production still holds it and src/crud/store.go still clears it, so the cascade needs a row.
+// The category column stays NULL: no fixture category exists, and the column is nullable.
+func legacyPermissionFor(t *testing.T, db *gorm.DB, groupID int64) int64 {
 	t.Helper()
-	var out []models.Permission
-	if err := db.Where("group_id = ?", groupID).Order("id").Find(&out).Error; err != nil {
+	if err := db.Exec("INSERT INTO Permission (accessLevel, group_id) VALUES (1, ?)", groupID).Error; err != nil {
+		t.Fatalf("legacy permission of group %d: %v", groupID, err)
+	}
+	var id int64
+	if err := db.Table("Permission").Where("group_id = ?", groupID).Select("id").Scan(&id).Error; err != nil {
+		t.Fatalf("id of the legacy permission of group %d: %v", groupID, err)
+	}
+	return id
+}
+
+func permissionCount(t *testing.T, db *gorm.DB, groupID int64) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Table("Permission").Where("group_id = ?", groupID).Count(&count).Error; err != nil {
 		t.Fatalf("permissions of group %d: %v", groupID, err)
 	}
-	return out
+	return count
 }
 
 func TestTheNameConstantsAreTheNamesOfTheFixtureGroups(t *testing.T) {
@@ -51,6 +65,8 @@ func TestTheNameConstantsAreTheNamesOfTheFixtureGroups(t *testing.T) {
 func TestOnlyTheAdministratorGroupCarriesTheAdminFlag(t *testing.T) {
 	h := apptest.New(t)
 
+	// The flag is the whole of the authorization collapse: the admin group reaches every profile, the
+	// other three reach only the ones that ask nothing above VIEWER.
 	assertText(t, flagText(groupIsAdmin(t, h.DB, 1)), "true")
 	assertText(t, flagText(groupIsAdmin(t, h.DB, 2)), "false")
 	assertText(t, flagText(groupIsAdmin(t, h.DB, 3)), "false")
@@ -98,28 +114,11 @@ func TestUsersOfAGroupAreListedInInsertionOrder(t *testing.T) {
 	assertText(t, names(userGroupUsers(t, h.Store, 3, 2, 1)), "[]")
 }
 
-func TestPermissionCollectionsOfTheFixtureGroups(t *testing.T) {
+func TestABlankGroupHasNoAdminFlagAndNoDescription(t *testing.T) {
 	h := apptest.New(t)
 
-	// The Admin group has no Permission row, which is why Category.forUser() answers [] for it.
-	assertCount(t, permissionCount(t, h.DB, 1), int64(0))
-	assertCount(t, permissionCount(t, h.DB, 2), int64(2))
-	assertCount(t, permissionCount(t, h.DB, 3), int64(2))
-	assertCount(t, permissionCount(t, h.DB, 4), int64(1))
-
-	assertText(t, permissionLines(t, h.DB, groupPermissions(t, h.DB, 2)),
-		"[Moderators - 4 - Main Category, Moderators - 3 - Moderators Category]")
-	assertText(t, permissionLines(t, h.DB, groupPermissions(t, h.DB, 3)),
-		"[General - 3 - Main Category, General - 1 - Moderators Category]")
-	assertText(t, permissionLines(t, h.DB, groupPermissions(t, h.DB, 4)), "[Anonymous - 1 - Main Category]")
-}
-
-func TestABlankGroupHasNoAdminFlagNoDescriptionAndNoGrant(t *testing.T) {
-	h := apptest.New(t)
-
-	// Java's fresh row keeps admin, description and permissions null. Go's zero value is false for the
-	// bit column, "" for the string, and there is no collection field, so the grant question is asked of
-	// the Permission table and answers 0 rows.
+	// Java's fresh row keeps admin and description null. Go's zero value is false for the bit column and
+	// "" for the string, and there is no collection field at all.
 	var blank models.UserGroup
 	blank.Name = "Fresh Group"
 	id := insert(t, h.DB, &blank)
@@ -128,7 +127,6 @@ func TestABlankGroupHasNoAdminFlagNoDescriptionAndNoGrant(t *testing.T) {
 	assertText(t, blank.String(), "Fresh Group")
 	assertText(t, flagText(groupIsAdmin(t, h.DB, id)), "false")
 	assertText(t, mustGroup(t, h.Store, "Fresh Group").Description, "")
-	assertCount(t, permissionCount(t, h.DB, id), int64(0))
 	assertCount(t, userGroupUsersCount(t, h.Store, id), int64(0))
 	assertText(t, names(userGroupUsers(t, h.Store, id, 1, 10)), "[]")
 	assertCount(t, tableCount(t, h.DB, "UserGroup"), int64(5))
@@ -151,28 +149,30 @@ func TestDeleteRemovesAGroupNothingPointsAt(t *testing.T) {
 	}
 }
 
-func TestDeleteOfAGroupThatHoldsPermissionsRemovesThemToo(t *testing.T) {
+// The schema declares no ON DELETE CASCADE, so src/crud/store.go issues DELETE FROM Permission for the
+// group before the row of UserGroup. This is the statement that keeps deleting a group from failing on
+// the legacy rows of the retired feature.
+func TestDeleteOfAGroupThatHoldsLegacyPermissionsRemovesThemToo(t *testing.T) {
 	h := apptest.New(t)
 	handler := crudHandler(t, h)
 
 	flagged := insert(t, h.DB, &models.UserGroup{
 		Name: "Flagged Group", Admin: models.Bit(true), Description: "Flagged description",
 	})
-	insert(t, h.DB, &models.Permission{CategoryID: 2, GroupID: flagged, AccessLevel: models.AccessView})
+	legacyPermissionFor(t, h.DB, flagged)
 
-	assertCount(t, tableCount(t, h.DB, "Permission"), int64(6))
-	assertText(t, permissionLines(t, h.DB, groupPermissions(t, h.DB, flagged)),
-		"[Flagged Group - 1 - Main Category]")
+	assertCount(t, tableCount(t, h.DB, "Permission"), int64(1))
+	assertCount(t, permissionCount(t, h.DB, flagged), int64(1))
 	assertText(t, flagText(groupIsAdmin(t, h.DB, flagged)), "true")
 	assertText(t, mustGroup(t, h.Store, "Flagged Group").Description, "Flagged description")
 
-	// UserGroup.permissions is the cascade the entity declares, and no User row points at the group.
+	// No User row points at the group, so the cascade and the DELETE both succeed.
 	if err := handler.DeleteRow(crudEntity(t, "adminusergroups"), flagged); err != nil {
 		t.Fatalf("delete of a group holding permissions: %v", err)
 	}
 
 	assertCount(t, tableCount(t, h.DB, "UserGroup"), int64(4))
-	assertCount(t, tableCount(t, h.DB, "Permission"), int64(5))
+	assertCount(t, tableCount(t, h.DB, "Permission"), int64(0))
 	assertCount(t, tableCount(t, h.DB, "User"), int64(4))
 	if findGroup(t, h.Store, "Flagged Group") != nil {
 		t.Fatal("the removed group must resolve nothing")
@@ -188,29 +188,21 @@ func TestDeleteOfAGroupThatHasAMemberIsRefusedByTheUserRelation(t *testing.T) {
 	// group, which holds Bob.
 	assertCount(t, userGroupUsersCount(t, h.Store, 3), int64(1))
 	assertText(t, names(userGroupUsers(t, h.Store, 3, 1, 10)), "[Bob]")
-	assertText(t, permissionLines(t, h.DB, groupPermissions(t, h.DB, 3)),
-		"[General - 3 - Main Category, General - 1 - Moderators Category]")
 	assertForeignKeyFailure(t, handler.DeleteRow(crudEntity(t, "adminusergroups"), 3), "User")
 }
 
-func TestTheGroupAndItsPermissionsSurviveTheRefusedDelete(t *testing.T) {
+func TestTheGroupAndItsLegacyPermissionsSurviveTheRefusedDelete(t *testing.T) {
 	h := apptest.New(t)
+	handler := crudHandler(t, h)
+	legacyPermissionFor(t, h.DB, 3)
 
-	// The transaction of the refused delete is rolled back, so nothing of it reached the database.
+	assertForeignKeyFailure(t, handler.DeleteRow(crudEntity(t, "adminusergroups"), 3), "User")
+
+	// The transaction of the refused delete is rolled back, so the permissions the cascade removed come
+	// back with the group.
 	assertCount(t, tableCount(t, h.DB, "UserGroup"), int64(4))
-	assertCount(t, tableCount(t, h.DB, "Permission"), int64(5))
+	assertCount(t, tableCount(t, h.DB, "Permission"), int64(1))
 	assertCount(t, tableCount(t, h.DB, "User"), int64(4))
-	assertCount(t, tableCount(t, h.DB, "Post"), int64(6))
+	assertCount(t, permissionCount(t, h.DB, 3), int64(1))
 	assertText(t, mustGroup(t, h.Store, models.GroupNameGeneral).String(), "General")
-	assertText(t, permissionLines(t, h.DB, groupPermissions(t, h.DB, 3)),
-		"[General - 3 - Main Category, General - 1 - Moderators Category]")
-}
-
-func TestCategoryForumsOfTheMainCategoryAreListedInInsertionOrder(t *testing.T) {
-	h := apptest.New(t)
-
-	assertText(t, names(categoryForums(t, h.Store, 2, 1, 10)), "[mainForum1, mainForum2, Home Page]")
-	assertText(t, names(categoryForums(t, h.Store, 1, 1, 10)), "[modoForum1, modoForum2]")
-	assertCount(t, categoryForumCount(t, h.DB, 2), int64(3))
-	assertCount(t, categoryForumCount(t, h.DB, 1), int64(2))
 }

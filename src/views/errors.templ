@@ -33,12 +33,13 @@ templ ForbiddenPage(rc *web.Ctx) {
 }
 
 // NotFoundPage is errors/404.html through main.html. Its title is "Forbidden": the app carries the 403
-// title here too, and the parity keeps the mistake.
+// title here too, and the parity keeps the mistake. The subtitle named the forum, topic and post lookups
+// that the feature retired, so it now names a page.
 templ NotFoundPage(rc *web.Ctx) {
 	@Layout(Page{
 		Ctx:      rc,
 		Title:    "Forbidden",
-		Subtitle: "The forum, topic, or post you search does not exist !",
+		Subtitle: "The page you search does not exist !",
 		Body:     NotFoundBody(),
 	})
 }

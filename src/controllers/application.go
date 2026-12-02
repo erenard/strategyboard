@@ -13,8 +13,9 @@ import (
 	"strategyboard/src/web"
 )
 
-// Index is Application.index(Integer page): the news of the Home Page forum beside the last-month
-// leaderboard.
+// Index is Application.index(Integer page): the last-month leaderboard. The news column of index.html
+// read the topics of the Home Page forum; it is gone with the forum feature, so only the leaderboard
+// panel and the pagination block render.
 func Index(ctx *web.Ctx) error {
 	page := ctx.Page()
 
@@ -23,41 +24,9 @@ func Index(ctx *web.Ctx) error {
 		return err
 	}
 
-	forum, err := ctx.Store.ForumByName("Home Page")
-	if err != nil {
-		// Forum.find("name", "Home Page").first() answers null and index() dereferences it, so a
-		// database without that forum is an exception in Play, not a 404.
-		return err
-	}
-
-	// getVisibleTopics() filters topic.hidden: the home page is public, so a hidden news topic never
-	// appears on it, not for a moderator and not for an administrator.
-	topics, err := ctx.Store.ForumTopics(forum.ID, page, ctx.PageSize, false)
-	if err != nil {
-		return err
-	}
-
-	news := make([]views.PostRow, 0, len(topics))
-	for _, topic := range topics {
-		post, err := ctx.Store.TopicFirstPost(topic.ID)
-		if err != nil {
-			return err
-		}
-		if post == nil {
-			// A topic without a post has no subject to print; Play would raise on topic.firstPost.
-			continue
-		}
-		row, err := postRow(ctx, *post, false)
-		if err != nil {
-			return err
-		}
-		news = append(news, row)
-	}
-
-	return web.Render(views.NewsPage(views.NewsData{
+	return web.Render(views.HomePage(views.HomeData{
 		Ctx:    ctx,
 		Scores: scores,
-		News:   news,
 		Page:   page,
 	}))
 }

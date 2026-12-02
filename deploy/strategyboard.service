@@ -22,19 +22,18 @@ RestartSec=2
 TimeoutStopSec=20
 SyslogIdentifier=strategyboard
 
-# The app's data belongs to eric: the attachment directory is /home/eric/www/upload and /etc/strategyboard.conf
-# holds the secret key and the gameserver password at mode 0600, so the process has to be eric to read it.
+# The app's data belongs to eric: /etc/strategyboard.conf holds the secret key and the gameserver password
+# at mode 0600, so the process has to be eric to read it.
 #
 # DynamicUser=yes is the stronger sandbox, but it cannot be used here: it implies ProtectSystem=strict and
 # ProtectHome=read-only and runs as an unprivileged uid, which cannot read a 0600 config file. Choose it only
 # if the two secrets move out of the config file into EnvironmentFile=/etc/strategyboard.env (systemd reads
 # that as root), and then keep the config file world-readable.
 #
-# Do NOT add ProtectHome=yes here. It makes /home/ inaccessible rather than read-only, so the attachment
-# directory and any config path under /home/ vanish and every download 404s. ReadWritePaths= is not needed:
-# the binary never writes. Its only file reads are the config file and forum.attachments.path - the app has
-# no upload path (Play's Attachment rows are entity rows written by the admin CRUD), and
-# src/controllers/attachments.go only opens files for download.
+# Do NOT add ProtectHome=yes here. It makes /home/ inaccessible rather than read-only, so a config path under
+# /home/ (the dev config, and anything a future feature stores there) vanishes. ReadWritePaths= is not needed:
+# the binary never writes. Its only file read is the config file - the forum feature's attachment directory
+# (/home/eric/www/upload) is orphaned data now, and no code opens it.
 User=eric
 Group=eric
 ProtectSystem=strict
