@@ -1,0 +1,273 @@
+status: 200
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Date: Sun, 29 Nov 2026 05:34:34 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_SESSION=9d55d4e1a532e66515ea7888ddd75245775a453b-___AT=98694f274e2d6845fe7d85996db1e6023a64a40e&username=golden%40example.com; Path=/
+Cache-Control: no-cache
+Content-Length: 5100
+
+
+--- body ---
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <title>Add User</title>
+        <meta charset="utf-8" />
+        <link rel="stylesheet" media="screen" href="/public/stylesheets/crud.css" />
+    </head>
+    <body id="crud">
+
+        <div id="crudHeader">
+            <h1><a href="/admin/">Administration</a></h1>
+        </div>
+
+            <div id="crudBreadcrumb">
+                <ul>
+    <li><a href="/admin/">Home</a></li>
+            <li>&gt; <a href="/admin/adminusers">AdminUsers</a></li>
+                    <li>&gt; <a href="/admin/adminusers/new">New</a></li>
+    </ul>
+            </div>
+
+
+        <div id="crudContent">
+
+<div id="crudBlank" class="AdminUsers">
+
+    <h2 id="crudBlankTitle">Add User</h2>
+
+    <div class="objectForm">
+    <form action="/admin/adminusers" method="post" accept-charset="utf-8" enctype="multipart/form-data" >
+<input type="hidden" name="authenticityToken" value="98694f274e2d6845fe7d85996db1e6023a64a40e"/>
+        
+
+    
+    
+<div class="crudField crud_text">
+
+    
+        
+                        <label for="object_email">
+        email
+    </label>
+    <input id="object_email" class="" type="text" name="object.email" value="" size="50" />
+            
+        
+        
+        
+        
+        
+        
+        
+        
+        
+    <span class="crudHelp">
+        
+                            Valid email address.
+                            Required.
+                </span>
+
+    
+</div>
+
+
+    
+    
+<div class="crudField crud_text">
+
+    
+        
+                        <label for="object_passwordHash">
+        passwordHash
+    </label>
+    <input id="object_passwordHash" class="" type="text" name="object.passwordHash" value="" size="50" />
+            
+        
+        
+        
+        
+        
+        
+        
+        
+        
+    <span class="crudHelp">
+        
+                            Required.
+                </span>
+
+    
+</div>
+
+
+    
+    
+<div class="crudField crud_text">
+
+    
+        
+                        <label for="object_name">
+        name
+    </label>
+    <input id="object_name" class="" type="text" name="object.name" value="" size="50" />
+            
+        
+        
+        
+        
+        
+        
+        
+        
+        
+    <span class="crudHelp">
+        
+                            Required.
+                </span>
+
+    
+</div>
+
+
+    
+    
+<div class="crudField crud_relation">
+
+    
+        
+        
+        
+        
+        
+        
+        
+                    
+    <label for="object_group">
+        group
+    </label>
+
+                <select id="object_group" name="object.group.id">
+                                        <option value="">(Please select a value)</option>
+                                                <option value="1" >Admin</option>
+                                    <option value="2" >Moderators</option>
+                                    <option value="3" >General</option>
+                                    <option value="4" >Anonymous</option>
+                    </select>
+    
+            
+        
+        
+        
+    <span class="crudHelp">
+        
+                            Required.
+                </span>
+
+    
+</div>
+
+
+    
+    
+<div class="crudField crud_text">
+
+    
+        
+                        <label for="object_uuid">
+        uuid
+    </label>
+    <input id="object_uuid" class="" type="text" name="object.uuid" value="" size="50" />
+            
+        
+        
+        
+        
+        
+        
+        
+        
+        
+    <span class="crudHelp">
+        
+                </span>
+
+    
+</div>
+
+
+    
+    
+<div class="crudField crud_boolean">
+
+    
+        
+        
+        
+        
+        
+        
+        
+        
+                        <label for="object_confirmed">
+        confirmed
+    </label>
+    <input id="object_confirmed" class="" type="checkbox" name="object.confirmed" value="true"  />
+    <input type="hidden" name="object.confirmed" value="false" />
+            
+        
+        
+    <span class="crudHelp">
+        
+                </span>
+
+    
+</div>
+
+
+    
+    
+<div class="crudField crud_boolean">
+
+    
+        
+        
+        
+        
+        
+        
+        
+        
+                        <label for="object_active">
+        active
+    </label>
+    <input id="object_active" class="" type="checkbox" name="object.active" value="true" checked="true" />
+    <input type="hidden" name="object.active" value="false" />
+            
+        
+        
+    <span class="crudHelp">
+        
+                </span>
+
+    
+</div>
+
+        <p class="crudButtons">
+            <input type="submit" name="_save" value="Save" />
+            <input type="submit" name="_saveAndContinue" value="Save and continue editing" />
+            <input type="submit" name="_saveAndAddAnother" value="Save and create another" />
+        </p>
+    
+</form>    </div>
+
+</div>        </div>
+
+        <div id="crudFooter">
+            Generated by the Play CRUD module. <a href="https://www.playframework.com/documentation/1.1/crud">Learn how to customize it !</a>
+        </div>
+
+    </body>
+</html>

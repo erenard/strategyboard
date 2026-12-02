@@ -1,0 +1,101 @@
+# `com.openttd` — imported OpenTTD admin/client library
+
+This tree is **not** strategyboard's own code. It is a vendored copy of the Go port of
+`../openttd-admin`, kept in-tree so the rewrite builds and tests without depending on a sibling
+repository or on `openttd-admin.jar`.
+
+## Provenance
+
+- Source repository: `github.com/erenard/openttd-admin` (Java/Gradle project). Its local checkout under
+  `/home/eric/www` was removed with the retirement commit; re-imports clone it from GitHub.
+- Imported from branch `go-port`, commit `43528b15cda1f8a57395ba491bd1fd9287bac7dc`
+  ("Add goVet and goPackage, and a changelog for the go-port branch", 2026-11-28).
+- Method — `git archive` gives the tree at that commit with no history and no stray files. It emits
+  upstream's own paths (`src/go`, `src/squirrel`), so the pieces are placed by hand afterwards:
+  ```
+  git clone git@github.com:erenard/openttd-admin.git /tmp/opencode/openttd-admin
+  git -C /tmp/opencode/openttd-admin archive 43528b1 \
+      src/go src/squirrel openttd/openttd.cfg openttd/secrets.cfg \
+    | tar -x -C /tmp/opencode/openttd-admin-out
+  # src/go -> src/openttd, src/squirrel -> src/gamescript, cfgs -> openttd/
+  ```
+- Protocol target: **OpenTTD 15.3** (`network/constant/GameVersion.OPENTTD`, mirrored by
+  `libraryVersion` in the upstream `build.gradle`). See `CHANGELOG.md` for the port's history,
+  the bugs it fixed against the Java original, and its deliberate deviations.
+
+## What is vendored
+
+| Path | Upstream content | Used by strategyboard |
+|---|---|---|
+| `src/openttd/` | module `com.openttd`, `go 1.27`, stdlib only | `src/robot` wires `admin`, `network/admin`, `gamescript`, `robot`, `robot/rule`, `robot/model`, `server` |
+| `src/gamescript/` | the `AdminCmd` gamescript (`main.nut`, `info.nut`, `version.nut`) + `make_tar.py` | built into `openttd/game/AdminCmd-v1.tar` by `make gamescript` |
+| `openttd/openttd.cfg`, `openttd/secrets.cfg` | dedicated-server config for the live tests, kept at the repo root | the same two files the integration ladder reads |
+
+`src/openttd/client`, `src/openttd/demo` and the UDP layer are vendored for completeness (the upstream
+module ships as a whole); strategyboard does not use the client/game-connection path.
+
+## How it is referenced
+
+The repository has two modules. The root `go.mod` (module `strategyboard`) points at the vendored
+one:
+
+```
+require com.openttd v0.0.0
+replace com.openttd => ./src/openttd
+```
+
+The module path is still `com.openttd`, so moving the directory into `src/` needed no import rewrite
+inside the vendored files. `./...` from the root does **not** enter `src/openttd` — a nested module is
+excluded from the parent's package pattern. The Makefile therefore runs both ladders (`go vet ./...`
+plus `go vet ./...` inside `src/openttd`).
+
+Import aliasing matters: `com.openttd/admin` is the facade, `com.openttd/network/admin` is the data
+model, and both are named `admin` by default. Inject both services into
+`robot.GetInstance()` before constructing rules — see `src/robot`.
+
+## Where its tests live
+
+The 20 unit tests are colocated in the package directories they test. `network/admin/model_test.go`
+**must** stay in-tree: it is `package admin` and calls the unexported `NetworkAdminEvent` setters
+(`setChatEvent`, `setPongEvent`, `setConsoleEvent`, ...), unreachable from outside the package.
+
+The two live-server suites are the exception, and moving them has to be repeated after every
+re-import:
+
+- `admin/integration_test.go` and `admin/protocol_integration_test.go` → `test/go/openttd/admin/`.
+  They share `secretsOrDefault` / `tryAwait` / `awaitTrue` / `IntegrationFixture`, so they move together,
+  and stay `package admin_test`.
+- `test/go/openttd/admin/main_test.go` chdirs the whole test binary to the repo root (`SB_REPO`, else
+  walking up until `openttd/secrets.cfg` exists). `openttd.ReadSecrets()` probes `./ ../ ../../ ../../..`
+  relative to the test's working directory, and `test/go/openttd/admin` is one level deeper than
+  `src/openttd/admin`; `server.NewDedicatedServer()` resolves `openttd/openttd.cfg` the same way. The
+  chdir fixes both without touching vendored code.
+
+Both skip when nothing listens on 3977 — `make ladder` starts the server for them.
+
+## Updating it
+
+Upstream changes are re-imported, never edited here. To refresh, clone the upstream repository and
+archive the wanted commit:
+
+```
+git clone git@github.com:erenard/openttd-admin.git /tmp/opencode/openttd-admin
+git -C /tmp/opencode/openttd-admin archive <commit> src/go src/squirrel openttd/openttd.cfg openttd/secrets.cfg \
+  | tar -x -C /tmp/opencode/openttd-admin-out
+# place the pieces: src/go -> src/openttd, src/squirrel -> src/gamescript, cfgs -> openttd/
+# relocate the live suites: src/openttd/admin/{integration,protocol_integration}_test.go -> test/go/openttd/admin/
+. /home/eric/www/tools/env.sh
+go vet ./... && go test ./... && (cd src/openttd && go vet ./... && go test ./...)
+```
+
+Vendored unit tests stay byte-for-byte with upstream; only the two live suites are relocated, plus the
+one comment below that names this repository's paths:
+
+- `test_utils.go`: the note about walking up from `src/openttd/admin` and `src/openttd/server`. Its
+  candidate list needs no change — `openttd/` stays at the repo root, so the depth is the same.
+
+Other vendored comments still say `src/go` and `src/squirrel`: those are upstream's own paths, and they
+are left alone so the files stay byte-for-byte. The mapping is the one above.
+
+If the upstream bumps `GameVersion`, the ports here must be re-checked: the packet ids, the
+frequency mask table and `tcp_game.go` are pinned to 15.3.
