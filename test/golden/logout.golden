@@ -1,0 +1,14 @@
+status: 302
+HTTP/1.1 302 Found
+Content-Type: text/plain; charset=utf-8
+Location: http://localhost:9000/
+Date: Sun, 29 Nov 2026 05:34:34 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_FLASH=success=You%27ve+been+logged+out; Path=/
+Set-Cookie: rememberme=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_SESSION=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Cache-Control: no-cache
+Content-Length: 0
+
+
+--- body ---

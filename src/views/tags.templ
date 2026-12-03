@@ -1,0 +1,217 @@
+// The tags of app/views/tags/, one templ component each. Play resolves #{showPost post /} by name;
+// Go calls the component directly, so the argument is a typed parameter instead of the _arg binding.
+//
+// Whitespace: templ drops the indentation of the template between elements, and Play's raw bytes carry
+// it. The parity comparison strips the whitespace runs that touch a tag delimiter on both sides, so the
+// spaces that must survive are the ones between two text nodes ("with 1234 points") and the literal
+// &nbsp; cells; the spaces Play printed because a tag sat on its own line vanish on both sides.
+//
+// Parameters are named rc, not ctx: templ declares its own ctx and reassigns it with
+// templ.InitializeContext, so a parameter of that name becomes the templ context inside the body.
+package views
+
+import (
+	"strategyboard/src/models"
+	"strategyboard/src/web"
+)
+
+// Attachments is #{attachments _arg /}: the box showNews and showPost render under the body. Play
+// renders it only when the list exists, so an empty list renders nothing. Each line is one raw string:
+// ": ", ", " and the final "." sit against the text Play glued them to, and templ drops a
+// whitespace-only gap between two elements, which would move them out to the tags instead.
+templ Attachments(items []models.Attachment) {
+	if len(items) > 0 {
+		<div class="box">
+			for _, item := range items {
+				@attachmentLine(item)
+			}
+		</div>
+	}
+}
+
+// IngameLogin is #{ingameLogin connectedUser /}: the !login command a player types in OpenTTD, or a
+// login link when nobody is connected.
+templ IngameLogin(user *models.User) {
+	<div class="message">
+		<div class="message-header">
+			<p>In game login</p>
+		</div>
+		<div class="message-body">
+			if user != nil {
+				!login @Text(user.UUID)
+			} else {
+				<a href="/login">Login</a>
+			}
+		</div>
+	</div>
+}
+
+// MiniLeaderBoard is #{miniLeaderBoard playerScores /}.
+templ MiniLeaderBoard(scores []models.PlayerScore) {
+	<div class="message">
+		<div class="message-header">
+			<p><a href="/scores">This month scores</a></p>
+		</div>
+		<table class="table is-fullwidth is-bordered">
+			for _, score := range scores {
+				<tr><td><a href={ userHref(score.Player.ID) }>@Text(score.Player.Name)</a></td><td align="right">@scorePoints(score.Points)</td></tr>
+			}
+		</table>
+	</div>
+}
+
+// MiniOpenTTDStatus is #{miniOpenTTDStatus _arg /}, the sidebar cell of the news page. A nil status is
+// OpenttdServer.getStatus() answering nothing, which Play reports as "Server is down :(".
+templ MiniOpenTTDStatus(status *ServerStatus) {
+	<div class="message">
+		<div class="message-header">
+			<p><a href="/openttd">OpenTTD server</a></p>
+		</div>
+		<table class="table is-fullwidth is-bordered">
+			if status != nil {
+				<tr><td>Version</td><td><a href="http://www.openttd.org/en/download-stable">@Text(status.Revision)</a></td></tr>
+				<tr><td>Started</td><td>@Text(status.StartedDate)</td></tr>
+				<tr><td>Current</td><td>@Text(status.CurrentDate)</td></tr>
+				<tr><td>Companies</td><td>@Int(int64(status.Companies))</td></tr>
+				<tr><td>Clients</td><td>@Int(int64(status.Clients))</td></tr>
+			} else {
+				<tr><td colspan="2">
+					Server is down :(
+				</td></tr>
+			}
+		</table>
+	</div>
+}
+
+// Pagination is #{pagination page:page, size:size /}. nbPages is JavaExtensions.page(size, pageSize):
+// size/pageSize + 1 when there is a remainder. The nav appears only above one page, and only the pages
+// Play's filter keeps are printed. href is request.path?page=i, the path without the query string.
+templ Pagination(rc *web.Ctx, page int, size int64) {
+	if nbPages := pageOf(size, rc.PageSize); nbPages > 1 {
+		<nav class="pagination">
+			<ul class="pagination-list">
+				for i := 1; i <= nbPages; i++ {
+					if pageVisible(i, nbPages, page) {
+						if i == page {
+							<li><a class="pagination-link is-current" href="#">@Int(int64(i))</a></li>
+						} else {
+							<li><a class="pagination-link" href={ paginationHref(rc, i) }>@Int(int64(i))</a></li>
+						}
+					}
+				}
+			</ul>
+		</nav>
+	}
+}
+
+// ShowBestGames is #{showBestGames bestArticGames /} and its four siblings. Play passes
+// [PlayedGame, Integer] pairs: the game, and the best score found in it. The score cell stays empty
+// when the game has no winner, and the winner cell then reads Anonymous.
+templ ShowBestGames(rc *web.Ctx, rows []BestGameRow) {
+	<div class="table-container">
+		<table class="table is-striped is-fullwidth is-bordered">
+			<thead>
+				<tr>
+					<th>Player</th>
+					<th>Score</th>
+					<th>Since</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range rows {
+					<tr>
+						<td>
+							if row.Winner != nil {
+								<a href={ userHref(row.Winner.ID) }>@Text(row.Winner.Name)</a>
+							} else {
+								Anonymous
+							}
+						</td>
+						<td>
+							if row.Winner != nil {
+								@Int(row.Score)
+							}
+						</td>
+						<td>@since(rc, row.Game.End)</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// ShowNews is #{showNews topic.firstPost /}: the home-page news block. The date is written first and
+// app.css moves it to the right with .message-header .date { order: 1 }.
+templ ShowNews(row PostRow) {
+	<div class="message">
+		<div class="message-header">
+			<p class="date">@date(row.Post.PostedAt)</p>
+			<p>@Text(row.Post.Subject.String)</p>
+		</div>
+		<div class="message-body">
+			@nl2br(row.Post.Content)
+			@Attachments(row.Attachments)
+		</div>
+	</div>
+}
+
+// ShowOpenTTDStatus is #{showOpenTTDStatus _arg /}. The rows come from openTTDStatusRows: the
+// "&nbsp;" cells are literal and pinned by OpenttdPageTest.
+templ ShowOpenTTDStatus(status *ServerStatus) {
+	<div class="table-container">
+		<table class="table is-fullwidth is-bordered">
+			<tbody>
+				@openTTDStatusRows(status)
+			</tbody>
+		</table>
+	</div>
+}
+
+// ShowPost is #{showPost post /} and #{showPost arg:post, showTopic:true /}. The topic line is the
+// forum name and the first post's subject, the pair the recent-post list of a user page shows.
+templ ShowPost(row PostRow) {
+	<div class="message">
+		<div class="message-header">
+			<p class="date">@date(row.Post.PostedAt)</p>
+			<a href={ userHref(row.Poster.ID) }>@Text(row.Poster.Name)</a>
+			@plural(row.PosterPosts, "post")
+		</div>
+		<div class="message-body">
+			if row.ShowTopic {
+				Posted in <a href={ topicHref(row.TopicForumID, row.TopicID) }>@Text(row.TopicForumName) - @Text(row.TopicSubject)</a>
+			}
+			@nl2br(row.Post.Content)
+			@Attachments(row.Attachments)
+		</div>
+	</div>
+}
+
+// ShowRecentGames is #{showRecentGames user.recentsGames /} and #{showRecentGames lastPlayedGames /}.
+templ ShowRecentGames(rc *web.Ctx, rows []GameRow) {
+	<div class="table-container">
+		<table class="table is-striped is-fullwidth is-bordered">
+			<thead>
+				<tr>
+					<th>Since</th>
+					<th>Scenario</th>
+					<th>Won by</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range rows {
+					<tr>
+						<td>@since(rc, row.Game.End)</td>
+						<td>@scenarioCell(row)</td>
+						<td>
+							if row.Winner != nil {
+								<a href={ userHref(row.Winner.Player.ID) }>@Text(row.Winner.Player.Name)</a> with @scorePoints(row.Winner.Points) points
+							} else {
+								Anonymous
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}

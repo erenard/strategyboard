@@ -1,0 +1,94 @@
+package views
+
+import (
+	"strategyboard/src/i18n"
+	"strategyboard/src/web"
+)
+
+// Layout is app/views/main.html: the head, the navbar, the title/subtitle block, the two flash
+// notifications Play rendered, the page body and the burger script.
+//
+// #{get 'title' /} and #{get 'subtitle' /} print the stored value raw, so Title and Subtitle are not
+// escaped. #{flash.error} and #{flash.success} are ${...}, so the flash text goes through Text().
+templ Layout(p Page) {
+	@templ.Raw(headBeforeTitle)
+	@templ.Raw(p.Title)
+	@templ.Raw(headAfterTitle)
+	<body>
+		<a class="is-sr-only" href="#content">Skip to main content</a>
+		@Navbar(p.Ctx)
+		<div id="content">
+			<div class="block">
+				<h1 class="title is-3">@templ.Raw(p.Title)</h1>
+				<p class="subtitle is-6">@templ.Raw(p.Subtitle)</p>
+			</div>
+			if error := p.Ctx.FlashGet(i18n.FlashError); error != "" {
+				<div class="notification is-danger">@Text(error)</div>
+			}
+			if success := p.Ctx.FlashGet(i18n.FlashSuccess); success != "" {
+				<div class="notification is-success">@Text(success)</div>
+			}
+			@p.Body
+		</div>
+		@templ.Raw(burgerJS)
+	</body>
+	@templ.Raw("</html>\n")
+}
+
+// Navbar is main.html's nav element. The Administration item is wrapped in #{secure.check
+// 'administrator'}, and each item carries is-active when request.controller matches, which is what
+// navbarClass computes.
+//
+// @{forum.Messages.inbox()} and @{Secure.logout} reverse-route to /messages/inbox and /logout, so the
+// hrefs below are literal: Go has no reverse router, the route table in src/cmd/strategyboard is the one.
+//
+// The parameter is named rc, not the templ context name: templ declares its own ctx and reassigns it
+// with templ.InitializeContext, so a parameter carrying that name becomes the templ context inside the
+// body and the app's fields disappear.
+templ Navbar(rc *web.Ctx) {
+	<nav class="navbar" role="navigation">
+		<div class="navbar-brand">
+			<a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a>
+			<a class="navbar-burger" role="button" data-target="website-navbar">
+				<span></span>
+				<span></span>
+				<span></span>
+				<span></span>
+			</a>
+		</div>
+		<div id="website-navbar" class="navbar-menu">
+			<div class="navbar-start">
+				if rc.HasProfile("administrator") {
+					<a class="navbar-item" href="/admin/">Administration</a>
+				}
+				<a class={ navbarClass(rc, "Application") } href="/">News</a>
+				<a class={ navbarClass(rc, "openttd.Openttd") } href="/openttd">OpenTTD</a>
+				<a class={ navbarClass(rc, "openttd.Scores") } href="/scores">Scores</a>
+				<a class={ navbarClass(rc, "forum.Forums", "forum.Topics") } href="/forums">Forums</a>
+				<a class={ navbarClass(rc, "forum.Users") } href="/users">Members</a>
+				<a class={ navbarClass(rc, "Html5") } href="/html5">HTML5</a>
+			</div>
+			<div class="navbar-end">
+				if rc.Connected != nil {
+					<span class="navbar-item has-dropdown is-hoverable">
+						<a class="navbar-link">@Text(rc.Connected.Name)</a>
+						<div class="navbar-dropdown">
+							if count := newMessagesCount(rc); count > 0 {
+								<a class="navbar-item" href="/messages/inbox">Messages<span class="tag is-primary">@Int(count)</span></a>
+							} else {
+								<a class="navbar-item" href="/messages/inbox">Messages</a>
+							}
+							<a class="navbar-item" href="/messages/outbox">Sent messages</a>
+							<a class="navbar-item" href="/profile">My profile</a>
+							<hr class="navbar-divider"/>
+							<a class="navbar-item" href="/logout">Logout</a>
+						</div>
+					</span>
+				} else {
+					<a class={ navbarClass(rc, "Secure") } href="/login">Login</a>
+					<a class="navbar-item" href="/signup">Signup</a>
+				}
+			</div>
+		</div>
+	</nav>
+}

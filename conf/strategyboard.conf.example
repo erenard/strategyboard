@@ -1,0 +1,85 @@
+# StrategyBoard configuration — the Go binary (cmd/strategyboard)
+# ~~~~~~~~~~~~
+# Template: copy it to conf/strategyboard.conf locally or /etc/strategyboard.conf in deployment,
+# and fill in the two private values (application.secret, openttd.password). Both are placeholders
+# here, so this file is safe to commit; the filled-in one is git-ignored like conf/application.conf.
+#
+# Keys keep Play's names, so the same values move from conf/application.conf unchanged. `#`, `~` and
+# `;` start a comment; a `%<id>.key` line applies only when the binary is started with
+# --framework-id=<id> (what Play's application.mode did). SB_APPLICATION_SECRET and friends override
+# any key at runtime (SB_<KEY> with _ standing in for .).
+
+application.name=StrategyBoard
+
+# Secret key
+# ~~~~~
+# Signs the session cookie, the remember-me cookie and the CSRF token. Keep it private, and use the
+# same value on every instance: a cookie issued by one instance must verify on the next.
+application.secret=REPLACE_WITH_64_HEX_BYTES
+
+# Server configuration
+# ~~~~~
+# nginx fronts the binary; the port is the upstream, not the public one. deploy/nginx.conf proxies
+# :80/:443 to this port. Dev runs on :9000 (Play's, for the parity gate) and :9001 (the Go binary
+# beside it), so Play and Go can serve side by side.
+http.port=8080
+
+# Database
+# ~~~~~
+# MariaDB/MySQL holding the production schema. Play's mysql://user:pass@host/database shorthand is
+# translated to the go-sql-driver DSN (parseTime, utf8mb4, Local, connect/read/write timeouts).
+db=mysql://play:play@localhost/www
+db.pool.maxSize=30
+
+# Mail
+# ~~~~~
+# mock keeps the registration and password notifications in memory instead of talking to SMTP.
+mail.smtp=mock
+# mail.from=root@strategyboard.net
+# mail.from.name=Strategy Board Notifier
+# mail.replyTo.name=Do not reply
+# SB_MAIL_USER and SB_MAIL_PASSWORD carry the SMTP credentials, which Play read from
+# mail.smtp.user / mail.smtp.password.
+
+# Forum settings
+# ~~~~~
+forum.pageSize=10
+# Where forum attachments are stored on disk (must exist and be writable).
+forum.attachments.path=/home/eric/www/upload
+
+# Identity used for anonymous posts and notifications. Profile.checkAccess() puts it in the session
+# and Security.check() looks the user up by email, so the value must match the Anonymous row: the
+# production dump stores it empty, so empty is the correct production value here.
+anonymous.email=
+
+# CRUD module
+# ~~~~~
+# Rows per admin list page (the module's crud.pageSize).
+crud.pageSize=30
+
+# Secure module
+# ~~~~~
+# Days a remember-me cookie stays valid (the module's secure.rememberme.duration).
+secure.rememberme.duration=30
+# Cookie name for the session. Play used PLAY_SESSION; the Go binary uses its own name so a Play
+# cookie is never mistaken for a Go one during the cutover.
+session.name=strategyboard_session
+
+# OpenTTD
+# ~~~~~
+# Must match admin_password of the gameserver the robot connects to (openttd/secrets.cfg).
+openttd.password=REPLACE_WITH_THE_GAMESERVER_ADMIN_PASS
+
+# First of the five admin ports the robot connects to; the other four are +100 each. Production uses the
+# gameservers already listening on 3977..4377. Staging sets 4977 so the Go robot never opens a port the
+# running Play robot holds.
+openttd.adminport.base=3977
+
+# Test mode
+# ~~~~~
+# `--framework-id test` is what play auto-test used: the fixture rows of test/data.yml store the
+# Anonymous user as anonymous@domain.com, so an empty anonymous.email would answer 403 to visitors.
+%test.db=mysql://play:play@localhost/www
+%test.mail.smtp=mock
+%test.forum.attachments.path=/home/eric/www/upload/test
+%test.anonymous.email=anonymous@domain.com
