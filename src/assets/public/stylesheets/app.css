@@ -1,0 +1,114 @@
+/* Styles the app owns: the layout of main.html and the hooks Bootstrap never defined. Bulma,
+   loaded from the CDN in main.html, supplies the grid, the messages and cards, the forms, the
+   tables and the nav bar, so nothing here repeats them. theme-slate.css, loaded before this file,
+   carries the slate palette and the nav bar's border. */
+html, body {
+    height: 100%;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The single scrollable area between the nav bar and the end of the page. The Html5 demo pages
+   put a fullscreen iframe in it, so it grows as a flex column. */
+#content {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    padding-inline: 1rem;
+    padding-bottom: 1rem;
+}
+
+/* The header of main.html: #{set title} above #{set subtitle}. */
+#content > .block:first-child {
+    margin-top: 0.5rem;
+}
+
+/* Bulma lays .message-header out with space-between, which lands the date written first in the
+   markup on the right, where Bootstrap's .pull-right used to put it. */
+.message-header .date {
+    order: 1;
+    margin-inline-end: 0;
+}
+
+/* The unread counter of the Messages item, pushed to the end of the dropdown Bulma stacks. */
+.navbar-dropdown .navbar-item .tag {
+    margin-inline-start: auto;
+}
+
+/* The tables that carry no Bulma class: the mailboxes and the category and forum tables. */
+#content table:not(.table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+#content table:not(.table) th,
+#content table:not(.table) td {
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--bulma-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+/* The label cell and the muted cells of those tables. */
+.main {
+    width: 60%;
+}
+
+.infos {
+    color: var(--bulma-text-weak);
+    white-space: nowrap;
+}
+
+.infos.count {
+    width: 10%;
+    text-align: center;
+}
+
+/* Secondary text under a name: the forum and category description, the mailbox caption. */
+.light {
+    color: var(--bulma-text-weak);
+    font-size: 0.9em;
+    margin-bottom: 0.25rem;
+}
+
+/* The "last page" link of forum/Forums/show.html. */
+.last {
+    font-size: 0.85em;
+}
+
+/* The heading of forum/Messages/inbox.html, which keeps its own id instead of the page header. */
+#title {
+    font-size: 2rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+/* The validation text of the Categories form, which no Bulma class carries. Same red as Bulma's
+   .help.is-danger, which reads the danger on-scheme colour. */
+.error {
+    color: var(--bulma-danger-on-scheme);
+    font-size: 0.85em;
+}
+
+/* The administrator block of app/views/Categories/*.html. */
+#youreadmin {
+    margin-top: 1.5rem;
+    font-weight: 600;
+}
+
+/* The scenario icons of the OpenTTD panels. */
+.train_icon {
+    vertical-align: middle;
+}
+
+/* app/views/Html5/life.html and app/views/Html5/mandelbrot.html. */
+.container-fullscreen {
+    flex: 1;
+    padding-bottom: 15px;
+    display: flex;
+}
