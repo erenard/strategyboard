@@ -45,6 +45,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	netadmin "com.openttd/network/admin"
 
@@ -79,7 +80,7 @@ func TestOpenttdAnonymousPageHasTitleActiveNavLoginLinkAndFiveDownPanels(t *test
 	h.AssertContains("<h1 class=\"title is-3\">OpenTTD server</h1>", body)
 	// main.html nav: OpenTTD active, News not
 	h.AssertContains("<a class=\"navbar-item is-active\" href=\"/openttd\">OpenTTD</a>", body)
-	h.AssertNotContains("<a class=\"navbar-item is-active\" href=\"/\">News</a>", body)
+	h.AssertNotContains("<a class=\"navbar-item is-active\" href=\"/news\">News</a>", body)
 	h.AssertContains(">Scores</a>", body)
 	// main.html #{else} branch, and #{secure.check 'administrator'} denying an anonymous visitor
 	h.AssertContains(">Login</a>", body)
@@ -96,6 +97,34 @@ func TestOpenttdAnonymousPageHasTitleActiveNavLoginLinkAndFiveDownPanels(t *test
 		"OpenTTD steam server status", "OpenTTD toyland server status",
 	} {
 		h.AssertContains(heading, body)
+	}
+}
+
+// The landing page: / is bound to the same action as /openttd, so it renders the OpenTTD markup,
+// highlights the OpenTTD nav item, and leaves the News item pointing at /news inactive. Anonymous, so
+// moderation stays hidden and ingameLogin takes its login-link branch.
+func TestLandingPageIsTheOpenTTDPage(t *testing.T) {
+	h := apptest.New(t)
+	// Date.since() reads App.Now(), so the two requests below must share one instant.
+	h.SetClock(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC))
+
+	h.ClearCache()
+	resp := h.Get("/")
+	h.AssertStatus(resp, http.StatusOK)
+	h.AssertHeader(resp, "Content-Type", contentType)
+
+	body := h.Markup(resp)
+	h.AssertContains("<title>Strategyboard - OpenTTD server</title>", body)
+	h.AssertContains("<h1 class=\"title is-3\">OpenTTD server</h1>", body)
+	h.AssertContains("<a class=\"navbar-item is-active\" href=\"/openttd\">OpenTTD</a>", body)
+	h.AssertNotContains("<a class=\"navbar-item is-active\" href=\"/news\">News</a>", body)
+	h.AssertNotContains(openttdModeratorLabel, body)
+	assertCount(t, h.Count("Server is down :(", body), 5)
+
+	// One action behind both urls: the two pages are byte-identical.
+	h.ClearCache()
+	if got, want := body, h.Markup(h.Get("/openttd")); got != want {
+		t.Errorf("GET / and GET /openttd must render the same markup\n/ was:\n%s\n/openttd was:\n%s", got, want)
 	}
 }
 

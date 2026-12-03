@@ -11,6 +11,12 @@ attachment urls were deleted, and 21 others whose markup or routing the feature 
 `app.css`, the legacy catch-all url) were replaced with the Go binary's own response. The rest are still
 Play's bytes, and they still pin the legacy markup.
 
+Moving the landing page onto `openttd.Openttd.index()` re-baselined them a second time: `root.golden` is
+now the OpenTTD page (byte-identical with `openttd.golden`'s body), `news.golden` is the leaderboard page
+that moved to `/news`, and 21 captures re-baseline on the navbar's News anchor (`href="/"` →
+`href="/news"`). `openttd-{start,stop}-get` keep Play's 403 bodies, whose navbar line the comparator never
+compares because those pages are recorded status deviations.
+
     . /home/eric/www/tools/env.sh          # go, python3
     make staging                           # = bash test/parity/staging.sh
 
@@ -67,8 +73,9 @@ starts the staging binary on `SB_GO_BASE` (:8081) when nothing listens there and
 The staging gameservers sit on the parallel admin port set 4977..5377 (`openttd.adminport.base=4977`).
 `SB_STAGING=1` tells the comparator the OpenTTD pages cannot match the oracle: the oracle was captured
 with no server behind Play and says "Server is down :(", while staging renders the live game's map, dates,
-companies and revision. The admin round trip itself is the staging acceptance, checked separately:
-start/stop over the real admin protocol, and `/healthz` reporting goroutines.
+companies and revision. Three captures are exempt this way — `root` (the landing page, which runs
+`openttd.Openttd.index()`), `openttd` and `openttd-logged`. The admin round trip itself is the staging
+acceptance, checked separately: start/stop over the real admin protocol, and `/healthz` reporting goroutines.
 
 The leaderboard is a function of the clock, not only of the rows: `getLastMonthPlayerScores()` reads
 `[now - 1 month, now)`. The oracle is a snapshot of that window, so replaying it needs the instant it was

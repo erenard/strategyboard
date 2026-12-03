@@ -5,8 +5,9 @@ import (
 	"strategyboard/src/web"
 )
 
-// HomePage is Application.index(). #{pagination page:page ?: 1, size:10 /} hardcodes 10, so with the
-// configured app.pageSize (10) it never renders a nav — Play's behaviour, kept.
+// HomePage is Application.index(), served at /news. #{pagination page:page ?: 1, size:10 /} hardcodes
+// 10, so with the configured app.pageSize (10) it never renders a nav — Play's behaviour, kept. The
+// <title> stays News, which is what the navbar item labelled News carries.
 templ HomePage(p HomeData) {
 	@Layout(Page{Ctx: p.Ctx, Title: "News", Body: HomeBody(p)})
 }

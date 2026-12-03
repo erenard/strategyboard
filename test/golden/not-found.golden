@@ -1,7 +1,7 @@
 status: 404
 HTTP/1.1 404 Not Found
 Content-Type: text/html; charset=utf-8
-Date: Wed, 02 Dec 2026 21:10:43 GMT
+Date: Thu, 03 Dec 2026 12:44:35 GMT
 Transfer-Encoding: chunked
 
 
@@ -28,7 +28,7 @@ Transfer-Encoding: chunked
         <link rel="stylesheet" type="text/css" href="/public/stylesheets/theme-slate.css" />
         <link rel="stylesheet" type="text/css" href="/public/stylesheets/app.css" />
     </head>
-<body><a class="is-sr-only" href="#content">Skip to main content</a><nav class="navbar" role="navigation"><div class="navbar-brand"><a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a> <a class="navbar-burger" role="button" data-target="website-navbar"><span></span> <span></span> <span></span> <span></span></a></div><div id="website-navbar" class="navbar-menu"><div class="navbar-start"><a class="navbar-item" href="/">News</a> <a class="navbar-item" href="/openttd">OpenTTD</a> <a class="navbar-item" href="/scores">Scores</a> <a class="navbar-item" href="/users">Members</a> <a class="navbar-item" href="/html5">HTML5</a></div><div class="navbar-end"><a class="navbar-item" href="/login">Login</a> <a class="navbar-item" href="/signup">Signup</a></div></div></nav><div id="content"><div class="block"><h1 class="title is-3">Forbidden</h1><p class="subtitle is-6">The page you search does not exist !</p></div><p>Please go back to the <a href="/">home page</a>.</p></div><!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
+<body><a class="is-sr-only" href="#content">Skip to main content</a><nav class="navbar" role="navigation"><div class="navbar-brand"><a class="navbar-item" href="http://www.strategyboard.net">Strategyboard</a> <a class="navbar-burger" role="button" data-target="website-navbar"><span></span> <span></span> <span></span> <span></span></a></div><div id="website-navbar" class="navbar-menu"><div class="navbar-start"><a class="navbar-item" href="/news">News</a> <a class="navbar-item" href="/openttd">OpenTTD</a> <a class="navbar-item" href="/scores">Scores</a> <a class="navbar-item" href="/users">Members</a> <a class="navbar-item" href="/html5">HTML5</a></div><div class="navbar-end"><a class="navbar-item" href="/login">Login</a> <a class="navbar-item" href="/signup">Signup</a></div></div></nav><div id="content"><div class="block"><h1 class="title is-3">Forbidden</h1><p class="subtitle is-6">The page you search does not exist !</p></div><p>Please go back to the <a href="/">home page</a>.</p></div><!-- Bulma ships no JavaScript: these lines are the whole burger toggle. -->
         <script type="text/javascript">
             document.querySelectorAll('.navbar-burger').forEach(function (burger) {
                 burger.addEventListener('click', function () {

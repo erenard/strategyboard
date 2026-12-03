@@ -118,7 +118,8 @@ Architectural boundaries worth respecting:
 
 **Name:** Server-rendered web UI (no SPA)
 
-**Description:** Bulma-styled HTML pages produced by templ: the home page (the leaderboard column), user
+**Description:** Bulma-styled HTML pages produced by templ: the landing page (`/`, the OpenTTD server
+page), the news page (`/news`, the leaderboard column), user
 signup + profile, the Members list and page (`/users`), the leaderboard (`/scores`), the five OpenTTD
 server status boxes (`/openttd`), the inline canvas pages, and the `/admin` CRUD pages. Templates
 reproduce Play's markup byte-for-byte where the goldens pin it (Bulma classes, `&nbsp;` literals,
@@ -126,11 +127,14 @@ pagination slices). `/openttd` is a deliberate exception to that: its panels are
 sidebar column beside a main column that stacks the games panels full width, with the five status cells
 wrapped two-up by `columns.is-multiline` (Bulma 1.0.4 has no `columns.is-vertical`, and below 768px a
 `.columns` container is a plain block, so everything stacks there). The parity gate never body-compares
-that page (`STAGING_DYNAMIC` in `test/parity/golden-diff.py`), and `OpenttdPageTest` pins its structure. A few lines of inline vanilla JS (navigation burger) and inline canvas/WebGL pages
+that page or the landing page, which runs the same action (`STAGING_DYNAMIC` in
+`test/parity/golden-diff.py`), and `OpenttdPageTest` pins its structure — including that `/` and
+`/openttd` render identical markup. A few lines of inline vanilla JS (navigation burger) and inline canvas/WebGL pages
 (`/html5/life`, `/html5/mandelbrot`, served through the legacy catch-all — `conf/routes` never lists them
-explicitly) are kept verbatim. CSS/JS frameworks are CDN links, not vendored. The navbar carries News,
-OpenTTD, Scores, Members, HTML5 and the login/signup or profile items; the forum and message items are
-gone with the feature.
+explicitly) are kept verbatim. CSS/JS frameworks are CDN links, not vendored. The navbar carries News
+(`/news`), OpenTTD (`/openttd`), Scores, Members, HTML5 and the login/signup or profile items;
+`navbarClass` highlights by controller, so the landing page `/` highlights the OpenTTD item. The forum
+and message items are gone with the feature.
 
 **Technologies:** `a-h/templ` (generated `*_templ.go` committed; `make gen` regenerates), Bulma 1.0.4
 + Font Awesome 7.3.1 via CDN, embedded assets in `src/assets/public/`.
@@ -146,7 +150,9 @@ files have no mtime, so no `Last-Modified`/`ETag`).
 resolved a request against the first matching route — that ordering is load-bearing (e.g.
 `/scores/{period}` precedes `/scores/exportCSV`, so the export url renders a leaderboard page and
 `controllers.ExportScoresCSV` stays unreachable, deviation D-4). Registers the CRUD module mounted at
-`/admin`, the Secure actions (`/login`, `/logout`), static files (`/public`, `/images`,
+`/admin`, the Secure actions (`/login`, `/logout`), the landing page `/` bound to
+`controllers.OpenttdIndex` and `/news` bound to `controllers.Index` (Play's home url moved, deviation
+D-5), static files (`/public`, `/images`,
 `/favicon.ico`, `/robots.txt`, `/public/stylesheets/crud.css`), the Go-only `/healthz` probe, the
 two legacy GETs that now answer 405 (`methodNotAllowed`), and the catch-all
 `/{controller}` + `/{controller}/{action}` for every method Play's `*` routes accepted.
@@ -180,7 +186,10 @@ gorilla/csrf, `src/i18n`, `src/validation`, `src/queries`.
 **Description:** Application/user/scores/openttd/secure handlers, each declaring the profile its Play
 `@Check` asked for. Behaviours the goldens pin live here: the anonymous bootstrap, flash translation
 (D-3), the POST-only mutation routes, and the Members page whose subtitle counts the users that scored.
-`controllers.Index` is the leaderboard-only home page: Play's news column went with the forum feature.
+`controllers.Index` is the leaderboard-only page served at `/news`: Play's news column went with the
+forum feature. The landing page `/` answers `controllers.OpenttdIndex`, so `/` and `/openttd` share one
+action and the five-second cache keys it uses. Both urls are registered `open()`, so an anonymous
+visitor gets them with no address in the session.
 
 ### 3.5. Admin CRUD module
 

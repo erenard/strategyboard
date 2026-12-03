@@ -131,14 +131,17 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 
 - `conf/routes` is the legacy routing table, kept as reference: `src/webserver/server.go` mirrors
   its route order (Play resolved against the first matching route), including the CRUD module mounted at
-  `/admin`, the static files, and the catch-all. `conf/messages` is likewise reference; the merged
+  `/admin`, the static files, and the catch-all. Two urls break that mirroring: `/` runs
+  `controllers.OpenttdIndex` (Play's home page was `Application.index()`), and the leaderboard page moved
+  to `/news`, a url Play never had. `conf/messages` is likewise reference; the merged
   message table is in `src/i18n/i18n.go` (Play merged framework, module and app messages).
 - Security: role checks per route (`VIEWER`, `LOGGED`, `moderator`, `administrator`), collapsed by the
   forum removal to anonymous / logged in / `UserGroup.admin`: `VIEWER` passes for any resolved address
   (the anonymous bootstrap included), `LOGGED` needs a session user, `administrator` needs a group with
   `admin`, and anything else answers 403. No `Permission` row is read any more. gorilla/csrf on POSTs,
   session cookie `strategyboard_session` (gorilla/securecookie — Play's `PLAY_SESSION` never parses here
-  by design). The home page resolves with no role check.
+  by design). The landing page `/` (which runs `controllers.OpenttdIndex`) and `/news` (which runs
+  `controllers.Index`) are registered `open()`, so they resolve with no role check.
 - **`crud.Handler.DeleteRow` replays Hibernate's cascade by hand.** The legacy schema has no
   `ON DELETE CASCADE`, so `UserGroup.permissions` is cleared by the raw SQL statement in `cascadeSteps`
   inside one transaction — `Permission` is a table of the retired feature, so the statement is not
@@ -166,8 +169,10 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 - **A POST-only route answers 404 to a GET** (legacy behaviour kept): the mutation routes are POST-only
   and the catch-all cannot match three segments; probing with curl needs `-X POST` or a `-d` body.
 - **An anonymous session is a real row** (User id 1 with an empty email in the dump). A `VIEWER` GET
-  puts `anonymous.email` in the cookie, so the page that bootstraps it resolves to that row: every
-  `VIEWER` page (`/`, `/scores`, `/users`, `/openttd`, `/html5`) answers 200 anonymously. Dev must keep
+  puts `anonymous.email` in the cookie, so the page that bootstraps it resolves to that row: every page
+  a visitor reaches without logging in (`/`, `/news`, `/scores`, `/users`, `/openttd`, `/html5`) answers
+  200 anonymously. `/` and `/news` are `open()` routes, so they never put the anonymous address in the
+  session. Dev must keep
   `anonymous.email=` empty; `%test.anonymous.email=anonymous@domain.com` matches the fixture row. Once a
   cookie carries the anonymous address, `/profile` redirects to `/` rather than `/login`, so an assertion
   that expects the login redirect needs a fresh harness.

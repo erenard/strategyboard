@@ -26,7 +26,7 @@ func TestHtml5IndexListsTheTwoDemosAndMarksTheHtml5ItemActive(t *testing.T) {
 	h.AssertPageHeader(body, "HTML5 and WebGL", "Demos of these two amazing technologies")
 	h.AssertContains("<a class=\"navbar-item is-active\" href=\"/html5\">HTML5</a>", body)
 	// The other items are inactive: the controller is Html5, not Application or forum.Users
-	h.AssertContains("<a class=\"navbar-item\" href=\"/\">News</a>", body)
+	h.AssertContains("<a class=\"navbar-item\" href=\"/news\">News</a>", body)
 	h.AssertContains("<a class=\"navbar-item\" href=\"/users\">Members</a>", body)
 	h.AssertContains(html5AnonymousNav, body)
 	h.AssertNotContains("Administration", body)

@@ -29,7 +29,8 @@ and the Go binary never opens it.
    `deploy/nginx.conf`'s `proxy_pass http://127.0.0.1:8080;`, then `nginx -t && nginx -s reload`. Keep the
    existing `ssl_certificate`/`ssl_certificate_key` and the http->https redirect; add
    `proxy_set_header X-Forwarded-Proto $scheme;` if the block does not already have it.
-4. Smoke over the public hostname: `/`, `/scores`, `/scores/forever`, `/users`, `/openttd` with the status boxes
+4. Smoke over the public hostname: `/` showing the OpenTTD status boxes, `/news` showing the leaderboard,
+   `/scores`, `/scores/forever`, `/users`, `/openttd` with the status boxes
    live, `/html5`, `/login` with a real account, `/profile`, `/admin/` then `/admin/adminusers` and
    `/admin/adminusergroups`, then `POST /openttd/start/3` and `POST /openttd/stop/3`. The forum urls answer the
    404 page on purpose - `/forums`, `/messages/inbox` and `/attachments/1` name no controller this binary has -

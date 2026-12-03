@@ -1,5 +1,6 @@
-// The home page suite: test/IndexPageTest.java, app/views/Application/index.html and the tags it calls
-// (ingameLogin, miniLeaderBoard, pagination), in both directions of every conditional.
+// The news page suite: test/IndexPageTest.java, app/views/Application/index.html and the tags it calls
+// (ingameLogin, miniLeaderBoard, pagination), in both directions of every conditional. The page is
+// served at /news, the url Application.index() answers on since the landing page became the OpenTTD one.
 //
 // Two constructs stay asserted absent, exactly as the Java suite says:
 //   - miniOpenTTDStatus: index.html no longer calls it. Play compiles tags inside HTML comments, so the
@@ -33,7 +34,7 @@ func TestIndexPageAnonymousShowsTitleActiveNavAndLoginLinks(t *testing.T) {
 	h := apptest.New(t)
 	h.LoadIndex()
 
-	resp := h.Get("/")
+	resp := h.Get("/news")
 	h.AssertStatus(resp, 200)
 	h.AssertHeader(resp, "Content-Type", "text/html; charset=utf-8")
 	body := h.Markup(resp)
@@ -42,8 +43,9 @@ func TestIndexPageAnonymousShowsTitleActiveNavAndLoginLinks(t *testing.T) {
 	// item the Layout highlights keeps its label
 	h.AssertContains("<title>Strategyboard - News</title>", body)
 	h.AssertContains("<h1 class=\"title is-3\">News</h1>", body)
-	// main.html nav: the News item is active for controller Application
-	h.AssertContains("<a class=\"navbar-item is-active\" href=\"/\">News</a>", body)
+	// main.html nav: the News item is active for controller Application, and points at /news
+	h.AssertContains("<a class=\"navbar-item is-active\" href=\"/news\">News</a>", body)
+	h.AssertNotContains("<a class=\"navbar-item is-active\" href=\"/openttd\">OpenTTD</a>", body)
 	// main.html #{else} branch, and secure.check('administrator') denying an anonymous
 	h.AssertContains(">Login</a>", body)
 	h.AssertContains(">Signup</a>", body)
@@ -57,7 +59,7 @@ func TestIndexPageRendersOnlyTheLeaderboardColumn(t *testing.T) {
 	h := apptest.New(t)
 	h.LoadIndex()
 
-	body := h.Markup(h.Get("/"))
+	body := h.Markup(h.Get("/news"))
 	left := indexLeftColumn(t, body)
 
 	// index.html no longer carries the commented #{miniOpenTTDStatus} block, so neither the comment
@@ -84,7 +86,7 @@ func TestIndexPageAnonymousHasNoInGameLoginPanel(t *testing.T) {
 	h.LoadIndex()
 
 	// index.html #{if connectedUser} false path: nothing is rendered there.
-	body := h.Markup(h.Get("/"))
+	body := h.Markup(h.Get("/news"))
 	h.AssertNotContains("In game login", body)
 	h.AssertNotContains("!login", body)
 }
@@ -93,7 +95,7 @@ func TestIndexPageEmptyLeaderboardRendersThePanelWithoutRows(t *testing.T) {
 	h := apptest.New(t)
 	h.LoadIndex()
 
-	body := h.Markup(h.Get("/"))
+	body := h.Markup(h.Get("/news"))
 	table := leaderboardTable(t, body)
 	h.AssertContains("This month scores", body)
 	// #{list items:_arg} over an empty list: no rows at all
@@ -109,7 +111,7 @@ func TestIndexPageLeaderboardShowsOnlyScoresOfTheLastMonth(t *testing.T) {
 	// older than a month -> filtered out
 	seedLeaderboardScore(t, h, "news@domain.com", 100, 1.0, 60)
 
-	resp := h.Get("/")
+	resp := h.Get("/news")
 	h.AssertMatchesRaw(`Index User</a></td>\s*<td align="right">7</td>`, leaderboardTable(t, string(h.RawBody(resp))))
 	h.AssertNotContains("News Author", h.Markup(resp))
 }
@@ -119,7 +121,7 @@ func TestIndexPagePaginationIsAbsentWhenThereIsASinglePage(t *testing.T) {
 	h.LoadIndex()
 
 	// app.pageSize is 10 and index.html passes size:10 -> nbPages == 1 -> #{if nbPages > 1} false
-	body := h.Markup(h.Get("/"))
+	body := h.Markup(h.Get("/news"))
 	h.AssertNotContains("<nav class=\"pagination\">", body)
 }
 
@@ -128,7 +130,7 @@ func TestIndexPagePaginationMarksTheFirstPageAsActive(t *testing.T) {
 	h.LoadIndex()
 	h.PageSize(2) // nbPages = 10 / 2 = 5, page nil -> page ?: 1 takes its left side
 
-	resp := h.Get("/")
+	resp := h.Get("/news")
 	h.AssertStatus(resp, 200)
 	block := h.PaginationBlock(h.Markup(resp))
 
@@ -150,7 +152,7 @@ func TestIndexPagePaginationHonoursThePageParameter(t *testing.T) {
 	h.LoadIndex()
 	h.PageSize(2) // nbPages = 5, and page ?: 1 takes its right side
 
-	resp := h.Get("/?page=3")
+	resp := h.Get("/news?page=3")
 	h.AssertStatus(resp, 200)
 	body := h.Markup(resp)
 	block := h.PaginationBlock(body)
@@ -170,7 +172,7 @@ func TestIndexPagePaginationSkipsPagesOutsideTheWindowOfTheCurrentOne(t *testing
 	h.PageSize(1) // nbPages = 10 / 1 = 10 -> nbPages <= 5 false
 
 	// page nil -> page ?: 1
-	block := h.PaginationBlock(h.Markup(h.Get("/")))
+	block := h.PaginationBlock(h.Markup(h.Get("/news")))
 
 	h.AssertContains("?page=1", block)  // i == 1
 	h.AssertContains("?page=3", block)  // Math.abs(i - _page) <= 2
@@ -187,7 +189,7 @@ func TestIndexPagePaginationKeepsTheNeighboursOfTheCurrentPage(t *testing.T) {
 	h.LoadIndex()
 	h.PageSize(1) // nbPages = 10
 
-	block := h.PaginationBlock(h.Markup(h.Get("/?page=5")))
+	block := h.PaginationBlock(h.Markup(h.Get("/news?page=5")))
 
 	h.AssertContains("<li><a class=\"pagination-link is-current\" href=\"#\">5</a></li>", block)
 	for _, page := range []string{"?page=1", "?page=3", "?page=4", "?page=6", "?page=7", "?page=10"} {
@@ -202,7 +204,7 @@ func TestIndexPageRendersWithoutAnyScoreAtAll(t *testing.T) {
 	h := apptest.New(t)
 	h.LoadIndex()
 
-	resp := h.Get("/")
+	resp := h.Get("/news")
 	h.AssertStatus(resp, 200)
 	body := h.Markup(resp)
 	h.AssertContains("This month scores", body)
@@ -217,7 +219,7 @@ func TestIndexPageLoggedInHomeShowsInGameLoginUuidAndWelcome(t *testing.T) {
 	h.LoadIndex()
 	h.Login("index@domain.com", "secret")
 
-	resp := h.Get("/")
+	resp := h.Get("/news")
 	h.AssertStatus(resp, 200)
 	body := h.Markup(resp)
 
@@ -245,7 +247,7 @@ func TestIndexPageAdminHomeShowsAdministrationLink(t *testing.T) {
 	h.LoadIndex()
 	h.Login("admin@domain.com", "secret")
 
-	resp := h.Get("/")
+	resp := h.Get("/news")
 	h.AssertStatus(resp, 200)
 	body := h.Markup(resp)
 

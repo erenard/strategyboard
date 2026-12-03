@@ -101,16 +101,20 @@ func TestAdministratorMutations(t *testing.T) {
 func TestIndexPage(t *testing.T) {
 	// ApplicationTest.testThatIndexPageWorks. controllers.Application carries neither @With(Profile)
 	// nor @With(Secure), and Play cleared PLAY_FLASH, PLAY_ERRORS and PLAY_SESSION on every response, so
-	// the home page answers with cookies that hold nothing.
+	// the page answers with cookies that hold nothing. Both urls keep that shape: /news is Application
+	// (open()), and / is openttd.Openttd.index() served open() too - @Check(VIEWER) is satisfied by the
+	// anonymous bootstrap anyway, so an anonymous visitor gets the page and no address in the session.
 	h := apptest.New(t)
-	resp := h.Get("/")
-	h.AssertStatus(resp, 200)
-	h.AssertHeader(resp, "Content-Type", contentType)
-	if got := h.SessionUsername(resp); got != "" {
-		t.Errorf("GET / must carry no username in the session, got %q", got)
+	for _, path := range []string{"/", "/news"} {
+		resp := h.Get(path)
+		h.AssertStatus(resp, 200)
+		h.AssertHeader(resp, "Content-Type", contentType)
+		if got := h.SessionUsername(resp); got != "" {
+			t.Errorf("GET %s must carry no username in the session, got %q", path, got)
+		}
+		h.AssertEmptyFlash(resp)
+		h.AssertEmptyErrors(resp)
 	}
-	h.AssertEmptyFlash(resp)
-	h.AssertEmptyErrors(resp)
 }
 
 func TestBasicInvariant(t *testing.T) {

@@ -15,8 +15,9 @@ import (
 	"strategyboard/src/web"
 )
 
-// HomePage is Application.index(). #{pagination page:page ?: 1, size:10 /} hardcodes 10, so with the
-// configured app.pageSize (10) it never renders a nav — Play's behaviour, kept.
+// HomePage is Application.index(), served at /news. #{pagination page:page ?: 1, size:10 /} hardcodes
+// 10, so with the configured app.pageSize (10) it never renders a nav — Play's behaviour, kept. The
+// <title> stays News, which is what the navbar item labelled News carries.
 func HomePage(p HomeData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

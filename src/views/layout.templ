@@ -37,7 +37,8 @@ templ Layout(p Page) {
 
 // Navbar is main.html's nav element. The Administration item is wrapped in #{secure.check
 // 'administrator'}, and each item carries is-active when request.controller matches, which is what
-// navbarClass computes.
+// navbarClass computes. The landing page / renders openttd.Openttd.index(), so the OpenTTD item is the
+// one that carries is-active there; News points at /news, the url Application.index() now answers on.
 //
 // @{Secure.logout} reverse-routes to /logout, so the hrefs below are literal: Go has no reverse
 // router, the route table in src/cmd/strategyboard is the one.
@@ -61,7 +62,7 @@ templ Navbar(rc *web.Ctx) {
 				if rc.HasProfile("administrator") {
 					<a class="navbar-item" href="/admin/">Administration</a>
 				}
-				<a class={ navbarClass(rc, "Application") } href="/">News</a>
+				<a class={ navbarClass(rc, "Application") } href="/news">News</a>
 				<a class={ navbarClass(rc, "openttd.Openttd") } href="/openttd">OpenTTD</a>
 				<a class={ navbarClass(rc, "openttd.Scores") } href="/scores">Scores</a>
 				<a class={ navbarClass(rc, "forum.Users") } href="/users">Members</a>

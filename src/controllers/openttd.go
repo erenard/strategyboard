@@ -118,7 +118,8 @@ var bestGameCacheKeys = [5]string{
 	"bestToylandGames",
 }
 
-// OpenttdIndex is openttd.Openttd.index(), @Check(value={Profile.VIEWER}).
+// OpenttdIndex is openttd.Openttd.index(), @Check(value={Profile.VIEWER}). The landing page / is bound
+// to it too, so / and /openttd render the same markup and share the five-second cache keys below.
 func OpenttdIndex(ctx *web.Ctx) error {
 	configurations := robot.Configurations()
 	statuses := [5]*views.ServerStatus{}

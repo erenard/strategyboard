@@ -130,7 +130,8 @@ func Layout(p Page) templ.Component {
 
 // Navbar is main.html's nav element. The Administration item is wrapped in #{secure.check
 // 'administrator'}, and each item carries is-active when request.controller matches, which is what
-// navbarClass computes.
+// navbarClass computes. The landing page / renders openttd.Openttd.index(), so the OpenTTD item is the
+// one that carries is-active there; News points at /news, the url Application.index() now answers on.
 //
 // @{Secure.logout} reverse-routes to /logout, so the hrefs below are literal: Go has no reverse
 // router, the route table in src/cmd/strategyboard is the one.
@@ -187,7 +188,7 @@ func Navbar(rc *web.Ctx) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" href=\"/\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" href=\"/news\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -1,8 +1,9 @@
 // Application and Html5: app/controllers/Application.java and app/controllers/Html5.java.
 //
-// Neither carries @With(Profile.class), so /, /captcha and /html5* run without Secure.checkAccess:
+// Neither carries @With(Profile.class), so /captcha, /news and /html5* run without Secure.checkAccess:
 // no login redirect, no @Check, no anonymous bootstrap. globals() still runs, which is why the navbar
-// and the in-game login box see connectedUser.
+// and the in-game login box see connectedUser. The landing page / is openttd.Openttd.index()'s, not
+// this module's.
 package controllers
 
 import (
@@ -13,9 +14,9 @@ import (
 	"strategyboard/src/web"
 )
 
-// Index is Application.index(Integer page): the last-month leaderboard. The news column of index.html
-// read the topics of the Home Page forum; it is gone with the forum feature, so only the leaderboard
-// panel and the pagination block render.
+// Index is Application.index(Integer page): the last-month leaderboard, served at /news. The news
+// column of index.html read the topics of the Home Page forum; it is gone with the forum feature, so
+// only the leaderboard panel and the pagination block render.
 func Index(ctx *web.Ctx) error {
 	page := ctx.Page()
 

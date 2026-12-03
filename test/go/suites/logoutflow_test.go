@@ -46,8 +46,8 @@ import (
 const loggedOutFlash = "You've been logged out"
 
 // newsHeader is LogoutFlowTest.NEWS_PAGE_HEADER. Application.index() sets no subtitle, so the paragraph
-// is empty, and "/" is not a @Check(VIEWER) route, so visiting it never puts the anonymous address in the
-// session - which is what the session assertions below rely on.
+// is empty, and "/news" is not a @Check(VIEWER) route, so visiting it never puts the anonymous address in
+// the session - which is what the session assertions below rely on.
 const newsHeader = "<div class=\"block\"> <h1 class=\"title is-3\">News</h1> <p class=\"subtitle is-6\"></p> </div>"
 
 var (
@@ -165,13 +165,13 @@ func TestTheLoggedOutFlashIsPrintedOnTheNewsPageOfTheNestedIndexCall(t *testing.
 	h := apptest.New(t)
 	h.Login("bob@domain.com", "secret")
 	// the welcome flash of the login POST is consumed here, leaving a page with no flash at all
-	h.AssertEmptyFlash(h.Get("/"))
+	h.AssertEmptyFlash(h.Get("/news"))
 	h.AssertFlashValue(h.Get("/logout"), "success", loggedOutFlash)
 
-	body := h.Markup(h.Get("/"))
+	body := h.Markup(h.Get("/news"))
 	h.AssertContains(newsHeader, body)
 	h.AssertSuccessAlert(loggedOutFlash, body)
-	if got := h.SessionUsername(h.Get("/")); got != "" {
+	if got := h.SessionUsername(h.Get("/news")); got != "" {
 		t.Errorf("expected an empty session on the news page, got %q", got)
 	}
 }
@@ -209,10 +209,10 @@ func TestALogoutNobodyPerformedDoesTheSameThing(t *testing.T) {
 		t.Errorf("unexpected expired cookie: %+v", removed)
 	}
 
-	body := h.Markup(h.Get("/"))
+	body := h.Markup(h.Get("/news"))
 	h.AssertSuccessAlert(loggedOutFlash, body)
 	h.AssertContains(newsHeader, body)
-	if got := h.SessionUsername(h.Get("/")); got != "" {
+	if got := h.SessionUsername(h.Get("/news")); got != "" {
 		t.Errorf("expected an empty session on the news page, got %q", got)
 	}
 }
@@ -235,7 +235,7 @@ func TestAValidRememberCookieLogsTheVisitorInThroughTheLoginPage(t *testing.T) {
 		t.Errorf("expected no rewritten rememberme cookie, got %v", got)
 	}
 
-	body := h.Markup(h.Get("/"))
+	body := h.Markup(h.Get("/news"))
 	h.AssertContains(newsHeader, body)
 	// Profile.Security.authenticate() never runs, so no welcome flash reaches this page
 	h.AssertNotContains("<div class=\"notification", body)
@@ -247,7 +247,7 @@ func TestTheRememberCookieAlsoReplacesTheUUIDOfTheRow(t *testing.T) {
 
 	h.GetWithCookie("/login", "rememberme", h.RememberCookie("bob@domain.com", time.Now().Add(time.Minute)))
 	assertShortUUID(t, h, "bob@domain.com")
-	if got := h.SessionUsername(h.Get("/")); got != "bob@domain.com" {
+	if got := h.SessionUsername(h.Get("/news")); got != "bob@domain.com" {
 		t.Errorf("expected the session to carry bob@domain.com, got %q", got)
 	}
 }
@@ -273,7 +273,7 @@ func TestAnExpiredRememberCookieIsRejectedThroughALogout(t *testing.T) {
 	h.AssertLocation(logout, "/")
 	h.AssertFlashValue(logout, "success", loggedOutFlash)
 
-	h.AssertSuccessAlert(loggedOutFlash, h.Markup(h.Get("/")))
+	h.AssertSuccessAlert(loggedOutFlash, h.Markup(h.Get("/news")))
 }
 
 func TestACookieWithAnUnverifiedSignatureLeavesTheLoginPageRendered(t *testing.T) {

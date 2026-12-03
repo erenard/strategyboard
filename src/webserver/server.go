@@ -199,9 +199,16 @@ func (s *Server) routes() {
 		}))
 	}
 
-	// Home. controllers.Application carries neither @With(Profile) nor @With(Secure), so the access
-	// interceptor never runs for it: an anonymous GET / renders (golden root).
-	s.open("/", "Application", controllers.Index)
+	// Home is the OpenTTD page. It stays open(): controllers.openttd.Openttd.index() is
+	// @Check(VIEWER), which the anonymous bootstrap satisfies anyway, and an open route keeps GET /
+	// answering with an empty session - what the access suite pins (golden root).
+	s.open("/", "openttd.Openttd", controllers.OpenttdIndex)
+
+	// The leaderboard page that used to be the home page. controllers.Application carries neither
+	// @With(Profile) nor @With(Secure), so it keeps the interceptor-free semantics it had at /: an
+	// anonymous GET /news renders with an empty session (golden news). Play had no /news url, and the
+	// catch-all could not resolve a news controller, so /news answered the 404 page there.
+	s.open("/news", "Application", controllers.Index)
 
 	// Registration/Authentication. Neither /signup request is exempt: Profile's @Before unless list names
 	// the bare actions ("signup", "login", ...), while the action of GET /signup is forum.Users.signup,

@@ -40,8 +40,9 @@ KNOWN_STATUS = {
 KNOWN_BINARY = {"captcha"}
 # On staging the scratch gameserver is live, so the OpenTTD status boxes render game information where
 # the oracle - captured with no server behind Play - says "Server is down :(". The staging gate proves
-# the admin round trip; the oracle cannot describe it.
-STAGING_DYNAMIC = {"openttd", "openttd-logged"}
+# the admin round trip; the oracle cannot describe it. root is the landing page, which now runs
+# openttd.Openttd.index() and carries the same status boxes.
+STAGING_DYNAMIC = {"root", "openttd", "openttd-logged"}
 # Play's #{form} tag emits its own CSRF input, named authenticityToken; gorilla/csrf uses
 # authenticity_token. Neither value is meaningful across the two servers, so both are dropped.
 CSRF = re.compile(r'<input type="hidden" name="authenticity_?[Tt]oken" value="[^"]*">')

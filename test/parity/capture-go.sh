@@ -28,8 +28,10 @@ cap() {
   printf '%-34s %s -> %s\n' "$name" "$url" "$code"
 }
 
-# Anonymous, no cookie first.
+# Anonymous, no cookie first. Both are open() routes, so neither bootstraps a session: / is the OpenTTD
+# page, /news is the leaderboard page Application.index() now answers on.
 cap root                    /
+cap news                    /news
 cap openttd                 /openttd
 cap scores-index            /scores
 cap scores-forever          /scores/forever

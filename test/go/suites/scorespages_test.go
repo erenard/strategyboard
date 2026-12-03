@@ -52,7 +52,7 @@ func TestAnonymousScoresPageShowsTitleActiveNavZeroScoresAndNoExportButton(t *te
 	h.AssertContains("<h1 class=\"title is-3\">Scores</h1>", response)
 	// main.html nav: Scores is-active for controller openttd.Scores, News and OpenTTD not
 	h.AssertContains("<a class=\"navbar-item is-active\" href=\"/scores\">Scores</a>", response)
-	h.AssertNotContains("<a class=\"navbar-item is-active\" href=\"/\">News</a>", response)
+	h.AssertNotContains("<a class=\"navbar-item is-active\" href=\"/news\">News</a>", response)
 	h.AssertNotContains("<a class=\"navbar-item is-active\" href=\"/openttd\">OpenTTD</a>", response)
 	// main.html #{else} branch, and secure.check('administrator') denying an anonymous visitor
 	h.AssertContains(">Login</a>", response)
