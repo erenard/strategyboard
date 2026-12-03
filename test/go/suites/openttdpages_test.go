@@ -386,14 +386,16 @@ func TestOpenttdPageStructureMatchesTheMarkupOfTheTemplate(t *testing.T) {
 
 	body := openttdPage(t, h)
 
-	// the outer columns and the columns nested inside the wide one
-	assertCount(t, h.Count("<div class=\"columns\">", body), 2)
+	// the sidebar and the main column, plus the one row of status cells nested inside the wide one
+	assertCount(t, h.Count("<div class=\"columns\">", body), 1)
+	assertCount(t, h.Count("<div class=\"columns is-multiline\">", body), 1)
 	assertCount(t, h.Count("<div class=\"column is-full-mobile is-one-third-tablet is-2-desktop\">", body), 1)
 	assertCount(t, h.Count("<div class=\"column is-full-mobile is-two-thirds-tablet is-10-desktop\">", body), 1)
 	h.AssertContains("<!--/span-->", body)
-	// one wrapper per server status panel, one per games panel
-	assertCount(t, h.Count("<div class=\"column is-full-mobile is-half-tablet is-one-quarter-desktop\">", body), 5)
-	assertCount(t, h.Count("<div class=\"column is-full-tablet is-half-desktop\">", body), 6)
+	// one wrapper per server status cell, which wrap two-up inside that row; the games panels carry no
+	// wrapper at all, they stack full width below it
+	assertCount(t, h.Count("<div class=\"column is-full-mobile is-half-tablet is-half-desktop\">", body), 5)
+	assertCount(t, h.Count("<div class=\"column is-full-tablet is-half-desktop\">", body), 0)
 	assertCount(t, h.Count("<p>OpenTTD ", body), 5)
 	assertCount(t, h.Count("<p>Recent games ...</p>", body), 1)
 	assertCount(t, h.Count("<p>Best games on ", body), 5)
@@ -561,8 +563,8 @@ func openttdSince(t *testing.T, h *apptest.Harness, days int) string {
 
 // ~~~~~~~~~~~~ response helpers
 
-// openttdLeftColumn is OpenttdPageTest.leftColumn(): the narrow column of index.html, up to the status
-// and game columns.
+// openttdLeftColumn is OpenttdPageTest.leftColumn(): the narrow column of index.html, up to the main
+// column that stacks the status and game panels.
 func openttdLeftColumn(t *testing.T, body string) string {
 	t.Helper()
 	start := strings.Index(body, "<div class=\"column is-full-mobile is-one-third-tablet is-2-desktop\">")
@@ -571,7 +573,7 @@ func openttdLeftColumn(t *testing.T, body string) string {
 	}
 	end := strings.Index(body[start:], "<div class=\"column is-full-mobile is-two-thirds-tablet is-10-desktop\">")
 	if end < 0 {
-		t.Fatalf("game columns not found\n%s", body)
+		t.Fatalf("main column not found\n%s", body)
 	}
 	return body[start : start+end]
 }

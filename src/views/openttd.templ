@@ -8,12 +8,18 @@ import (
 )
 
 // OpenttdPage is openttd.Openttd.index(). Start and Stop were GET links in Play; D-2 makes them POST
-// forms, so the legacy GET answers 405. The column classes are pinned: OpenttdPageTest slices its
-// regions on them.
+// forms, so the legacy GET answers 405. The sidebar and main column classes are pinned: OpenttdPageTest
+// slices its regions on them.
 templ OpenttdPage(p OpenttdData) {
 	@Layout(Page{Ctx: p.Ctx, Title: "OpenTTD server", Body: OpenttdBody(p)})
 }
 
+// OpenttdBody lays the panels out vertically: the sidebar column keeps its width at tablet and desktop,
+// and the main column stacks its panels one below the other. Only the five server-status cells share a
+// row, two up — Bulma's .columns is display:flex from 768px up and wraps nothing until is-multiline, so
+// that modifier is what makes the pair work. Below 768px .columns is a plain block, so the sidebar sits
+// above the panels and every cell is full width. Nothing of the spacing is app CSS: Bulma's
+// .message:not(:last-child) supplies the gap between the stacked panels.
 templ OpenttdBody(p OpenttdData) {
 	<div class="columns">
 		<div class="column is-full-mobile is-one-third-tablet is-2-desktop">
@@ -35,27 +41,24 @@ templ OpenttdBody(p OpenttdData) {
 			}
 		</div><!--/span-->
 		<div class="column is-full-mobile is-two-thirds-tablet is-10-desktop">
-			<div class="columns">
+			<div class="columns is-multiline">
 				@statusColumn("OpenTTD artic server status", p.Statuses[0])
 				@statusColumn("OpenTTD desertic server status", p.Statuses[1])
 				@statusColumn("OpenTTD high speed server status", p.Statuses[2])
 				@statusColumn("OpenTTD steam server status", p.Statuses[3])
 				@statusColumn("OpenTTD toyland server status", p.Statuses[4])
-
-				<div class="column is-full-tablet is-half-desktop">
-					<div class="message">
-						<div class="message-header">
-							<p>Recent games ...</p>
-						</div>
-						@ShowRecentGames(p.Ctx, p.LastGames)
-					</div>
-				</div>
-				@bestGamesColumn(p, "/images/openttd/artic_train.gif", "artic scenario", "Artic", p.Best[0])
-				@bestGamesColumn(p, "/images/openttd/desertic_train.gif", "desertic scenario", "Desertic", p.Best[1])
-				@bestGamesColumn(p, "/images/openttd/high_speed_train.gif", "high speed scenario", "High Speed", p.Best[2])
-				@bestGamesColumn(p, "/images/openttd/steam_train.gif", "steam scenario", "Steam", p.Best[3])
-				@bestGamesColumn(p, "/images/openttd/toyland_train.gif", "toyland scenario", "Toyland", p.Best[4])
 			</div>
+			<div class="message">
+				<div class="message-header">
+					<p>Recent games ...</p>
+				</div>
+				@ShowRecentGames(p.Ctx, p.LastGames)
+			</div>
+			@bestGamesPanel(p, "/images/openttd/artic_train.gif", "artic scenario", "Artic", p.Best[0])
+			@bestGamesPanel(p, "/images/openttd/desertic_train.gif", "desertic scenario", "Desertic", p.Best[1])
+			@bestGamesPanel(p, "/images/openttd/high_speed_train.gif", "high speed scenario", "High Speed", p.Best[2])
+			@bestGamesPanel(p, "/images/openttd/steam_train.gif", "steam scenario", "Steam", p.Best[3])
+			@bestGamesPanel(p, "/images/openttd/toyland_train.gif", "toyland scenario", "Toyland", p.Best[4])
 		</div>
 	</div>
 }
@@ -75,9 +78,10 @@ templ serverControls(p OpenttdData, scenarioID int, label string) {
 	</div>
 }
 
-// statusColumn is one of the five status cells.
+// statusColumn is one of the five status cells: half of the main column at tablet and desktop, so the
+// five cells wrap into two per row.
 templ statusColumn(header string, status *ServerStatus) {
-	<div class="column is-full-mobile is-half-tablet is-one-quarter-desktop">
+	<div class="column is-full-mobile is-half-tablet is-half-desktop">
 		<div class="message">
 			<div class="message-header">
 				<p>@Text(header)</p>
@@ -87,16 +91,15 @@ templ statusColumn(header string, status *ServerStatus) {
 	</div>
 }
 
-// bestGamesColumn is one of the five best-game cells. The train icon is a static file, not the
-// scenario's own image, so the path is literal.
-templ bestGamesColumn(p OpenttdData, image, alt, label string, rows []BestGameRow) {
-	<div class="column is-full-tablet is-half-desktop">
-		<div class="message">
-			<div class="message-header">
-				<p>Best games on <img src={ image } alt={ alt } class="train_icon"> @Text(label)</p>
-			</div>
-			@ShowBestGames(p.Ctx, rows)
+// bestGamesPanel is one of the five best-game panels. It carries no column wrapper: the main column is a
+// vertical stack, so the panel is full width. The train icon is a static file, not the scenario's own
+// image, so the path is literal.
+templ bestGamesPanel(p OpenttdData, image, alt, label string, rows []BestGameRow) {
+	<div class="message">
+		<div class="message-header">
+			<p>Best games on <img src={ image } alt={ alt } class="train_icon"> @Text(label)</p>
 		</div>
+		@ShowBestGames(p.Ctx, rows)
 	</div>
 }
 

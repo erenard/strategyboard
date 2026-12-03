@@ -122,7 +122,11 @@ Architectural boundaries worth respecting:
 signup + profile, the Members list and page (`/users`), the leaderboard (`/scores`), the five OpenTTD
 server status boxes (`/openttd`), the inline canvas pages, and the `/admin` CRUD pages. Templates
 reproduce Play's markup byte-for-byte where the goldens pin it (Bulma classes, `&nbsp;` literals,
-pagination slices). A few lines of inline vanilla JS (navigation burger) and inline canvas/WebGL pages
+pagination slices). `/openttd` is a deliberate exception to that: its panels are laid out vertically — a
+sidebar column beside a main column that stacks the games panels full width, with the five status cells
+wrapped two-up by `columns.is-multiline` (Bulma 1.0.4 has no `columns.is-vertical`, and below 768px a
+`.columns` container is a plain block, so everything stacks there). The parity gate never body-compares
+that page (`STAGING_DYNAMIC` in `test/parity/golden-diff.py`), and `OpenttdPageTest` pins its structure. A few lines of inline vanilla JS (navigation burger) and inline canvas/WebGL pages
 (`/html5/life`, `/html5/mandelbrot`, served through the legacy catch-all — `conf/routes` never lists them
 explicitly) are kept verbatim. CSS/JS frameworks are CDN links, not vendored. The navbar carries News,
 OpenTTD, Scores, Members, HTML5 and the login/signup or profile items; the forum and message items are

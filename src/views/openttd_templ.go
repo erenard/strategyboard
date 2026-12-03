@@ -18,8 +18,8 @@ import (
 )
 
 // OpenttdPage is openttd.Openttd.index(). Start and Stop were GET links in Play; D-2 makes them POST
-// forms, so the legacy GET answers 405. The column classes are pinned: OpenttdPageTest slices its
-// regions on them.
+// forms, so the legacy GET answers 405. The sidebar and main column classes are pinned: OpenttdPageTest
+// slices its regions on them.
 func OpenttdPage(p OpenttdData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -45,6 +45,12 @@ func OpenttdPage(p OpenttdData) templ.Component {
 	})
 }
 
+// OpenttdBody lays the panels out vertically: the sidebar column keeps its width at tablet and desktop,
+// and the main column stacks its panels one below the other. Only the five server-status cells share a
+// row, two up — Bulma's .columns is display:flex from 768px up and wraps nothing until is-multiline, so
+// that modifier is what makes the pair work. Below 768px .columns is a plain block, so the sidebar sits
+// above the panels and every cell is full width. Nothing of the spacing is app CSS: Bulma's
+// .message:not(:last-child) supplies the gap between the stacked panels.
 func OpenttdBody(p OpenttdData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -104,7 +110,7 @@ func OpenttdBody(p OpenttdData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div><!--/span--><div class=\"column is-full-mobile is-two-thirds-tablet is-10-desktop\"><div class=\"columns\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div><!--/span--><div class=\"column is-full-mobile is-two-thirds-tablet is-10-desktop\"><div class=\"columns is-multiline\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -128,7 +134,7 @@ func OpenttdBody(p OpenttdData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"column is-full-tablet is-half-desktop\"><div class=\"message\"><div class=\"message-header\"><p>Recent games ...</p></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div><div class=\"message\"><div class=\"message-header\"><p>Recent games ...</p></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -136,31 +142,31 @@ func OpenttdBody(p OpenttdData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = bestGamesColumn(p, "/images/openttd/artic_train.gif", "artic scenario", "Artic", p.Best[0]).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = bestGamesPanel(p, "/images/openttd/artic_train.gif", "artic scenario", "Artic", p.Best[0]).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = bestGamesColumn(p, "/images/openttd/desertic_train.gif", "desertic scenario", "Desertic", p.Best[1]).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = bestGamesPanel(p, "/images/openttd/desertic_train.gif", "desertic scenario", "Desertic", p.Best[1]).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = bestGamesColumn(p, "/images/openttd/high_speed_train.gif", "high speed scenario", "High Speed", p.Best[2]).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = bestGamesPanel(p, "/images/openttd/high_speed_train.gif", "high speed scenario", "High Speed", p.Best[2]).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = bestGamesColumn(p, "/images/openttd/steam_train.gif", "steam scenario", "Steam", p.Best[3]).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = bestGamesPanel(p, "/images/openttd/steam_train.gif", "steam scenario", "Steam", p.Best[3]).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = bestGamesColumn(p, "/images/openttd/toyland_train.gif", "toyland scenario", "Toyland", p.Best[4]).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = bestGamesPanel(p, "/images/openttd/toyland_train.gif", "toyland scenario", "Toyland", p.Best[4]).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -201,7 +207,7 @@ func serverControls(p OpenttdData, scenarioID int, label string) templ.Component
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("/openttd/start/%d", scenarioID)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 67, Col: 61}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 70, Col: 61}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 		if templ_7745c5c3_Err != nil {
@@ -222,7 +228,7 @@ func serverControls(p OpenttdData, scenarioID int, label string) templ.Component
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("/openttd/stop/%d", scenarioID)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 71, Col: 60}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 74, Col: 60}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {
@@ -244,7 +250,8 @@ func serverControls(p OpenttdData, scenarioID int, label string) templ.Component
 	})
 }
 
-// statusColumn is one of the five status cells.
+// statusColumn is one of the five status cells: half of the main column at tablet and desktop, so the
+// five cells wrap into two per row.
 func statusColumn(header string, status *ServerStatus) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -262,7 +269,7 @@ func statusColumn(header string, status *ServerStatus) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"column is-full-mobile is-half-tablet is-one-quarter-desktop\"><div class=\"message\"><div class=\"message-header\"><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"column is-full-mobile is-half-tablet is-half-desktop\"><div class=\"message\"><div class=\"message-header\"><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -286,9 +293,10 @@ func statusColumn(header string, status *ServerStatus) templ.Component {
 	})
 }
 
-// bestGamesColumn is one of the five best-game cells. The train icon is a static file, not the
-// scenario's own image, so the path is literal.
-func bestGamesColumn(p OpenttdData, image, alt, label string, rows []BestGameRow) templ.Component {
+// bestGamesPanel is one of the five best-game panels. It carries no column wrapper: the main column is a
+// vertical stack, so the panel is full width. The train icon is a static file, not the scenario's own
+// image, so the path is literal.
+func bestGamesPanel(p OpenttdData, image, alt, label string, rows []BestGameRow) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -305,14 +313,14 @@ func bestGamesColumn(p OpenttdData, image, alt, label string, rows []BestGameRow
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div class=\"column is-full-tablet is-half-desktop\"><div class=\"message\"><div class=\"message-header\"><p>Best games on <img src=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div class=\"message\"><div class=\"message-header\"><p>Best games on <img src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var8 string
 		templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(image).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 96, Col: 37}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 100, Col: 36}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 		if templ_7745c5c3_Err != nil {
@@ -325,7 +333,7 @@ func bestGamesColumn(p OpenttdData, image, alt, label string, rows []BestGameRow
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(alt).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 96, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 100, Col: 48}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 		if templ_7745c5c3_Err != nil {
@@ -347,7 +355,7 @@ func bestGamesColumn(p OpenttdData, image, alt, label string, rows []BestGameRow
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -523,7 +531,7 @@ func ScoresBody(p ScoresData) templ.Component {
 			var templ_7745c5c3_Var16 string
 			templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(userHref(score.Player.ID)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 143, Col: 43}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `src/views/openttd.templ`, Line: 146, Col: 43}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 			if templ_7745c5c3_Err != nil {
