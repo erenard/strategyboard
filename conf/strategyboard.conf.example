@@ -40,6 +40,9 @@ mail.smtp=mock
 # mail.replyTo.name=Do not reply
 # SB_MAIL_USER and SB_MAIL_PASSWORD carry the SMTP credentials, which Play read from
 # mail.smtp.user / mail.smtp.password.
+# Production instead sets mail.smtp=localhost:25 and mail.from=noreply@strategyboard.net, submitting to a
+# Postfix listener on loopback that relays to Brevo over TLS; the credentials live in /etc/postfix/sasl_passwd
+# and SB_MAIL_* stay unset (deploy/postfix.md).
 
 # Application settings
 # ~~~~~

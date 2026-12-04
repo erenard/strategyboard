@@ -17,6 +17,7 @@ embedded in it (`src/assets/embed.go`), so there is no document root to keep in 
 | `/etc/strategyboard.env` | root:root 0600 | optional `SB_*` overrides (`EnvironmentFile=-/etc/strategyboard.env`: the `-` on the path, not the key, makes a missing one non-fatal) |
 | `/home/eric/www/upload` | eric:eric, world-readable | the legacy attachment directory: orphaned data of the removed forum feature, nothing reads it |
 | `/etc/systemd/system/strategyboard.service` | root:root 0644 | `deploy/strategyboard.service` |
+| `/etc/postfix/main.cf` + `/etc/postfix/sasl_passwd` | root:root 0644 / 0600 | the loopback mail relay: `mail.smtp=localhost:25` submits here, Postfix relays to Brevo over TLS (`deploy/postfix.md`) |
 
 Keys keep Play's names, so the values move from `conf/application.conf` unchanged. `SB_<KEY>` (dots become
 underscores, upper case) overrides the file at runtime - `SB_DB` must carry the whole `mysql://user:pass@host/name`
@@ -84,6 +85,16 @@ embedded assets, the app's 404 page, `client_max_body_size` (413 before the bina
 `Location` naming the proxied host, `Secure` absent over http and present over TLS, and the four Origin/Referer
 cases. Nothing else in the block is altered, so the directives production relies on are the ones exercised.
 Binding `:80`/`:443` remains the host's job.
+
+## Outbound mail
+
+`mail.smtp=mock` keeps the notifier's two messages in process memory, which is what dev, staging and every gate
+use. Production sets `mail.smtp=localhost:25`: the binary submits to a Postfix listener bound to loopback, and
+Postfix relays to Brevo on 587 with TLS and its own SASL credentials. The app cannot talk to Brevo directly —
+`mail.SMTP.Send` dials plain TCP and never issues `STARTTLS`, and `net/smtp`'s `PlainAuth` refuses credentials
+unless the connection is TLS or the host is loopback — and OVH blocks outbound port 25 on VPS. `deploy/postfix.md`
+is the ordered procedure: install, credentials typed on the host, `main.cf`, the app's `mail.*` keys, and the
+verification ladder. `SB_MAIL_USER` / `SB_MAIL_PASSWORD` stay unset, because the loopback submission carries no AUTH.
 
 ## Cutover (Phase 6)
 

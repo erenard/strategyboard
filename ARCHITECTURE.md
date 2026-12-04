@@ -335,7 +335,7 @@ test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard wi
 | --- | --- | --- |
 | OpenTTD dedicated servers (5) | Game state, chat, leaderboard writes, start/stop | OpenTTD **admin** protocol over TCP (`base + 100` per scenario: 3977..4377 prod, 4977..5377 staging), password `openttd.password`, through `com.openttd`. `openttd.autostart=true` opens all five at process start; `openttd.watchdog.interval` re-opens a connection whose loop ended |
 | AdminCmd gamescript | Command channel inside each game | gamescript events over the admin connection; tar built by `make gamescript` |
-| SMTP | Welcome and forgotten-password mail | `mail.smtp` (host:port) or `mock` (in-memory) |
+| SMTP | Welcome and forgotten-password mail | `mail.smtp`: `mock` (in-memory, dev/staging/gates) or a host:port. Production is `localhost:25`, a Postfix loopback listener that relays to Brevo on 587 — the app never issues STARTTLS, and `net/smtp` refuses credentials off-loopback (`deploy/postfix.md`) |
 | Bulma 1.0.4, Font Awesome 7.3.1 | CSS/icon framework | CDN links in templates (no vendored copies) |
 | nginx | TLS termination, proxying, body limit | `deploy/nginx.conf`; `X-Forwarded-Proto` drives the cookie `Secure` flag and gorilla/csrf's TLS rules |
 | systemd | Process supervision | `deploy/strategyboard.service` (offline in this container — `test/boot/boot-test.sh` stands in for it) |
@@ -343,9 +343,11 @@ test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard wi
 
 ## 6. Deployment & Infrastructure
 
-**Where:** On-premise host behind `www.strategyboard.net`. Everything in this workspace runs inside
-the distrobox container `www` (Fedora 45); privileged ports (:80/:443) cannot be bound there, so the
-nginx gate derives :8090/:8443 and binding the real ports is the host's job.
+**Where:** An OVH VPS running Debian 12, behind `www.strategyboard.net`. Its DNS zone lives at Gandi, where
+Brevo's DKIM and DMARC records are published (`deploy/postfix.md`). Development happens on this box inside the
+distrobox container `www` (Fedora 45); privileged ports (:80/:443) cannot be bound there, so the nginx gate
+derives :8090/:8443 and binding the real ports is the host's job. OVH also blocks outbound port 25 on VPS, which
+is why outbound mail goes through the loopback relay rather than straight to a provider.
 
 **Build:** `make build` → `CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags="-s -w"` → a ~14 MB
 static Linux binary with no libc, no runtime and no Go toolchain needed on the host. Assets are
@@ -356,6 +358,11 @@ embedded, so there is no document root to keep in sync.
 `eric`, because the unit runs as `User=eric`); optional `SB_*` overrides in `/etc/strategyboard.env`.
 The deployment config carries `openttd.autostart=true`, where the five gameservers are already listening
 on 3977..4377; leaving it off restores Play's behaviour, where only a moderator's start button connects.
+
+**Mail:** the two notifier mails go to `mail.smtp`, which is `mock` everywhere except production
+(`localhost:25`). Postfix binds loopback only and relays to Brevo on 587 with TLS; the credentials live in
+`/etc/postfix/sasl_passwd` (0600), not in the app config. `deploy/postfix.md` is the procedure, including why a
+direct connection to the provider cannot work (`src/mail` never issues STARTTLS).
 
 **Runtime limits:** `Restart=always`, `TimeoutStopSec=20`, `MemoryMax=200M`, `ProtectSystem=strict`,
 `ProtectHome=read-only`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `RestrictAddressFamilies=AF_INET
