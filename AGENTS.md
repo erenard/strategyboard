@@ -70,6 +70,13 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   `openttd/game` and the gameserver finds no script.
 - `openttd.adminport.base` (default 3977) sets the robot's five admin ports, base + 100 per entry.
   Staging uses 4977 so the Go robot never opens a port another server holds.
+- `openttd.autostart` (default false) makes the process open those five admin connections at startup
+  instead of waiting for a moderator's `/openttd/start` button; `openttd.watchdog.interval` (default 30s,
+  0 = off) re-opens a connection whose listener loop ended. Play had neither. `/etc/strategyboard.conf`
+  turns autostart on, where the five gameservers already listen; the dev config leaves it off, so a dev run
+  on this box retries no refused port. `/healthz` answers `ok robots=<live>/<configured> retrying=<n> goroutines=<m>`:
+  `<live>` is the gameservers that published a state (so their box is not "Server is down :("), `retrying` is
+  the loops reaching for ports nothing answers.
 - nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives
   in a non-init user namespace, so `bind(:80)` answers EACCES even as root. `make nginx-test` runs
   `test/nginx/nginx-test.sh`, which derives a copy listening on :8090/:8443 (throwaway certificate) and
@@ -91,7 +98,11 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   port, the gameserver dying (`SB_LADDER_SERVER_PID`), and goroutines returning to baseline.
 - `test/boot/boot-test.sh` is the process-level stand-in for `systemctl start`/`stop` (systemd runs offline
   in this container); it launches the *installed* binary (`sudo make install` first) with `SB_CONF` and
-  needs a gameserver behind `SB_ADMIN_PORT` (4977) whose console log shows `has connected`.
+  needs a gameserver behind `SB_ADMIN_PORT` (4977) whose console log shows `has connected`. It runs the
+  automatic connection by default (`SB_AUTOSTART=1`, `SB_WATCHDOG_INTERVAL=2`): the gameserver must log the
+  admin connection **before any request is made**, `/healthz` must read `robots=1/5`, a `stop/3` must drop it
+  to `0/5`, and the tick must bring it back to `1/5` and log a second `has connected`. `SB_AUTOSTART=0`
+  checks the legacy path, where only the start button connects.
   `deploy/cutover.md` is the ordered Phase 6 procedure — install, stop Play on the production host,
   start the unit, move nginx's upstream, smoke the public hostname.
 - `tags` at the repo root is generated ctags output, untracked and gitignored — do not read or edit it.
@@ -103,7 +114,9 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   `src/i18n/i18n_test.go`. App-level suites and harnesses are flat under `test/go/`: `test/go/suites`
   (httptest, `package suites_test`), `test/go/apptest` (the harness), `test/go/dbtest` (fixture loader +
   scratch database `www_test`), `test/go/integration/robot` (the ladder, `SB_LADDER=1`),
-  `test/go/openttd/admin` (the library's two live-server suites).
+  `test/go/openttd/admin` (the library's two live-server suites), and `test/go/robot` (the automatic
+  connection: `StartupAll`, the leak guard, the refused-port case, the watchdog's reconnect — driven by
+  five fake admin servers on 5977/6077/6177/6277/6377, no database and no gameserver).
 - `make test` runs `go test -p 1 ./...` plus the nested `src/openttd` module:
   **-p 1 is required** — `test/go/dbtest` and `test/go/suites` share the one scratch database, whose
   tables `Reset` drops and recreates; a second package rebuilding the schema while another is mid-`Load`
@@ -162,7 +175,9 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   are CDN links in the templates); `/public/` and `/images/` are answered from the embed. `/captcha`
   generates its image in Go (`src/captcha`).
 - The app talks to live OpenTTD servers as an admin bot (`src/robot`, which wires the vendored
-  `com.openttd` services); the scenario→admin-port mapping comes from `openttd.adminport.base`.
+  `com.openttd` services); the scenario→admin-port mapping comes from `openttd.adminport.base`, and
+  `openttd.autostart` decides whether `main.go` opens the five connections itself (`StartupAll` +
+  `Watchdog`) or leaves it to the `/openttd/start` button.
 
 ## Gotchas
 

@@ -40,7 +40,12 @@ ProtectSystem=strict
 ProtectHome=read-only
 PrivateTmp=yes
 NoNewPrivileges=yes
-# The robot talks to the gameserver over TCP only.
+# The robot talks to the gameserver over TCP only. With openttd.autostart=true it opens the five admin
+# connections (3977..4377) as soon as the process starts, so Play's robot must already be stopped - see
+# deploy/cutover.md. Ordering on the gameserver units is not required: a port nothing answers is retried
+# every 5 s by the library's loop, and openttd.watchdog.interval re-opens a connection whose loop ended.
+# Add After=openttd-artic.service (and the other four) only if you want the boot to reach them in order
+# instead of retrying.
 RestrictAddressFamilies=AF_INET AF_INET6
 LimitNOFILE=4096
 # The target is a low-memory binary; the cap makes an escape visible instead of silently growing.

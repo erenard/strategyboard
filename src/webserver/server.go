@@ -263,9 +263,24 @@ func (s *Server) routes() {
 	// Go-only: systemd and nginx probe it. Play had nothing equivalent.
 	// Health probe for nginx and systemd. The goroutine count is there for the staging gate: the robot
 	// opens one connection and a few listener goroutines per scenario, so a start/stop cycle must bring
-	// the number back to where it was (migration plan, Phase 5 step 3).
+	// the number back to where it was (migration plan, Phase 5 step 3). robots=<live>/<configured> is what
+	// the automatic connection reports: <live> gameservers answered and published a state, so the boxes are
+	// not "Server is down :(". retrying=<n> counts the scenarios whose loop is running with nothing
+	// published - refused ports, retried every 5 s. Both sit before goroutines= so boot-test.sh's
+	// ${...##*goroutines=} extraction still reads the count.
 	s.Echo.GET("/healthz", func(c echo.Context) error {
-		return c.String(http.StatusOK, fmt.Sprintf("ok goroutines=%d\n", runtime.NumGoroutine()))
+		connections := s.App.Services.Robot.Connections()
+		live, retrying := 0, 0
+		for _, connection := range connections {
+			if connection.Live {
+				live++
+			} else if connection.Running {
+				retrying++
+			}
+		}
+		return c.String(http.StatusOK,
+			fmt.Sprintf("ok robots=%d/%d retrying=%d goroutines=%d\n", live, len(connections), retrying,
+				runtime.NumGoroutine()))
 	})
 
 	// Catch all: * /{controller} and * /{controller}/{action}.

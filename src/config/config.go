@@ -36,6 +36,8 @@ const (
 	defaultCrudPageSize   = 30
 	defaultRememberMeDays = 30
 	defaultAdminPortBase  = 3977
+	defaultAutostart      = false
+	defaultWatchdogSecs   = 30
 	empty                 = ""
 )
 
@@ -62,6 +64,18 @@ type Config struct {
 	// with +100 per entry (Artic 3977, Desertic 4077, HighSpeed 4177, Steam 4277, Toyland 4377). Staging
 	// sets 4977 so the Go robot never opens a port Play's robot still holds before the cutover.
 	AdminPortBase int
+
+	// Autostart opens the five admin connections when the process starts, instead of waiting for a
+	// moderator to press the box's start button. Play never had it — OpenttdAdminHandler only ever
+	// connected from openttd.Openttd.start() — so it is off by default and the deployment config turns it
+	// on. A port nothing listens on is retried every 5 s by the library's reconnect loop, so enabling it
+	// with the gameservers down costs log lines, not a failed startup.
+	Autostart bool
+
+	// WatchdogInterval is how often the supervisor re-opens an automatic connection whose listener loop
+	// has ended. 0 means no watchdog: the connections made at startup are kept by the library's own
+	// reconnect loop and a moderator's stop stays stopped.
+	WatchdogInterval time.Duration
 
 	// DB is the connection string: Play's mysql://user:pass@host/database, or a Go DSN.
 	DB         string
@@ -122,20 +136,22 @@ func Load(path, frameworkID string) (Config, error) {
 	}
 
 	c := Config{
-		FrameworkID:     frameworkID,
-		ApplicationName: defaultAppName,
-		Port:            defaultPort,
-		AnonymousEmail:  empty,
-		PageSize:        defaultPageSize,
-		MailSMTP:        "mock",
-		MailFrom:        defaultMailFrom,
-		MailFromName:    defaultMailFromName,
-		ReplyToName:     defaultReplyToName,
-		DBPoolSize:      defaultDBPoolSize,
-		SessionName:     defaultSessionName,
-		CrudPageSize:    defaultCrudPageSize,
-		RememberMeDays:  defaultRememberMeDays,
-		AdminPortBase:   defaultAdminPortBase,
+		FrameworkID:      frameworkID,
+		ApplicationName:  defaultAppName,
+		Port:             defaultPort,
+		AnonymousEmail:   empty,
+		PageSize:         defaultPageSize,
+		MailSMTP:         "mock",
+		MailFrom:         defaultMailFrom,
+		MailFromName:     defaultMailFromName,
+		ReplyToName:      defaultReplyToName,
+		DBPoolSize:       defaultDBPoolSize,
+		SessionName:      defaultSessionName,
+		CrudPageSize:     defaultCrudPageSize,
+		RememberMeDays:   defaultRememberMeDays,
+		AdminPortBase:    defaultAdminPortBase,
+		Autostart:        defaultAutostart,
+		WatchdogInterval: defaultWatchdogSecs * time.Second,
 	}
 	if frameworkID == "" {
 		c.FrameworkID = defaultFrameworkID
@@ -176,6 +192,17 @@ func (c *Config) apply(key, value string) {
 	case "openttd.adminport.base":
 		if n, err := strconv.Atoi(value); err == nil {
 			c.AdminPortBase = n
+		}
+	case "openttd.autostart":
+		if on, err := strconv.ParseBool(value); err == nil {
+			c.Autostart = on
+		}
+	case "openttd.watchdog.interval":
+		if n, err := strconv.Atoi(value); err == nil {
+			if n < 0 {
+				n = 0
+			}
+			c.WatchdogInterval = time.Duration(n) * time.Second
 		}
 	case "db":
 		c.DB = value

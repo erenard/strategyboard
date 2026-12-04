@@ -78,6 +78,8 @@ type Supervisor struct {
 	password string
 	service  *Service
 	stopped  bool
+	// watchdog is closed by Stop(); nil until Watchdog() starts the tick.
+	watchdog chan struct{}
 }
 
 // NewSupervisor builds the handler and wires the service into ExternalServices, as Java's private
@@ -114,7 +116,13 @@ func (s *Supervisor) IsRunning(scenarioID int64) bool {
 func (s *Supervisor) Startup(scenarioID int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.startupLocked(scenarioID)
+}
 
+// startupLocked is Startup's body, so StartupAll can open the five connections under one lock. Java's
+// handler is synchronized and its startup() is called from the controller's single action, so the lock is
+// held across both here too.
+func (s *Supervisor) startupLocked(scenarioID int64) {
 	configuration := ConfigurationForScenario(scenarioID)
 	if configuration == nil {
 		return // fromScenarioId() answers null, and Java's c.adminPort would have raised NPE
@@ -140,6 +148,100 @@ func (s *Supervisor) Startup(scenarioID int64) {
 	rule.NewTimerObjective(r, externalUsers, configuration.ScenarioID, 10)
 	rule.NewAdministration(r, externalUsers)
 	rule.NewExposeGameInfo(r, configuration.ScenarioID)
+}
+
+// StartupAll is the automatic connection: open one robot per scenario the configuration names, in the
+// declaration order /openttd renders its five boxes. It returns the entries it opened, so the process can
+// log the ports it is reaching for.
+//
+// A scenario whose robot is already in its loop is skipped, not replaced: Startup() would drop the map
+// entry while the old listener thread keeps reconnecting, which leaks a connection nobody owns. A robot
+// retrying a refused port counts as running - IsConnected() reads the loop's flag, as Java's isConnected()
+// does - so the library's own 5 s reconnect stays the thing that brings a late gameserver up.
+func (s *Supervisor) StartupAll() []RobotConfiguration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	started := []RobotConfiguration{}
+	for _, configuration := range Configurations() {
+		if s.stopped {
+			return started
+		}
+		if r := s.robots[configuration.ScenarioID]; r != nil && r.IsConnected() {
+			continue
+		}
+		s.startupLocked(configuration.ScenarioID)
+		started = append(started, configuration)
+	}
+	return started
+}
+
+// Watchdog is the automatic connection's second half: re-open a scenario whose listener loop has ended -
+// a moderator's stop button, or a shutdown() that raced the loop - so the five boxes stay live without
+// anybody pressing start again. interval <= 0 means no watchdog: the startup connections are kept by the
+// library's own reconnect loop and a stop stays stopped.
+//
+// It ticks rather than watches the socket: IsConnected() answers true while a refused port is being
+// retried, so the only state the supervisor can act on is the loop being gone. StartupAll is the tick's
+// body, and it skips every scenario still running.
+func (s *Supervisor) Watchdog(interval time.Duration) {
+	if interval <= 0 {
+		return
+	}
+	s.mu.Lock()
+	if s.stopped || s.watchdog != nil {
+		s.mu.Unlock()
+		return
+	}
+	watchdog := make(chan struct{})
+	s.watchdog = watchdog
+	s.mu.Unlock()
+
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-watchdog:
+				return
+			case <-ticker.C:
+				s.StartupAll()
+			}
+		}
+	}()
+}
+
+// Connection is one scenario's automatic-connection state, as /healthz reports it. Running is the
+// listener loop's flag, which Java's isConnected() reads too: it is true while a refused port is being
+// retried, so it says "the robot is reaching for this port", not "the gameserver answered". Live is what
+// the /openttd box shows: the loop is running and a game state has been published, which is the first date
+// packet a joined admin gets. The gap between the two - running, nothing published - is a refused port.
+type Connection struct {
+	ScenarioID int64
+	Port       int
+	Running    bool
+	Live       bool
+}
+
+// Connections is the five entries as the startup sees them. The published state is read after the
+// supervisor's mutex is released: the service's map is guarded separately, and holding both locks in this
+// order would invert the order a rule's saveGame() takes.
+func (s *Supervisor) Connections() []Connection {
+	s.mu.Lock()
+	connections := make([]Connection, 0, len(scenarioIDs))
+	for _, configuration := range Configurations() {
+		r := s.robots[configuration.ScenarioID]
+		connections = append(connections, Connection{
+			ScenarioID: configuration.ScenarioID,
+			Port:       configuration.AdminPort,
+			Running:    r != nil && r.IsConnected(),
+		})
+	}
+	s.mu.Unlock()
+	for i := range connections {
+		connections[i].Live = connections[i].Running && s.service.GetGame(connections[i].ScenarioID) != nil
+	}
+	return connections
 }
 
 // Restart is restart(scenarioId): the rcon "restart" command, when a connection is open.
@@ -190,11 +292,16 @@ func (s *Supervisor) Shutdown(scenarioID int64) {
 func (s *Supervisor) Stop() {
 	s.mu.Lock()
 	s.stopped = true
+	watchdog := s.watchdog
+	s.watchdog = nil
 	robots := make([]*admin.OpenttdAdmin, 0, len(s.robots))
 	for _, r := range s.robots {
 		robots = append(robots, r)
 	}
 	s.mu.Unlock()
+	if watchdog != nil {
+		close(watchdog)
+	}
 	for _, r := range robots {
 		disconnect(r)
 	}

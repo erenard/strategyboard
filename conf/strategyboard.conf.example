@@ -75,6 +75,19 @@ openttd.password=REPLACE_WITH_THE_GAMESERVER_ADMIN_PASS
 # running Play robot holds.
 openttd.adminport.base=3977
 
+# Connect automatically at process start instead of waiting for a moderator to press the box's start
+# button. Play never had it: OpenttdAdminHandler only connected from openttd.Openttd.start(). Off by
+# default, so a dev run without gameservers logs no refused-port retries; /etc/strategyboard.conf sets it
+# to true, where the five openttd processes are already listening on 3977..4377. A port nothing answers is
+# retried every 5 s by the library's reconnect loop, so enabling it with the gameservers down costs log
+# lines, not a failed startup. SB_OPENTTD_AUTOSTART overrides it.
+openttd.autostart=false
+
+# How often the supervisor re-opens an automatic connection whose listener loop has ended — a moderator's
+# stop button, or a shutdown() that raced the loop. 0 means no watchdog: the startup connections are kept
+# by the library's own reconnect loop and a stop stays stopped. SB_OPENTTD_WATCHDOG_INTERVAL overrides it.
+openttd.watchdog.interval=30
+
 # Test mode
 # ~~~~~
 # `--framework-id test` is what play auto-test used: the fixture rows of test/data.yml store the

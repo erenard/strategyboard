@@ -24,6 +24,7 @@ import (
 	"strategyboard/src/config"
 	"strategyboard/src/db"
 	"strategyboard/src/mail"
+	"strategyboard/src/models"
 	"strategyboard/src/queries"
 	"strategyboard/src/robot"
 	"strategyboard/src/web"
@@ -56,6 +57,12 @@ func main() {
 	}
 
 	supervisor, services := wired(cfg, g)
+	if cfg.Autostart {
+		started := supervisor.StartupAll()
+		supervisor.Watchdog(cfg.WatchdogInterval)
+		log.Printf("strategyboard: robots started on %s (%d scenarios, watchdog %s)",
+			portList(started), len(started), cfg.WatchdogInterval)
+	}
 	server := webserver.New(cfg, g, services)
 
 	httpServer := &http.Server{
@@ -105,6 +112,16 @@ func wired(cfg config.Config, g *gorm.DB) (*robot.Supervisor, web.Services) {
 		Mail:    mail.New(mailSender(cfg), cfg.MailFrom, cfg.MailFromName, cfg.MailFrom, cfg.ReplyToName),
 		Robot:   supervisor,
 	}
+}
+
+// portList names the scenarios and admin ports StartupAll opened: "Artic 3977, Desertic 4077, ...", which
+// is the line an operator reads to know which gameservers the robot is reaching for.
+func portList(started []robot.RobotConfiguration) string {
+	names := make([]string, 0, len(started))
+	for _, c := range started {
+		names = append(names, fmt.Sprintf("%s %d", models.ScenarioID(c.ScenarioID).Name(), c.AdminPort))
+	}
+	return strings.Join(names, ", ")
 }
 
 // defaultConfPath is /etc/strategyboard.conf in deployment, conf/strategyboard.conf locally. SB_CONFIG

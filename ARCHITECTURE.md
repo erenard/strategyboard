@@ -50,6 +50,7 @@ project_dir/
 │   │   ├── suites/                 # 27 httptest suites (package suites_test), the ported Play suites
 │   │   ├── apptest/                # the FunctionalTest replacement: request + cookie jar + markup asserts
 │   │   ├── dbtest/                 # fixture loader + scratch database www_test + schema.sql
+│   │   ├── robot/                  # the automatic connection: StartupAll + the watchdog, five fake admin servers
 │   │   ├── integration/robot/      # the live robot ladder (opt-in, SB_LADDER=1)
 │   │   └── openttd/admin/          # the library's two live-server suites + TestMain chdir to repo root
 │   ├── golden/                     # the response oracle: 39 captures, Play's pages re-baselined once
@@ -111,6 +112,11 @@ Architectural boundaries worth respecting:
   vendored library; `src/robot` is glue: the port table, the service implementations, the supervisor.
 - **The gameserver is a separate process.** The robot speaks the OpenTTD *admin* protocol over TCP; it
   never joins a game as a client.
+- **The connections open by themselves when the deployment says so.** `openttd.autostart=true` makes the
+  process open the five admin connections at startup instead of waiting for a moderator to press the box's
+  start button, and the watchdog tick re-opens one whose listener loop ended. Play had neither:
+  `OpenttdAdminHandler.startup()` was reachable only from `openttd.Openttd.start()`. The default is off, so
+  the goldens and the dev box keep the "Server is down :(" cells; `/etc/strategyboard.conf` turns it on.
 
 ## 3. Core Components
 
@@ -218,8 +224,13 @@ rule is built, then registers the rules: `ExternalUsers`, `CompanyLifeCycle`,
 `CompanyPasswordRemainder`, `ServerAnnouncer`, `TimerObjective(10)`, `Administration`,
 `ExposeGameInfo`. `Service.SaveGame` writes one `PlayedGame` row plus one `PlayedGameScore` per
 player — the leaderboard's only writer. `Startup`/`Restart`/`Shutdown` answer the `/openttd` buttons;
-`Stop` + `AwaitPendingWrites(5s)` close connections and finish an in-flight `saveGame()` before the
-process exits.
+`StartupAll` opens the five connections at once (`openttd.autostart`) and `Watchdog` re-opens a scenario
+whose listener loop has ended, which is the automatic connection's second half — the library's own loop
+keeps a live server connected and retries a refused port every 5 s, so the tick only acts on a loop that
+is gone. `Connections()` reports each scenario's port, whether its loop is reaching for it (`Running`, the
+flag Java's `isConnected()` reads) and whether a game state has been published on it (`Live`); `/healthz`
+renders that as `robots=<live>/<configured> retrying=<n>`. `Stop` +
+`AwaitPendingWrites(5s)` close connections and finish an in-flight `saveGame()` before the process exits.
 
 **Technologies:** the vendored `com.openttd` packages (`admin`, `network/admin`, `network/core`,
 `robot`, `robot/rule`, `gamescript`, `server`), admin password from `openttd.password`.
@@ -322,7 +333,7 @@ test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard wi
 
 | Service | Purpose | Integration method |
 | --- | --- | --- |
-| OpenTTD dedicated servers (5) | Game state, chat, leaderboard writes, start/stop | OpenTTD **admin** protocol over TCP (`base + 100` per scenario: 3977..4377 prod, 4977..5377 staging), password `openttd.password`, through `com.openttd` |
+| OpenTTD dedicated servers (5) | Game state, chat, leaderboard writes, start/stop | OpenTTD **admin** protocol over TCP (`base + 100` per scenario: 3977..4377 prod, 4977..5377 staging), password `openttd.password`, through `com.openttd`. `openttd.autostart=true` opens all five at process start; `openttd.watchdog.interval` re-opens a connection whose loop ended |
 | AdminCmd gamescript | Command channel inside each game | gamescript events over the admin connection; tar built by `make gamescript` |
 | SMTP | Welcome and forgotten-password mail | `mail.smtp` (host:port) or `mock` (in-memory) |
 | Bulma 1.0.4, Font Awesome 7.3.1 | CSS/icon framework | CDN links in templates (no vendored copies) |
@@ -343,13 +354,16 @@ embedded, so there is no document root to keep in sync.
 **Install:** `sudo make install` puts the binary in `/usr/local/bin/strategyboard` and the unit in
 `/etc/systemd/system/strategyboard.service`. Config at `/etc/strategyboard.conf` (0600, owned by
 `eric`, because the unit runs as `User=eric`); optional `SB_*` overrides in `/etc/strategyboard.env`.
+The deployment config carries `openttd.autostart=true`, where the five gameservers are already listening
+on 3977..4377; leaving it off restores Play's behaviour, where only a moderator's start button connects.
 
 **Runtime limits:** `Restart=always`, `TimeoutStopSec=20`, `MemoryMax=200M`, `ProtectSystem=strict`,
 `ProtectHome=read-only`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `RestrictAddressFamilies=AF_INET
 AF_INET6`, `LimitNOFILE=4096`. Measured RSS with all five scenarios connected: 18.3 MiB.
 
-**Shutdown:** SIGTERM closes the robot's admin connections, waits up to 5s for an in-flight
-`saveGame()`, then drains the HTTP server with a 10s budget — so a stop never reaches SIGKILL.
+**Shutdown:** SIGTERM ends the watchdog tick, closes the robot's admin connections, waits up to 5s for an
+in-flight `saveGame()`, then drains the HTTP server with a 10s budget — so a stop never reaches SIGKILL,
+and no connection or tick survives the process.
 
 **CI/CD:** No hosted pipeline in this repo. The gates are the ladder, run locally in a shell that
 sourced `/home/eric/www/tools/env.sh`:
@@ -408,12 +422,15 @@ process read-only over the filesystem except `/home/` reads.
 4. No runtime directory: the app reads no file of its own (`/home/eric/www/upload` is the legacy
    attachment dir and nothing opens it).
 5. Dev launch: `SB_CONFIG=conf/strategyboard.conf bin/strategyboard --port 9001`
-   (`SB_CONFIG` must be set, or `/etc/strategyboard.conf` wins when it exists).
+   (`SB_CONFIG` must be set, or `/etc/strategyboard.conf` wins when it exists). The dev config leaves
+   `openttd.autostart` off, because no gameserver runs on this box; `SB_OPENTTD_AUTOSTART=1` plus a
+   gameserver on the base port makes the process connect on its own.
 
 **Testing frameworks:** Go's `go test`. Layout: in-package unit tests (`src/auth`, `src/captcha`,
-`src/i18n`, the vendored packages), app-level suites in `test/go/suites` driven through `apptest`
-(httptest + cookie jar + byte-level markup asserts against `test/golden/`), fixtures through `dbtest`,
-live robot ladder in `test/go/integration/robot` (`SB_LADDER=1`), library live suites in
+`src/i18n`, `src/config`, the vendored packages), app-level suites in `test/go/suites` driven through
+`apptest` (httptest + cookie jar + byte-level markup asserts against `test/golden/`), fixtures through
+`dbtest`, the automatic connection in `test/go/robot` (five fake admin servers on the consecutive ports,
+no database), live robot ladder in `test/go/integration/robot` (`SB_LADDER=1`), library live suites in
 `test/go/openttd/admin` (skip without a gameserver on 3977, pass with one). `make test` runs
 `go test -p 1 ./...` plus the nested module.
 
@@ -471,7 +488,9 @@ nested module needs its own vet/test run; `src/assets/public/` must stay beside 
 | **Scenario** | An OpenTTD game the robot tracks: ids `{3,4,1,5,2}` = Artic, Desertic, HighSpeed, Steam, Toyland. Ports are `openttd.adminport.base + 100*i`. |
 | **Admin connection** | The OpenTTD admin TCP connection the robot opens per scenario. Chat typed on it is relayed to admins as console text, **not** as a `ChatEvent` — so the rules cannot be driven from a live admin connection. |
 | **AdminCmd** | The vendored gamescript that lets the robot issue commands and read game state. |
-| **Supervisor** | `src/robot`: the map of scenario id → admin connection, with `Startup`/`Restart`/`Shutdown`/`Stop` and `AwaitPendingWrites`. |
+| **Supervisor** | `src/robot`: the map of scenario id → admin connection, with `Startup`/`Restart`/`Shutdown`/`Stop`, `AwaitPendingWrites`, and the automatic half — `StartupAll`/`Watchdog`. |
+| **Autostart** | `openttd.autostart`: the process opens the five admin connections at startup instead of waiting for a moderator's start button. Off by default (Play never auto-started), on in `/etc/strategyboard.conf`. |
+| **Watchdog** | `openttd.watchdog.interval`: how often the supervisor re-opens an automatic connection whose listener loop has ended. 0 means no tick; the library's own loop still keeps a live server connected and retries a refused port every 5 s. |
 | **PlayedGame / PlayedGameScore** | One finished game and one score row per player — the leaderboard's data, written by `Service.SaveGame`. |
 | **Bit** | `models.Bit`, the `bit(1)` column type: MariaDB returns `\0`/`\x01` (a blank cell is true); compare millis or order, never the string form. |
 | **SB_<KEY>** | Environment override for a config key (dots → underscores). Must be a **full** value: `SB_DB` needs a whole `mysql://user:pass@host/name` URL. The harness's database knob is `SB_SQL_DB`, never `SB_DB`. |
