@@ -261,8 +261,9 @@ the live gates use picks up.
 `src/queries`
 
 **Description:**
-- `mail`: notifier bodies (welcome, forgotten password) written as format strings byte-for-byte;
-  `mail.smtp=mock` keeps them in memory, anything else is a real SMTP host:port.
+- `mail`: notifier bodies (welcome, forgotten password) written as format strings byte-for-byte behind one
+  `Sender`; `mail.provider` picks the transport — `mock` keeps them in memory, `resend` posts to the Resend
+  Email API, `smtp` talks to `mail.smtp`'s host:port.
 - `captcha`: generates the PNG `/captcha` answers; entries expire from a TTL cache (`src/cache`).
 - `cache`: the leaderboard cache Play had (`playerScores_<period>_<page>`).
 - `i18n`: one merged message table — Play merged framework, module and app messages; key lookup is
@@ -318,7 +319,7 @@ reads went with it, and `forum.attachments.path` is no longer a config key.
 
 **Type:** Process memory (`src/cache`, captcha entries, `mail.Mock`, robot connections)
 
-**Purpose:** Leaderboard caching, captcha answers with TTL, outbound mail when `mail.smtp=mock`, and
+**Purpose:** Leaderboard caching, captcha answers with TTL, outbound mail when `mail.provider=mock`, and
 the five admin connections plus their listener goroutines (which `/healthz` reports).
 
 ### 4.5. Test fixtures and oracle
@@ -335,7 +336,7 @@ test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard wi
 | --- | --- | --- |
 | OpenTTD dedicated servers (5) | Game state, chat, leaderboard writes, start/stop | OpenTTD **admin** protocol over TCP (`base + 100` per scenario: 3977..4377 prod, 4977..5377 staging), password `openttd.password`, through `com.openttd`. `openttd.autostart=true` opens all five at process start; `openttd.watchdog.interval` re-opens a connection whose loop ended |
 | AdminCmd gamescript | Command channel inside each game | gamescript events over the admin connection; tar built by `make gamescript` |
-| SMTP | Welcome and forgotten-password mail | `mail.smtp`: `mock` (in-memory, dev/staging/gates) or a host:port. Production is `localhost:25`, a Postfix loopback listener that relays to Brevo on 587 — the app never issues STARTTLS, and `net/smtp` refuses credentials off-loopback (`deploy/postfix.md`) |
+| Resend Email API | Welcome and forgotten-password mail | `mail.provider`: `mock` (in-memory, dev/staging/gates), `smtp` (`mail.smtp`'s host:port), or `resend` — one HTTPS POST to `api.resend.com/emails` with `mail.api.key` as a Bearer credential and an `Idempotency-Key` per request (`deploy/mail.md`) |
 | Bulma 1.0.4, Font Awesome 7.3.1 | CSS/icon framework | CDN links in templates (no vendored copies) |
 | nginx | TLS termination, proxying, body limit | `deploy/nginx.conf`; `X-Forwarded-Proto` drives the cookie `Secure` flag and gorilla/csrf's TLS rules |
 | systemd | Process supervision | `deploy/strategyboard.service` (offline in this container — `test/boot/boot-test.sh` stands in for it) |
@@ -343,11 +344,10 @@ test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard wi
 
 ## 6. Deployment & Infrastructure
 
-**Where:** An OVH VPS running Debian 12, behind `www.strategyboard.net`. Its DNS zone lives at Gandi, where
-Brevo's DKIM and DMARC records are published (`deploy/postfix.md`). Development happens on this box inside the
-distrobox container `www` (Fedora 45); privileged ports (:80/:443) cannot be bound there, so the nginx gate
-derives :8090/:8443 and binding the real ports is the host's job. OVH also blocks outbound port 25 on VPS, which
-is why outbound mail goes through the loopback relay rather than straight to a provider.
+**Where:** An OVH VPS running Debian 12, behind `www.strategyboard.net`. Its DNS zone lives at Gandi, where the
+Resend DKIM/SPF/DMARC records are published for `account.strategyboard.net`, the sending domain (`deploy/mail.md`).
+Development happens on this box inside the distrobox container `www` (Fedora 45); privileged ports (:80/:443)
+cannot be bound there, so the nginx gate derives :8090/:8443 and binding the real ports is the host's job.
 
 **Build:** `make build` → `CGO_ENABLED=0 go build -trimpath -tags netgo -ldflags="-s -w"` → a ~14 MB
 static Linux binary with no libc, no runtime and no Go toolchain needed on the host. Assets are
@@ -359,10 +359,12 @@ embedded, so there is no document root to keep in sync.
 The deployment config carries `openttd.autostart=true`, where the five gameservers are already listening
 on 3977..4377; leaving it off restores Play's behaviour, where only a moderator's start button connects.
 
-**Mail:** the two notifier mails go to `mail.smtp`, which is `mock` everywhere except production
-(`localhost:25`). Postfix binds loopback only and relays to Brevo on 587 with TLS; the credentials live in
-`/etc/postfix/sasl_passwd` (0600), not in the app config. `deploy/postfix.md` is the procedure, including why a
-direct connection to the provider cannot work (`src/mail` never issues STARTTLS).
+**Mail:** the two notifier mails go to `mail.provider` — `mock` everywhere except production, where `resend`
+posts each mail to the Resend Email API from `noreply@account.strategyboard.net`. The api key is `mail.api.key`
+in `/etc/strategyboard.conf`, the same untracked 0600 file that carries the two secrets, so no credential lives
+elsewhere and no mail service runs on the host. A send is one request with a 5s budget and no retry inside
+`src/mail`; startup refuses `mail.provider=resend` without a key. `deploy/mail.md` covers the verified sending
+domain, the quota and the failure mapping.
 
 **Runtime limits:** `Restart=always`, `TimeoutStopSec=20`, `MemoryMax=200M`, `ProtectSystem=strict`,
 `ProtectHome=read-only`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `RestrictAddressFamilies=AF_INET

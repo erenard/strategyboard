@@ -81,12 +81,22 @@ type Config struct {
 	DB         string
 	DBPoolSize int
 
-	// MailSMTP is mail.smtp: "mock" keeps messages in memory (dev/test), anything else is an
-	// SMTP host:port.
+	// MailSMTP is mail.smtp: "mock" keeps messages in memory (dev/test), anything else is an SMTP
+	// host:port. It is the transport mail.provider names when the file does not name one, so the configs
+	// that only carry Play's key keep behaving.
 	MailSMTP     string
 	MailFrom     string
 	MailFromName string
 	ReplyToName  string
+
+	// MailProvider is mail.provider: "mock" (in memory), "smtp" (mail.smtp's host:port) or "resend" (the
+	// Resend Email API). Empty means derived from MailSMTP. It is a Go-only key: Play had one transport,
+	// and its mock was selected by mail.smtp=mock.
+	MailProvider string
+
+	// MailAPIKey is mail.api.key: the Resend api key (re_...), sent as a Bearer credential. It lives in the
+	// configuration file, which is untracked and 0600, exactly like application.secret and openttd.password.
+	MailAPIKey string
 
 	// SessionName is the cookie name. Play's PLAY_SESSION cookie is not reusable here: the Go
 	// session is signed with gorilla/securecookie using Secret, and every Play session is dropped
@@ -168,6 +178,20 @@ func Load(path, frameworkID string) (Config, error) {
 	if c.DB == "" {
 		return Config{}, fmt.Errorf("config: db is required")
 	}
+	// mail.provider is derived when nothing names it, so a config that carries only Play's mail.smtp keeps
+	// its transport: mock (or nothing) stays in memory, a host stays SMTP.
+	if c.MailProvider == "" {
+		if c.MailSMTP == "" || c.MailSMTP == "mock" {
+			c.MailProvider = "mock"
+		} else {
+			c.MailProvider = "smtp"
+		}
+	}
+	// Resend without a key cannot send anything, and failing at startup is better than a mail that flashes
+	// "the email cannot be sent" on the first signup.
+	if c.MailProvider == "resend" && c.MailAPIKey == "" {
+		return Config{}, fmt.Errorf("config: mail.provider=resend needs mail.api.key")
+	}
 	return c, nil
 }
 
@@ -218,6 +242,10 @@ func (c *Config) apply(key, value string) {
 		c.MailFromName = value
 	case "mail.replyTo.name":
 		c.ReplyToName = value
+	case "mail.provider":
+		c.MailProvider = strings.ToLower(value)
+	case "mail.api.key":
+		c.MailAPIKey = value
 	case "session.name":
 		c.SessionName = value
 	case "crud.pageSize":

@@ -33,16 +33,21 @@ db.pool.maxSize=30
 
 # Mail
 # ~~~~~
-# mock keeps the registration and password notifications in memory instead of talking to SMTP.
+# mail.provider picks the transport: mock keeps the registration and password notifications in memory,
+# resend posts each mail to the Resend Email API, smtp talks to mail.smtp's host:port. Leaving it unset
+# derives it from mail.smtp, so Play's key alone still works: mock (or nothing) is the mock, a host is SMTP.
+mail.provider=mock
 mail.smtp=mock
 # mail.from=root@strategyboard.net
 # mail.from.name=Strategy Board Notifier
 # mail.replyTo.name=Do not reply
-# SB_MAIL_USER and SB_MAIL_PASSWORD carry the SMTP credentials, which Play read from
-# mail.smtp.user / mail.smtp.password.
-# Production instead sets mail.smtp=localhost:25 and mail.from=noreply@strategyboard.net, submitting to a
-# Postfix listener on loopback that relays to Brevo over TLS; the credentials live in /etc/postfix/sasl_passwd
-# and SB_MAIL_* stay unset (deploy/postfix.md).
+# SB_MAIL_USER and SB_MAIL_PASSWORD carry SMTP credentials, which Play read from
+# mail.smtp.user / mail.smtp.password. SMTP never issues STARTTLS, so they are only usable against loopback.
+# Production sets mail.provider=resend with the Resend api key in this file (untracked, 0600) and
+# mail.from=noreply@account.strategyboard.net, on the sending domain verified at Resend; SB_MAIL_API_KEY
+# overrides the key.
+# See deploy/mail.md for the verified domain, the quota and the verification ladder.
+# mail.api.key=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 # Application settings
 # ~~~~~

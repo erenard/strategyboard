@@ -136,16 +136,22 @@ func defaultConfPath() string {
 	return "conf/strategyboard.conf"
 }
 
-// mailSender picks the transport mail.smtp names: mock keeps the two notifications in memory.
+// mailSender picks the transport mail.provider names. mock keeps the two notifications in memory, smtp uses
+// the host mail.smtp names (credentials from SB_MAIL_USER / SB_MAIL_PASSWORD, loopback only), and resend is
+// production: one HTTPS POST per mail, keyed by mail.api.key.
 func mailSender(cfg config.Config) mail.Sender {
-	if cfg.MailSMTP == "" || cfg.MailSMTP == "mock" {
+	switch cfg.MailProvider {
+	case "resend":
+		return mail.Resend{APIKey: cfg.MailAPIKey}
+	case "smtp":
+		host, port := cfg.MailSMTP, 25
+		if before, after, ok := strings.Cut(cfg.MailSMTP, ":"); ok {
+			host, port = before, atoi(after, 25)
+		}
+		return mail.SMTP{Host: host, Port: port, User: os.Getenv("SB_MAIL_USER"), Password: os.Getenv("SB_MAIL_PASSWORD")}
+	default:
 		return mail.NewMock()
 	}
-	host, port := cfg.MailSMTP, 25
-	if before, after, ok := strings.Cut(cfg.MailSMTP, ":"); ok {
-		host, port = before, atoi(after, 25)
-	}
-	return mail.SMTP{Host: host, Port: port, User: os.Getenv("SB_MAIL_USER"), Password: os.Getenv("SB_MAIL_PASSWORD")}
 }
 
 func atoi(value string, fallback int) int {

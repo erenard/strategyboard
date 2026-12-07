@@ -12,8 +12,10 @@
 // and these strings reproduce that byte for byte.
 //
 // conf/application.conf sets mail.smtp=mock, so Play used LegacyMockMailSystem, which logs the message
-// and reports success without sending anything. Anything else is a real SMTP host: mail.smtp.host
-// (localhost), mail.smtp.port (25), mail.smtp.user and mail.smtp.pass.
+// and reports success without sending anything. Go has three transports behind one Sender: mock keeps the
+// messages in memory (dev, staging, every gate), smtp talks to a host:port, and resend posts to the Resend
+// Email API, which is what production uses because Resend offers no SMTP endpoint at all. mail.provider
+// picks between them (src/config), and a config that only names mail.smtp keeps Play's behaviour.
 package mail
 
 import (
@@ -36,6 +38,10 @@ type Message struct {
 	ToName      string
 	Subject     string
 	Body        string
+
+	// Tag names the mail in the provider's log: "welcome" or "password-reset". Only the Resend transport
+	// reads it; SMTP has no place for it, and Mock keeps it so a suite can assert which action sent.
+	Tag string
 }
 
 // Sender delivers a message. Send returns an error when the message cannot be delivered, which is what
@@ -82,7 +88,9 @@ func (m *Mock) Reset() {
 // ~~~~~~~~~~~~ smtp
 
 // SMTP talks to a real server with net/smtp. Play used javax.mail through commons-mail; the transport is
-// the same protocol, and only the plain text body matters here.
+// the same protocol, and only the plain text body matters here. It never issues STARTTLS, so credentials
+// are only usable against a loopback host (net/smtp's PlainAuth refuses to send them over a cleartext
+// connection to any other name) — an authenticated provider needs the resend provider instead.
 type SMTP struct {
 	Host     string
 	Port     int
@@ -170,6 +178,7 @@ func (n *Notifier) Welcome(ctx context.Context, name, email, uuid, link string) 
 		ToName:      "New users notice",
 		Subject:     "Welcome " + name,
 		Body:        fmt.Sprintf("Hey %s, \n\nPlease confirm your registration by clicking on %s\n\nThank !", name, link),
+		Tag:         "welcome",
 	})
 }
 
@@ -184,5 +193,6 @@ func (n *Notifier) SendPassword(ctx context.Context, name, email, password strin
 		ToName:      "New users notice",
 		Subject:     "Reset password " + name,
 		Body:        fmt.Sprintf("Hey %s, \n\nHere is your new password %s\n\nThank !", name, password),
+		Tag:         "password-reset",
 	})
 }

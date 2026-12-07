@@ -6,6 +6,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -99,5 +100,61 @@ func TestTestFrameworkIdLeavesAutostartOff(t *testing.T) {
 	}
 	if load(t, baseConf+"openttd.autostart=true\n%prod.openttd.autostart=false\n", "test").Autostart != true {
 		t.Errorf("a %%prod key applied to the test framework id")
+	}
+}
+
+// ~~~~~~~~~~~~ mail provider
+
+func TestMailProviderIsDerivedFromMailSMTP(t *testing.T) {
+	// Nothing named: the Play behaviour, mock in memory.
+	if got := load(t, baseConf, "dev").MailProvider; got != "mock" {
+		t.Errorf("MailProvider = %q, expected mock when no key names a transport", got)
+	}
+	// Play's own key line still selects the mock, as conf/application.conf did.
+	if got := load(t, baseConf+"mail.smtp=mock\n", "dev").MailProvider; got != "mock" {
+		t.Errorf("MailProvider = %q, expected mock for mail.smtp=mock", got)
+	}
+	// A host names the SMTP transport, so a config that predates mail.provider keeps relaying.
+	if got := load(t, baseConf+"mail.smtp=localhost:25\n", "dev").MailProvider; got != "smtp" {
+		t.Errorf("MailProvider = %q, expected smtp for a host", got)
+	}
+	// An explicit provider wins over the derivation, whatever mail.smtp says.
+	cfg := load(t, baseConf+"mail.smtp=localhost:25\nmail.provider=resend\nmail.api.key=re_test\n", "dev")
+	if cfg.MailProvider != "resend" || cfg.MailAPIKey != "re_test" {
+		t.Errorf("provider %q with key %q, expected resend / re_test", cfg.MailProvider, cfg.MailAPIKey)
+	}
+	// The value is matched case-insensitively, so a typo in caps does not silently fall back to mock.
+	if got := load(t, baseConf+"mail.provider=RESEND\nmail.api.key=re_test\n", "dev").MailProvider; got != "resend" {
+		t.Errorf("MailProvider = %q, expected the value lower-cased", got)
+	}
+}
+
+func TestMailAPIKeyComesFromTheFileOrTheEnvironment(t *testing.T) {
+	if got := load(t, baseConf+"mail.provider=resend\nmail.api.key=re_from_file\n", "dev").MailAPIKey; got != "re_from_file" {
+		t.Errorf("MailAPIKey = %q, expected the file's value", got)
+	}
+	// SB_MAIL_API_KEY maps back to mail.api.key, the same precedence every other SB_ key has.
+	t.Setenv("SB_MAIL_API_KEY", "re_from_env")
+	if got := load(t, baseConf+"mail.provider=resend\nmail.api.key=re_from_file\n", "dev").MailAPIKey; got != "re_from_env" {
+		t.Errorf("MailAPIKey = %q, expected the environment to win", got)
+	}
+}
+
+// Resend without a key cannot send anything: it fails at startup rather than flashing
+// "the email cannot be sent" on the first signup.
+func TestResendWithoutAKeyRefusesToStart(t *testing.T) {
+	_, err := Load(writeConf(t, baseConf+"mail.provider=resend\n"), "dev")
+	if err == nil {
+		t.Fatal("mail.provider=resend without mail.api.key must be refused")
+	}
+	if !strings.Contains(err.Error(), "mail.api.key") {
+		t.Errorf("the error must name the missing key: %v", err)
+	}
+	// The other providers need no key, so mock and smtp still start.
+	if _, err := Load(writeConf(t, baseConf+"mail.provider=mock\n"), "dev"); err != nil {
+		t.Errorf("mock refused: %v", err)
+	}
+	if _, err := Load(writeConf(t, baseConf+"mail.provider=smtp\nmail.smtp=localhost:25\n"), "dev"); err != nil {
+		t.Errorf("smtp refused: %v", err)
 	}
 }
