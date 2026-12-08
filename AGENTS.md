@@ -80,7 +80,13 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 - nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives
   in a non-init user namespace, so `bind(:80)` answers EACCES even as root. `make nginx-test` runs
   `test/nginx/nginx-test.sh`, which derives a copy listening on :8090/:8443 (throwaway certificate) and
-  drives 20 checks through the proxy; binding :80/:443 is the host's job.
+  drives 24 checks through the proxy; binding :80/:443 is the host's job.
+- **The CSP is nginx's, not the binary's**: the app sends no security header at all, so `deploy/nginx.conf` is
+  where `Content-Security-Policy` lives. It must list `cdn.jsdelivr.net` in `style-src` **and** `font-src`, or
+  the layout's Bulma and Font Awesome stylesheets are refused in the browser (`font-src` falls back to
+  `default-src`, and the webfonts resolve against the CSS's own URL). `style-src` and `script-src` need
+  `'unsafe-inline'` for the inline burger toggle and the `style="float: left;"` attribute. Needs `always` to
+  cover the app's 403/404 pages, and must stay at server level: nginx does not merge `add_header` across levels.
 - **`make staging` is the golden parity gate** (`test/parity/staging.sh`): Go alone against `www_staging`,
   diffed against the committed `test/golden/` — Play's responses captured 2026-11-29, now frozen. It
   starts the binary on :8081 when nothing listens there (`SB_BIN`, `SB_GO_CONF` name it — default

@@ -337,8 +337,8 @@ test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard wi
 | OpenTTD dedicated servers (5) | Game state, chat, leaderboard writes, start/stop | OpenTTD **admin** protocol over TCP (`base + 100` per scenario: 3977..4377 prod, 4977..5377 staging), password `openttd.password`, through `com.openttd`. `openttd.autostart=true` opens all five at process start; `openttd.watchdog.interval` re-opens a connection whose loop ended |
 | AdminCmd gamescript | Command channel inside each game | gamescript events over the admin connection; tar built by `make gamescript` |
 | Resend Email API | Welcome and forgotten-password mail | `mail.provider`: `mock` (in-memory, dev/staging/gates), `smtp` (`mail.smtp`'s host:port), or `resend` — one HTTPS POST to `api.resend.com/emails` with `mail.api.key` as a Bearer credential and an `Idempotency-Key` per request (`deploy/mail.md`) |
-| Bulma 1.0.4, Font Awesome 7.3.1 | CSS/icon framework | CDN links in templates (no vendored copies) |
-| nginx | TLS termination, proxying, body limit | `deploy/nginx.conf`; `X-Forwarded-Proto` drives the cookie `Secure` flag and gorilla/csrf's TLS rules |
+| Bulma 1.0.4, Font Awesome 7.3.1 | CSS/icon framework | CDN links in templates (no vendored copies), so nginx's CSP must list `cdn.jsdelivr.net` in `style-src` and `font-src` |
+| nginx | TLS termination, proxying, body limit, security headers | `deploy/nginx.conf`; `X-Forwarded-Proto` drives the cookie `Secure` flag and gorilla/csrf's TLS rules; `Content-Security-Policy` is set here, not by the binary |
 | systemd | Process supervision | `deploy/strategyboard.service` (offline in this container — `test/boot/boot-test.sh` stands in for it) |
 | `github.com/erenard/openttd-admin` | Upstream of the vendored library | re-import by `git archive` (recipe in `src/openttd/UPSTREAM.md`), never edited in-tree |
 
@@ -380,7 +380,7 @@ sourced `/home/eric/www/tools/env.sh`:
 ```
 make all        # gen + vet (both modules) + test (-p 1) + build
 make staging    # golden parity against www_staging
-make nginx-test # nginx -t + 20 proxy checks
+make nginx-test # nginx -t + 24 proxy checks
 make boot-test  # installed binary + gameserver on 4977
 make ladder     # dump restore + gameserver + robot round trip, dump restore again
 ```
@@ -415,6 +415,18 @@ a hidden input, and `apptest.Post()` scrapes it — Play had no CSRF at all.
 
 **Transport:** TLS at nginx. `X-Forwarded-Proto` decides whether session, remember-me and CSRF cookies
 carry `Secure`. Static-file serving rejects paths that walk out of the embedded tree.
+
+**Response headers:** The binary sends none of its own — `src/web` and `src/webserver` write only
+Content-Type, Location and Cache-Control — so the security headers are nginx's, in the host's server
+block recorded by `deploy/nginx.conf`. Its `Content-Security-Policy` is what decides whether the
+layout's Bulma and Font Awesome stylesheets load: `default-src 'self'` alone refuses them, and refuses
+Font Awesome's webfonts too, since `font-src` falls back to `default-src` when undeclared. `style-src`
+and `script-src` carry `'unsafe-inline'` because the burger toggle is an inline `<script>`
+(`src/views/layout.go`) and a status row carries a `style="float: left;"` attribute
+(`src/views/views.go`); images stay `'self'` — every icon is `/images/` from the embed and the captcha
+is `/captcha`. `test/nginx/nginx-test.sh` pins the header, its presence on the 404 page (`always`), and
+the jsDelivr entry in both directives. Vendoring the frameworks would drop `'unsafe-inline'` and the
+third-party host, at the cost of re-capturing the goldens that pin the two CDN `<link>` lines.
 
 **Secrets:** `application.secret` and `openttd.password` live only in the untracked config file
 (0600); `conf/strategyboard.conf.example` is the committed template. systemd sandboxing keeps the

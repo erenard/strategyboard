@@ -7,8 +7,8 @@
 # than on syntax. This derives a test copy from it: sed replaces the two listen lines with 127.0.0.1:8090
 # and 127.0.0.1:8443 ssl plus a throwaway self-signed certificate, and the proxy_pass with the staging
 # upstream. Nothing else in the server block changes, so the directives production relies on
-# (proxy_set_header, client_max_body_size, proxy_redirect) are the ones exercised. Binding :80/:443 itself
-# is the host's job.
+# (proxy_set_header, client_max_body_size, proxy_redirect, Content-Security-Policy) are the ones
+# exercised. Binding :80/:443 itself is the host's job.
 #
 #   . /home/eric/www/tools/env.sh && SB_CONF=/tmp/opencode/stg-go.conf bash test/nginx/nginx-test.sh
 #
@@ -108,6 +108,20 @@ check "users"         200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/u
 check "embedded css"  200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/public/stylesheets/app.css)" "the binary serves public/ from its embedded assets"
 check "embedded gif"  200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/images/openttd/artic_on.gif)" "the /images/ route is served by the binary too"
 check "404 page"      404 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/no/controller/here)"     "nginx must not swallow the app's 404 page"
+
+# CSP: nginx's header, not the binary's - nothing in src/ sets one, so the policy in deploy/nginx.conf
+# is the only thing that decides whether the layout's two CDN stylesheets load. style-src must allow
+# jsDelivr, and font-src too: Font Awesome's webfonts resolve against the CSS's own URL, and font-src
+# falls back to default-src when undeclared. 'always' is what makes the 404 page carry the header.
+# Both fetches are plain GETs that nginx answers, so they add no nginx error line and the count at
+# the end of the script still expects the one client_max_body_size refusal.
+curl -s -D "$SCRATCH/csp-200.txt" -o /dev/null -H "Host: $HOST" http://localhost:$HTTP_PORT/users
+curl -s -D "$SCRATCH/csp-404.txt" -o /dev/null -H "Host: $HOST" http://localhost:$HTTP_PORT/no/controller/here
+csp() { grep -m1 -i 'content-security-policy:' "$1" | tr -d '\r'; }
+check "csp sent"      1 "$(grep -c -i 'content-security-policy:' "$SCRATCH/csp-200.txt")" "a rendered page must carry the policy"
+check "csp on 404"    1 "$(grep -c -i 'content-security-policy:' "$SCRATCH/csp-404.txt")" "'always' must cover the app's 404 page too"
+check "csp style-src" 1 "$(csp "$SCRATCH/csp-200.txt" | grep -c 'style-src[^;]*cdn\.jsdelivr\.net')" "Bulma and Font Awesome's CSS come from jsDelivr"
+check "csp font-src"  1 "$(csp "$SCRATCH/csp-200.txt" | grep -c 'font-src[^;]*cdn\.jsdelivr\.net')" "and so do Font Awesome's webfonts"
 # client_max_body_size 2M: nginx refuses before the binary sees the request. Streamed, because a 3 MB
 # literal argument is too long for the shell's argument list.
 check "body over 2M"  413 "$(head -c 3000000 /dev/zero | tr '\0' 'x' | curl -s -o /dev/null -w '%{http_code}' \

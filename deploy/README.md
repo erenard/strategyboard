@@ -74,16 +74,34 @@ with 403, and the app log names the reason (`referer not supplied`, `referer inv
 token. Plain http is exempted explicitly - `auth.Manager.Middleware` marks the request with
 `csrf.PlaintextHTTPRequest` only when the scheme really is cleartext.
 
-    bash test/nginx/nginx-test.sh   # nginx -t plus 20 checks through the proxy
+    bash test/nginx/nginx-test.sh   # nginx -t plus 24 checks through the proxy
 
 nginx is installed in this container (1.30.7), but privileged ports cannot be bound here: root lives in a
 non-init user namespace, so bind() to `:80` answers EACCES even as root and `nginx -t` on the canonical file fails
 at bind(), not on syntax. `test/nginx/nginx-test.sh` derives a copy of the server block with `listen
 127.0.0.1:8090` and `listen 127.0.0.1:8443 ssl` plus a throwaway certificate, and drives that: page rendering,
 embedded assets, the app's 404 page, `client_max_body_size` (413 before the binary sees the body), the redirect
-`Location` naming the proxied host, `Secure` absent over http and present over TLS, and the four Origin/Referer
-cases. Nothing else in the block is altered, so the directives production relies on are the ones exercised.
-Binding `:80`/`:443` remains the host's job.
+`Location` naming the proxied host, `Secure` absent over http and present over TLS, the four Origin/Referer
+cases, and the CSP header. Nothing else in the block is altered, so the directives production relies on are the
+ones exercised. Binding `:80`/`:443` remains the host's job.
+
+### Content-Security-Policy
+
+The binary sets no security header of its own, so the CSP is nginx's and lives in the host's server block
+beside the certificates. `deploy/nginx.conf` records it, and the harness checks it, because a policy that
+does not name jsDelivr silently breaks the site: Bulma and Font Awesome are CDN links in the layout
+(`src/views/layout.go`), and `default-src 'self'` refuses both stylesheets and Font Awesome's webfonts as
+well — the fonts resolve against the CSS's own URL, and `font-src` falls back to `default-src` when it is
+not declared. The symptom is a browser console refusal, not a failed request: jsDelivr answers 200.
+
+    style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net   # the two stylesheets, plus style="" attributes
+    font-src  https://cdn.jsdelivr.net                          # Font Awesome's webfonts
+    script-src 'self' 'unsafe-inline'                           # the inline burger toggle
+
+Two nginx behaviours to keep in mind when editing it: `add_header` needs `always`, or the app's 403 and 404
+responses carry no policy; and directives are not merged across levels, so an `add_header` written in a
+`location` block replaces the inherited ones instead of adding to them — the CSP must stay at server level
+with the TLS-era headers. Adding an off-origin asset later means editing this policy, not only the template.
 
 ## Outbound mail
 
