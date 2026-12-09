@@ -97,5 +97,29 @@ one comment below that names this repository's paths:
 Other vendored comments still say `src/go` and `src/squirrel`: those are upstream's own paths, and they
 are left alone so the files stay byte-for-byte. The mapping is the one above.
 
+## Edits made in this repository
+
+The tree is normally vendored untouched, but the five edits below are bug fixes and instrumentation
+strategyboard needed in place. **A re-import has to reapply them**, and each one is commented at its call
+site with `DEVIATION FROM JAVA`:
+
+| File | Change | Why |
+|---|---|---|
+| `network/core/socket.go` | `IsOpen()` answers false once `Close()` ran (`closed` flag under a mutex) | Java asks the channel (`channel.isOpen()`), which answers false after `close()`; Go's `net.Conn` stays a live value after `Close()`, so a sender whose connection is gone kept writing, and the loop condition `socket.isOpen()` never ended it. |
+| `network/core/network_sender.go` | `Run` drains the queue before the thread leaves (`drainQueue`), and `quitWritten` keeps QUIT the last packet | Java's loop stops at `shutdown()` and its queue is dropped; the embedding application queues its last command — the rcon `restart` — and then closes the connection, so the command reached the gameserver only if the sender thread won the race. This is why production games never restarted. |
+| `network/admin/network_admin.go` | `Shutdown()` joins the sender (`AwaitStopped(RECONNECT_DELAY_MILLIS)`) before closing the socket, and warns when the sender is still stuck in a socket write after that join; `NetworkAdminSender.IsDone()` is the accessor it reads | The order the two threads run in is what makes the queued command land. Warning only on a stuck sender keeps a repeated `disconnect()` — which queues a QUIT nothing will ever send — out of the log. |
+| `network/admin/network_admin.go` | INFO lines for a welcome (server name, game start date, map seed) and for a reconnect | The welcome says whether a restart happened; production reads these lines from journald. |
+| `util/log.go` | every line carries an RFC3339 timestamp, and `LevelOf` parses a level name | log4j's pattern has a timestamp, and the moment a game ended or restarted is the question a log has to answer. `LevelOf` is what `log.level` (see `src/config`) feeds. |
+| `robot/rule/timer_objective.go`, `robot/rule/expose_game_info.go` | INFO lines for the deadline, the end of a game, the restart date, `$end`, and a debug line for the weekly state publication | The major game events, without burying the log in the once-a-week broadcasts. |
+
+The three tests that pin this repository's edits are new here, not upstream ports:
+
+- `network/core/network_sender_test.go` — a packet offered after `shutdown()` still reaches the wire; QUIT
+  stays the last packet; `Socket.IsOpen()` is false after `Close()`.
+- `network/admin/network_admin_shutdown_test.go` — an rcon offered immediately before `OpenttdAdmin.Shutdown()`
+  arrives at the fake server, ahead of the QUIT packet, and the sender has left when shutdown returns.
+- `util/log_test.go` — every line carries a timestamp, the threshold gates the levels, and `LevelOf` reads
+  the names `log.level` can hold.
+
 If the upstream bumps `GameVersion`, the ports here must be re-checked: the packet ids, the
 frequency mask table and `tcp_game.go` are pinned to 15.3.

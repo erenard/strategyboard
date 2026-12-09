@@ -365,12 +365,15 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 		t.Errorf("score row carries accomplishment %v, expected the company performance 500", score.Achivement)
 	}
 
-	// endGame() runs a month later. Java restarts by queuing the rcon "restart" and then closing the
-	// connection, so the observable trace of a restart through this fake server is the quit packet and a
-	// second connection: the rcon line itself sits in the sender's queue when the socket closes, the same
-	// order Java's disconnect() has. What endGame must do is close, reconnect, and remember the date the
+	// endGame() runs a month later. It queues the rcon "restart" and then closes the connection, and the
+	// sender writes the queue before the socket goes (NetworkAdmin.shutdown joins the sender first), so
+	// the observable trace of a restart through this fake server is the rcon line, then the quit packet,
+	// then a second connection. What endGame must do is send, close, reconnect, and remember the date the
 	// next PlayedGame's begin column will carry.
 	fake.Send(datePacket(DAY_1951 + 40))
+	await(t, "the rcon \"restart\" reaching the gameserver", 15*time.Second, func() bool {
+		return sentRconContains(fake, "restart")
+	})
 	await(t, "the robot reconnecting after the restart", 15*time.Second, func() bool {
 		return fake.GetConnectionCount() >= 2
 	})

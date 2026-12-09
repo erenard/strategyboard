@@ -87,6 +87,9 @@ func (t *TimerObjective) OnDateEvent(dateEvent *event.DateEvent) {
 		// The first date seen decides the deadline: nbYear game years from now.
 		t.endGameDate = now.Clone().AddYears(t.nbYear)
 		t.hasEndGameDate = true
+		timerObjectiveLog.Info("Scenario " + util.FormatInt(t.scenarioId) + ": game clock at " +
+			util.FormatDateLongUK(now) + ", ends the " + util.FormatDateLongUK(t.endGameDate) +
+			" (" + util.FormatInt(int64(t.nbYear)) + " game years)")
 	}
 	if t.isNewWeek(now) {
 		var game = t.gameOf(dateEvent.GetOpenttd())
@@ -101,12 +104,22 @@ func (t *TimerObjective) OnDateEvent(dateEvent *event.DateEvent) {
 				t.restartServerDate = now.Clone().AddMonths(1)
 				t.hasRestartServerDate = true
 				t.gameEnded = true
+				timerObjectiveLog.Info("Scenario " + util.FormatInt(t.scenarioId) + ": game over at " +
+					util.FormatDateLongUK(now) + ", " + util.FormatInt(int64(len(t.finalScores))) +
+					" company(ies) scored, restart scheduled the " +
+					util.FormatDateLongUK(t.restartServerDate))
 			}
 		}
 		if t.gameEnded {
 			if t.hasRestartServerDate && now.After(t.restartServerDate) {
+				timerObjectiveLog.Info("Scenario " + util.FormatInt(t.scenarioId) + ": restart date reached at " +
+					util.FormatDateLongUK(now) + ", ending the game")
 				t.endGame()
 			} else {
+				// Victory weeks: one broadcast per game week. Debug, so a log that
+				// is read for the restart is not buried in weeks of announcements.
+				timerObjectiveLog.Debug("Scenario " + util.FormatInt(t.scenarioId) + ": victory broadcast at " +
+					util.FormatDateLongUK(now))
 				t.broadcastVictory(game)
 			}
 		}
@@ -151,6 +164,9 @@ func (t *TimerObjective) OnChatEvent(chatEvent *event.ChatEvent) {
 			// now: the next DateEvent ends the game.
 			t.endGameDate = chatEvent.GetOpenttd().GetDate()
 			t.hasEndGameDate = true
+			timerObjectiveLog.Info("Scenario " + util.FormatInt(t.scenarioId) + ": admin \"" +
+				user.GetName() + "\" typed $end, the game now ends at " +
+				util.FormatDateLongUK(t.endGameDate))
 		}
 	}
 }

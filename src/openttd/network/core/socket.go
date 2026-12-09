@@ -8,6 +8,7 @@ package core
 import "errors"
 import "net"
 import "strconv"
+import "sync"
 import "com.openttd/network/constant"
 import "com.openttd/util"
 
@@ -24,6 +25,14 @@ type Buffer struct {
 type Socket struct {
 	channel net.Conn
 	data    *Buffer
+
+	// closed records that Close() ran. Java's isOpen() asks the channel itself
+	// (`channel.isOpen()`), and a closed channel answers false; Go's net.Conn
+	// stays a live value after Close, so the flag is what keeps a sender from
+	// writing onto a connection that is gone. closeLock guards it, because the
+	// sender thread reads IsOpen() while the listener thread calls Close().
+	closeLock sync.Mutex
+	closed    bool
 
 	// udp is set only by NewUdpListener: a bound UDP socket has no default peer,
 	// so its datagrams go out with WriteTo and come in with ReadFrom, both of
@@ -192,14 +201,23 @@ func receiveMore(channel net.Conn, data *Buffer) (*Buffer, []*Packet, error) {
 	return nil, packets, nil
 }
 
-// IsOpen is isOpen.
+// IsOpen is isOpen: false once Close() ran, the way Java's channel.isOpen() is.
 func (s *Socket) IsOpen() bool {
-	return s.channel != nil
+	s.closeLock.Lock()
+	var open = s.channel != nil && !s.closed
+	s.closeLock.Unlock()
+	return open
 }
 
 // Close is close: closing an already closed or broken channel is not an error.
+// The channel is kept so a blocked receive() returns and the framing state
+// survives a reconnect attempt's logging, but IsOpen() says false from here on.
 func (s *Socket) Close() {
-	if s.channel != nil {
-		s.channel.Close()
+	s.closeLock.Lock()
+	s.closed = true
+	var channel = s.channel
+	s.closeLock.Unlock()
+	if channel != nil {
+		channel.Close()
 	}
 }

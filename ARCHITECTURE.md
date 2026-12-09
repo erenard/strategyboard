@@ -223,7 +223,13 @@ pair (`ExternalGameService`, `ExternalUserService`) into the library's process-w
 rule is built, then registers the rules: `ExternalUsers`, `CompanyLifeCycle`,
 `CompanyPasswordRemainder`, `ServerAnnouncer`, `TimerObjective(10)`, `Administration`,
 `ExposeGameInfo`. `Service.SaveGame` writes one `PlayedGame` row plus one `PlayedGameScore` per
-player — the leaderboard's only writer. `Startup`/`Restart`/`Shutdown` answer the `/openttd` buttons;
+player, in a single transaction (`Store.SavePlayedGame`) and through the `writes` wait group — the
+leaderboard's only writer, and the reason `AwaitPendingWrites` has something to wait for. It refuses a
+game whose start date and map seed match the game already on the leaderboard, which is what a gameserver
+whose restart never landed would otherwise re-score every ten game years. `Service.EndGame` queues the
+rcon `restart`, waits for the sender's queue to drain, disconnects, reconnects and records the date the
+next game begins; it then logs whether the reconnected robot published an earlier clock.
+`Startup`/`Restart`/`Shutdown` answer the `/openttd` buttons;
 `StartupAll` opens the five connections at once (`openttd.autostart`) and `Watchdog` re-opens a scenario
 whose listener loop has ended, which is the automatic connection's second half — the library's own loop
 keeps a live server connected and retries a refused port every 5 s, so the tick only acts on a loop that
@@ -245,7 +251,12 @@ the launcher, and the test harnesses (`FakeAdminServer` etc.). Stdlib only. Its 
 unchanged, so the tree moved without import rewrites. Its 20 unit tests stay in the package dirs they
 test (`network/admin/model_test.go` **must** stay in-tree: it is `package admin` and calls unexported
 setters); its two live-server suites are relocated to `test/go/openttd/admin/`, and that relocation is
-part of every re-import (`src/openttd/UPSTREAM.md`).
+part of every re-import (`src/openttd/UPSTREAM.md`). Five edits are this repository's own, re-applied on
+every re-import and listed in `src/openttd/UPSTREAM.md`: `Socket.IsOpen()` answering false after
+`Close()`, `NetworkSender.Run` draining its queue before the thread leaves, `NetworkAdmin.Shutdown`
+joining the sender before closing the socket, timestamped logger lines, and the game-event lines in
+`TimerObjective` and `ExposeGameInfo`. Together they are the reason a queued command — the rcon
+`restart` — reaches the gameserver instead of dying in the queue.
 
 ### 3.8. Gamescript
 
@@ -370,9 +381,10 @@ domain, the quota and the failure mapping.
 `ProtectHome=read-only`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `RestrictAddressFamilies=AF_INET
 AF_INET6`, `LimitNOFILE=4096`. Measured RSS with all five scenarios connected: 18.3 MiB.
 
-**Shutdown:** SIGTERM ends the watchdog tick, closes the robot's admin connections, waits up to 5s for an
-in-flight `saveGame()`, then drains the HTTP server with a 10s budget — so a stop never reaches SIGKILL,
-and no connection or tick survives the process.
+**Shutdown:** SIGTERM ends the watchdog tick, closes the robot's admin connections — each one joins its
+sender thread first, so a command still in the queue is written before its socket closes — waits up to 5s
+for an in-flight `saveGame()`, then drains the HTTP server with a 10s budget — so a stop never reaches
+SIGKILL, and no connection or tick survives the process.
 
 **CI/CD:** No hosted pipeline in this repo. The gates are the ladder, run locally in a shell that
 sourced `/home/eric/www/tools/env.sh`:

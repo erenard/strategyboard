@@ -77,6 +77,11 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   on this box retries no refused port. `/healthz` answers `ok robots=<live>/<configured> retrying=<n> goroutines=<m>`:
   `<live>` is the gameservers that published a state (so their box is not "Server is down :("), `retrying` is
   the loops reaching for ports nothing answers.
+- `log.level` (Go-only, `SB_LOG_LEVEL`: "trace", "debug", "info", "warn", "error", "off") is the threshold
+  of the robot's logger (`com.openttd/util`), applied in `main.go` through `util.SetLevel`; an
+  unrecognised value keeps INFO and an empty key keeps the library's default. Play configured log4j in
+  `application.conf` instead of through a property, and the port's logger lines now carry a timestamp, so
+  a game that ended or restarted can be read off journald without rebuilding the binary.
 - nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives
   in a non-init user namespace, so `bind(:80)` answers EACCES even as root. `make nginx-test` runs
   `test/nginx/nginx-test.sh`, which derives a copy listening on :8090/:8443 (throwaway certificate) and
@@ -121,8 +126,10 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   (httptest, `package suites_test`), `test/go/apptest` (the harness), `test/go/dbtest` (fixture loader +
   scratch database `www_test`), `test/go/integration/robot` (the ladder, `SB_LADDER=1`),
   `test/go/openttd/admin` (the library's two live-server suites), and `test/go/robot` (the automatic
-  connection: `StartupAll`, the leak guard, the refused-port case, the watchdog's reconnect — driven by
-  five fake admin servers on 5977/6077/6177/6277/6377, no database and no gameserver).
+  connection: `StartupAll`, the leak guard, the refused-port case, the watchdog's reconnect, and the
+  endgame's rcon `restart` reaching the wire — driven by five fake admin servers on
+  5977/6077/6177/6277/6377, no database and no gameserver; the listener decodes the frames it read, so
+  the command is observable).
 - `make test` runs `go test -p 1 ./...` plus the nested `src/openttd` module:
   **-p 1 is required** — `test/go/dbtest` and `test/go/suites` share the one scratch database, whose
   tables `Reset` drops and recreates; a second package rebuilding the schema while another is mid-`Load`
@@ -133,7 +140,13 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   unexported `NetworkAdminEvent` setters. Its two live-server suites live in `test/go/openttd/admin`,
   and that directory's `main_test.go` chdirs the binary to the repo root so `openttd.ReadSecrets()`
   finds `openttd/secrets.cfg`; repeating the relocation is part of every re-import
-  (`src/openttd/UPSTREAM.md`).
+  (`src/openttd/UPSTREAM.md`). Three files are this repository's own, not upstream ports:
+  `src/openttd/network/core/network_sender_test.go` (the queue is drained before the thread leaves, QUIT
+  stays the last packet, `IsOpen()` is false after `Close()`),
+  `src/openttd/network/admin/network_admin_shutdown_test.go` (a command queued just before `Shutdown()`
+  reaches the fake server, ahead of the QUIT packet), and `src/openttd/util/log_test.go` (timestamped
+  lines, level gating, `LevelOf`). They pin the fixes listed in
+  `src/openttd/UPSTREAM.md`, which a re-import has to reapply.
 - **`dbtest.insert` needs a pointer.** GORM writes the primary key back into the row, so passing a
   struct value panics inside `reflect` (`SetInt using unaddressable value`); the helper fails with that
   message instead. Fixture dates inherit the machine's zone from the MySQL driver, so a January fixture
@@ -171,12 +184,27 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   robot's own goroutine, so SIGTERM can land between the `PlayedGame` row and its score rows;
   `Supervisor.Stop()` closes the connections, `AwaitPendingWrites(5s)` waits for the writes, and
   `Startup()` is refused afterwards. This wait is a Go-only addition (Play's JVM exit rolled the
-  transaction back).
+  transaction back), and `Service.SaveGame` is what arms it: it takes the `writes` wait group around the
+  single `Store.SavePlayedGame` transaction, which writes the game row and its score rows together and
+  logs the failure instead of returning silently.
 - **`Supervisor.Shutdown()` re-shuts the robot down until its listener loop ends** (`disconnect()`).
   Java's `run()` set the running flag on the listener thread, so a `shutdown()` that landed before that
   line left the loop reconnecting forever. Go schedules the goroutine later than `Thread.start()`, so
   start-then-stop in the same breath hits the race; a second shutdown lands after `run()` has passed its
   entry line, so the loop breaks.
+- **A queued command is written before the socket closes.** `NetworkSender.Run` drains the queue when its
+  loop ends, `NetworkAdmin.Shutdown` joins the sender before closing the socket, and `Socket.IsOpen()`
+  answers false after `Close()`. This is the invariant `Service.EndGame` depends on: it queues the rcon
+  `restart`, waits for the queue to drain (`Supervisor.AwaitCommandSent`, 2 s), then disconnects and
+  reconnects. Java dropped the queue instead, and the gameservers on production ran past their deadline
+  for years. `Service.EndGame` afterwards checks that the reconnected robot publishes an earlier clock,
+  and `Service.SaveGame` refuses to score a game whose start date and map seed match the game already on
+  the leaderboard — a server whose restart never landed would otherwise add a row per cycle.
+- **Game events are logged.** `com.openttd/util` prefixes every line with an RFC3339 timestamp, and
+  `log.level` (`SB_LOG_LEVEL`) sets the threshold; empty keeps INFO. The lines worth reading from
+  journald: `NetworkAdmin`'s welcome (server name, game start date, map seed) and reconnect, `Robot`'s
+  start/disconnect/watchdog/`restart written`, `TimerObjective`'s deadline, game over and restart date,
+  `SaveGame`'s row id, score count and game clock.
 - Static assets: `src/assets/embed.go` embeds `src/assets/public/` plus `crud.css` (Bulma/Font Awesome
   are CDN links in the templates); `/public/` and `/images/` are answered from the embed. `/captcha`
   generates its image in Go (`src/captcha`).

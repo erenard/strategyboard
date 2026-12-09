@@ -102,6 +102,11 @@ type NetworkSender struct {
 	// done is what Join waits for: Run's loop has exited, i.e. Java's
 	// !thread.isAlive().
 	done         bool
+	// quitWritten records that the QUIT packet has gone to the wire. Java's loop
+	// exits on it, so nothing offered after it is ever sent; the drain below
+	// honours the same rule, because a packet queued after the quit is not
+	// something the server should still read.
+	quitWritten  bool
 	isQuitPacket func(packet *Packet) bool
 	debugPacket  func(packet *Packet)
 }
@@ -171,7 +176,10 @@ func (s *NetworkSender) GetSocket() *Socket { return s.socket }
 // Run is run(): while the admin is running and its socket is open, take the
 // next packet, send it, log it when debug logging is on, and stop after the
 // quit packet. A Poll that times out yields null, which is how the loop
-// re-checks the socket.
+// re-checks the socket. When the loop ends - shutdown(), or the quit packet -
+// what is still queued is written before the thread leaves: an embedding
+// application queues its last command and then closes the connection, so
+// dropping the queue here loses the command (see NetworkAdmin.shutdown()).
 func Run(s *NetworkSender) {
 	for s.IsRunning() && s.socket != nil && s.socket.IsOpen() {
 		var packet = s.Queue.Poll(SEND_TIMEOUT_MILLIS)
@@ -184,13 +192,48 @@ func Run(s *NetworkSender) {
 			if s.isQuitPacket(packet) {
 				s.stateLock.Lock()
 				s.running = false
+				s.quitWritten = true
 				s.stateLock.Unlock()
 			} else {
 				time.Sleep(SEND_DELAY_MILLIS * time.Millisecond)
 			}
 		}
 	}
+	s.drainQueue()
 	s.stateLock.Lock()
 	s.done = true
 	s.stateLock.Unlock()
+}
+
+// hasWrittenQuit is the flag drainQueue consults, read under the state lock.
+func (s *NetworkSender) hasWrittenQuit() bool {
+	s.stateLock.Lock()
+	var written = s.quitWritten
+	s.stateLock.Unlock()
+	return written
+}
+
+// drainQueue writes whatever the queue still holds, on the same paced rhythm as
+// the main loop, and stops when the queue is empty or the socket is gone.
+// Poll(0) never waits: it answers the oldest packet, or nil when there is none.
+// A quit packet is still the last thing written: anything offered after it is
+// left in the queue, as Java's loop does by exiting on the quit packet.
+func (s *NetworkSender) drainQueue() {
+	if s.hasWrittenQuit() {
+		return
+	}
+	for s.socket != nil && s.socket.IsOpen() {
+		var packet = s.Queue.Poll(0)
+		if packet == nil {
+			return
+		}
+		s.socket.Send(packet)
+		if senderLog.IsDebugEnabled() {
+			s.debugPacket(packet)
+		}
+		if s.isQuitPacket(packet) {
+			return
+		}
+		time.Sleep(SEND_DELAY_MILLIS * time.Millisecond)
+	}
 }

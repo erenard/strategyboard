@@ -3,13 +3,16 @@
 // servers on the consecutive ports RobotConfiguration names (base + 100 per entry), so no gameserver and
 // no database is needed: the scripted servers answer the handshake and the date packet, which is all the
 // supervisor and ExposeGameInfo require. The rules' own round trip is the ladder's job
-// (test/go/integration/robot).
+// (test/go/integration/robot), but the endgame's restart command is checked here: the listener decodes the
+// frames the robot sends, so the rcon "restart" is observable without a gameserver.
 package robot_test
 
 import (
+	"bytes"
 	"net"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -53,6 +56,7 @@ type adminListener struct {
 	mu       sync.Mutex
 	conn     net.Conn
 	accepted int
+	sent     []byte
 }
 
 func newAdminListener(t *testing.T, port int) *adminListener {
@@ -77,17 +81,49 @@ func (h *adminListener) acceptLoop() {
 		h.conn = conn
 		h.accepted++
 		h.mu.Unlock()
-		// Drain what the robot sends (join, ping, rcon): the fake server records nothing, but a socket
-		// nobody reads would eventually stall the sender thread.
+		// Read what the robot sends (join, ping, rcon) and keep it: a socket nobody reads would
+		// eventually stall the sender thread, and the bytes are how the tests below see the commands.
 		go func(conn net.Conn) {
 			buf := make([]byte, 4096)
 			for {
-				if _, err := conn.Read(buf); err != nil {
+				n, err := conn.Read(buf)
+				if n > 0 {
+					h.mu.Lock()
+					h.sent = append(h.sent, buf[:n]...)
+					h.mu.Unlock()
+				}
+				if err != nil {
 					return
 				}
 			}
 		}(conn)
 	}
+}
+
+// rconCommands is the ADMIN_PACKET_ADMIN_RCON text this port received, oldest first. The byte stream is
+// framed the way core.Socket.Receive frames it: a uint16 little endian length that covers its own three
+// header bytes, then the command id, then a NUL terminated string.
+func (h *adminListener) rconCommands() []string {
+	h.mu.Lock()
+	data := append([]byte(nil), h.sent...)
+	h.mu.Unlock()
+
+	commands := []string{}
+	for pos := 0; pos+2 <= len(data); {
+		length := int(data[pos]) | int(data[pos+1])<<8
+		if length < 3 || pos+length > len(data) {
+			return commands // a frame still in flight: the next call sees it complete
+		}
+		if data[pos+2] == byte(constant.ADMIN_PACKET_ADMIN_RCON) {
+			payload := data[pos+3 : pos+length]
+			if end := bytes.IndexByte(payload, 0); end >= 0 {
+				payload = payload[:end]
+			}
+			commands = append(commands, string(payload))
+		}
+		pos += length
+	}
+	return commands
 }
 
 func (h *adminListener) connections() int {
@@ -374,4 +410,60 @@ func TestWatchdogReopensAStoppedScenario(t *testing.T) {
 // settle gives the dispatcher time to answer, so a negative control reads "nothing happened".
 func settle() {
 	time.Sleep(400 * time.Millisecond)
+}
+
+// TestEndGameSendsTheRestartAndReconnects is the production bug. TimerObjective's endGame() queues the
+// rcon "restart" and closes the connection in the same breath; if the sender's queue is dropped on the
+// way out, the gameserver keeps playing a game the leaderboard has already scored, and the robot ends and
+// saves it again every ten game years. So the command must reach the wire before the socket closes, and
+// the reconnect must be a new robot. The listener decodes the frames it read, which is what makes the
+// command observable without a gameserver.
+func TestEndGameSendsTheRestartAndReconnects(t *testing.T) {
+	_, servers := fiveServers(t)
+	supervisor := newSupervisor()
+	t.Cleanup(supervisor.Stop)
+
+	supervisor.StartupAll()
+	artic := servers[0]
+	scenarioID := scenarioIDs[0]
+	await(t, "the admin connection on "+strconv.Itoa(artic.port), 15*time.Second, func() bool {
+		return artic.connections() > 0
+	})
+	artic.handshake(t)
+	artic.date(t, DAY_1951)
+	await(t, "the published game state", 15*time.Second, func() bool {
+		return supervisor.Service().GetGame(scenarioID) != nil
+	})
+
+	before := artic.connections()
+	supervisor.Service().EndGame(scenarioID)
+
+	await(t, `the rcon "restart" on port `+strconv.Itoa(artic.port), 15*time.Second, func() bool {
+		return strings.Contains(strings.Join(artic.rconCommands(), "\n"), "restart")
+	})
+	await(t, "a second admin connection after the restart", 15*time.Second, func() bool {
+		return artic.connections() > before
+	})
+	if !supervisor.IsRunning(scenarioID) {
+		t.Errorf("endGame() left scenario %d disconnected", scenarioID)
+	}
+	if _, ok := supervisor.Service().StartingDate(scenarioID); !ok {
+		t.Errorf("endGame() did not record a starting date for scenario %d", scenarioID)
+	}
+
+	// The reconnect is a fresh robot with fresh rules: it publishes again once the server answers, and
+	// the state the /openttd box shows is the new game's, not the ended one's.
+	artic.handshake(t)
+	artic.date(t, DAY_1951)
+	await(t, "the reconnected robot publishing a game state", 15*time.Second, func() bool {
+		info := supervisor.Service().GetGame(scenarioID)
+		return info != nil && info.GetCurrentDate() == DAY_1951
+	})
+
+	// The four scenarios nobody ended stay where they were.
+	for i := 1; i < len(servers); i++ {
+		if got := servers[i].connections(); got != 1 {
+			t.Errorf("port %d accepted %d connections, expected the single live one", servers[i].port, got)
+		}
+	}
 }

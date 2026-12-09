@@ -19,6 +19,8 @@ import (
 
 	"gorm.io/gorm"
 
+	"com.openttd/util"
+
 	"strategyboard/src/cache"
 	"strategyboard/src/captcha"
 	"strategyboard/src/config"
@@ -44,6 +46,19 @@ func main() {
 	}
 	if *port > 0 {
 		cfg.Port = *port
+	}
+
+	// The robot's logger threshold is log.level: production reads those lines from journald next to the
+	// gameservers' own output, so diagnosing a game that did not restart has to be possible without
+	// rebuilding the binary. An unrecognised value keeps the library's INFO default rather than turning
+	// the logging off.
+	if cfg.LogLevel != "" {
+		if level, ok := util.LevelOf(cfg.LogLevel); ok {
+			util.SetLevel(level)
+			log.Printf("strategyboard: robot log level %s", strings.ToLower(cfg.LogLevel))
+		} else {
+			log.Printf("strategyboard: unrecognised log.level %q, keeping INFO", cfg.LogLevel)
+		}
 	}
 
 	g, err := db.Open(cfg)

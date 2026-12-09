@@ -96,6 +96,16 @@ openttd.autostart=false
 # by the library's own reconnect loop and a stop stays stopped. SB_OPENTTD_WATCHDOG_INTERVAL overrides it.
 openttd.watchdog.interval=30
 
+# Logging (Go only: Play configured log4j in application.conf rather than through a key)
+# ~~~~~
+# Threshold of the robot's logger: "trace", "debug", "info", "warn", "error" or "off". Empty keeps the
+# library's own INFO default, and an unrecognised value keeps INFO rather than silencing the logging.
+# Every line carries a timestamp, so the moment a game ended or restarted is readable from journald next
+# to the gameserver's own output: the welcome packet names the server, its game start date and its map
+# seed, TimerObjective reports the deadline, the end of a game and the restart date, and saveGame says
+# which PlayedGame row it wrote. SB_LOG_LEVEL overrides it.
+log.level=info
+
 # Test mode
 # ~~~~~
 # `--framework-id test` is what play auto-test used: the fixture rows of test/data.yml store the

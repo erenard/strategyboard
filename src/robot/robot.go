@@ -23,9 +23,25 @@ import (
 	"com.openttd/robot"
 	robotmodel "com.openttd/robot/model"
 	"com.openttd/robot/rule"
+	"com.openttd/util"
 
+	"strategyboard/src/models"
 	"strategyboard/src/queries"
 )
+
+// robotLog is the supervisor's own logger: the game events the production box has to be able to answer
+// from journald - who connected, when a game ended, what was written, whether the restart landed.
+var robotLog = util.GetLogger("Robot")
+
+// restartFlushTimeout bounds how long EndGame waits for the sender to write the rcon "restart" before
+// closing the connection. The sender writes one packet per SEND_DELAY_MILLIS, so two queued packets
+// land well inside it.
+const restartFlushTimeout = 2 * time.Second
+
+// restartCheckTimeout bounds how long EndGame waits for the reconnected robot to describe a different
+// game - a welcome packet with a new map seed, or a clock back at the scenario's start. Longer than this
+// is the gameserver generating a new map; the line stays a warning, not a verdict.
+const restartCheckTimeout = 5 * time.Second
 
 // RobotConfiguration is one entry of models.openttd.RobotConfiguration.
 type RobotConfiguration struct {
@@ -68,6 +84,26 @@ func ConfigurationForScenario(scenarioID int64) *RobotConfiguration {
 		}
 	}
 	return nil
+}
+
+// scenarioName is the scenario as an operator reads it in a log line: the enum name, or the bare id for
+// a scenario the configuration does not name.
+func scenarioName(scenarioID int64) string {
+	name := models.ScenarioID(scenarioID).Name()
+	if name == "" {
+		return util.FormatInt(scenarioID)
+	}
+	return name
+}
+
+// portOf is the admin port a scenario's entry maps to, for the log lines that say which gameserver an
+// action reached.
+func portOf(scenarioID int64) string {
+	configuration := ConfigurationForScenario(scenarioID)
+	if configuration == nil {
+		return "no port"
+	}
+	return util.FormatInt(int64(configuration.AdminPort))
 }
 
 // Supervisor is OpenttdAdminHandler: the map of running robots, and the three operations the controllers
@@ -125,11 +161,13 @@ func (s *Supervisor) Startup(scenarioID int64) {
 func (s *Supervisor) startupLocked(scenarioID int64) {
 	configuration := ConfigurationForScenario(scenarioID)
 	if configuration == nil {
+		robotLog.Warn("Scenario " + scenarioName(scenarioID) + ": no admin port configured")
 		return // fromScenarioId() answers null, and Java's c.adminPort would have raised NPE
 	}
 	if s.stopped {
 		// Stop() is the process leaving: reopening a connection here would be a connection nobody owns,
 		// so endGame()'s startup() call is refused while the binary shuts down.
+		robotLog.Warn("Scenario " + scenarioName(scenarioID) + ": startup refused, the process is shutting down")
 		return
 	}
 	c := core.NewConfiguration()
@@ -139,6 +177,8 @@ func (s *Supervisor) startupLocked(scenarioID int64) {
 	r := admin.NewOpenttdAdmin(c)
 	s.robots[scenarioID] = r
 	r.Startup()
+	robotLog.Info("Scenario " + scenarioName(scenarioID) + " started on port " +
+		util.FormatInt(int64(configuration.AdminPort)))
 
 	externalUsers := rule.NewExternalUsers(r)
 	lifeCycle := rule.NewCompanyLifeCycle(r, externalUsers)
@@ -205,7 +245,11 @@ func (s *Supervisor) Watchdog(interval time.Duration) {
 			case <-watchdog:
 				return
 			case <-ticker.C:
-				s.StartupAll()
+				started := s.StartupAll()
+				for _, configuration := range started {
+					robotLog.Info("Watchdog re-opened scenario " + scenarioName(configuration.ScenarioID) +
+						" on port " + util.FormatInt(int64(configuration.AdminPort)))
+				}
 			}
 		}
 	}()
@@ -244,17 +288,42 @@ func (s *Supervisor) Connections() []Connection {
 	return connections
 }
 
-// Restart is restart(scenarioId): the rcon "restart" command, when a connection is open.
+// Restart is restart(scenarioId): the rcon "restart" command, when a connection is open. The command is
+// queued, not written here: the sender thread writes it, and AwaitCommandSent is how a caller knows the
+// queue is empty - see Service.EndGame, which must not close the socket before the gameserver has read it.
 func (s *Supervisor) Restart(scenarioID int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.robots[scenarioID]
 	if r == nil {
+		robotLog.Warn("Scenario " + scenarioName(scenarioID) + ": no robot to restart")
 		return
 	}
 	send := r.GetSend()
-	if send != nil {
-		send.Rcon("restart")
+	if send == nil {
+		robotLog.Warn("Scenario " + scenarioName(scenarioID) + ": no sender on port " +
+			portOf(scenarioID) + ", restart not queued")
+		return
+	}
+	send.Rcon("restart")
+}
+
+// AwaitCommandSent waits until the scenario's sender queue is empty, so a command queued through Restart
+// has been written to the socket. false means the timeout ran out with packets still unwritten.
+func (s *Supervisor) AwaitCommandSent(scenarioID int64, timeout time.Duration) bool {
+	send := s.SenderOf(scenarioID)
+	if send == nil {
+		return false
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		if send.GetQueue().Size() == 0 {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -279,6 +348,7 @@ func (s *Supervisor) Shutdown(scenarioID int64) {
 	defer s.mu.Unlock()
 	if r := s.robots[scenarioID]; r != nil {
 		disconnect(r)
+		robotLog.Info("Scenario " + scenarioName(scenarioID) + " disconnected from port " + portOf(scenarioID))
 	}
 }
 
@@ -304,6 +374,9 @@ func (s *Supervisor) Stop() {
 	}
 	for _, r := range robots {
 		disconnect(r)
+	}
+	if len(robots) > 0 {
+		robotLog.Info("Closed " + util.FormatInt(int64(len(robots))) + " admin connections")
 	}
 }
 
@@ -336,6 +409,25 @@ func (s *Supervisor) SenderOf(scenarioID int64) *netadmin.NetworkAdminSender {
 	return r.GetSend()
 }
 
+// GameInfoOf is the game state a scenario's robot currently holds, nil before a connection has decoded
+// anything. Unlike Service.GetGame, which is refreshed once a game week by ExposeGameInfo, this is the
+// model the listener updates packet by packet: the welcome packet's server name, start date and map seed
+// arrive on it the moment a connection is made, which is what tells a restart from a server that ignored
+// the command.
+func (s *Supervisor) GameInfoOf(scenarioID int64) *netadmin.GameInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.robots[scenarioID]
+	if r == nil {
+		return nil
+	}
+	g := r.GetGame()
+	if g == nil {
+		return nil
+	}
+	return g.GetGameInfo()
+}
+
 // Service is OpenttdService: the leaderboard half and the identity half the rules call.
 //
 // Java opened a JPA transaction of its own in identifyUser(), saveGame() and endGame(), so these methods
@@ -349,9 +441,62 @@ type Service struct {
 	gameInfo  map[int64]*netadmin.GameInfo
 	startDate map[int64]time.Time
 
+	// lastStamp is the game state each scenario's last saved game was recorded from. saveGame() compares
+	// the published state against it to tell two games apart: a gameserver that restarted answers a fresh
+	// welcome packet with a new map and a clock back at the scenario's start, while a server whose restart
+	// never landed keeps the same map and keeps counting forward. Without this check the same game is
+	// scored again every ten game years, as it was in production.
+	lastStamp map[int64]gameStamp
+
 	// writes counts the saveGame() calls in flight, so Supervisor.AwaitPendingWrites can hold the
 	// process until the leaderboard rows of an ended game are all written.
 	writes sync.WaitGroup
+}
+
+// gameStamp is what distinguishes two games of one scenario: the clock the server reports, the date it
+// says the game began, and the map seed the welcome packet carried.
+type gameStamp struct {
+	currentDate int64
+	startDate   int64
+	mapSeed     int64
+}
+
+// sameGame is "the server is still playing the game that was already saved": an unchanged start date and
+// map seed, with a clock that moved forward. A restart answers a fresh welcome packet with a new map and
+// a clock back at the scenario's start, so it never matches.
+func sameGame(current gameStamp, previous gameStamp) bool {
+	return current.startDate == previous.startDate &&
+		current.mapSeed == previous.mapSeed &&
+		current.currentDate >= previous.currentDate
+}
+
+// liveStamp is the game the scenario is running right now: the listener's own model, whose welcome packet
+// carries the start date and map seed. false means nothing has been decoded yet - a reconnect between two
+// connections has an empty model, which must not be read as a new game.
+func (s *Service) liveStamp(scenarioID int64) (gameStamp, bool) {
+	var info *netadmin.GameInfo
+	if s.supervisor != nil {
+		info = s.supervisor.GameInfoOf(scenarioID)
+	}
+	if info == nil || info.GetServerName() == "" {
+		// Fall back on the state ExposeGameInfo published, which lags by a game week but describes a
+		// real game.
+		s.mu.Lock()
+		info = s.gameInfo[scenarioID]
+		s.mu.Unlock()
+	}
+	if info == nil {
+		return gameStamp{}, false
+	}
+	return stampOf(info), true
+}
+
+func stampOf(info *netadmin.GameInfo) gameStamp {
+	return gameStamp{
+		currentDate: info.GetCurrentDate(),
+		startDate:   info.GetStartDate(),
+		mapSeed:     info.GetMapSeed(),
+	}
 }
 
 func NewService(store *queries.Store) *Service {
@@ -359,6 +504,7 @@ func NewService(store *queries.Store) *Service {
 		store:     store,
 		gameInfo:  map[int64]*netadmin.GameInfo{},
 		startDate: map[int64]time.Time{},
+		lastStamp: map[int64]gameStamp{},
 	}
 }
 
@@ -366,7 +512,12 @@ func NewService(store *queries.Store) *Service {
 // company ownership on. nil when no account carries the token.
 func (s *Service) IdentifyUser(loginToken string) *robotmodel.ExternalUser {
 	user, err := s.store.UserByUUID(loginToken)
-	if err != nil || user == nil {
+	if err != nil {
+		robotLog.Warn("Scenario lookup of token " + loginToken + ": " + err.Error())
+		return nil
+	}
+	if user == nil {
+		robotLog.Debug("Login token " + loginToken + " matches no user")
 		return nil
 	}
 	group, err := s.store.UserGroupByID(user.GroupID)
@@ -377,7 +528,16 @@ func (s *Service) IdentifyUser(loginToken string) *robotmodel.ExternalUser {
 	external.SetAdmin(group != nil && bool(group.Admin))
 	external.SetId(user.ID)
 	external.SetName(user.Name)
+	robotLog.Info("Player " + user.Name + " (id " + util.FormatInt(user.ID) + ") logged in as " +
+		externalRole(external.IsAdmin()))
 	return external
+}
+
+func externalRole(admin bool) string {
+	if admin {
+		return "admin"
+	}
+	return "player"
 }
 
 // GetGame is getGame(scenarioId): the last game state the robot published. nil before the first
@@ -398,6 +558,15 @@ func (s *Service) ExposeGame(scenarioID int64, gameState *netadmin.GameInfo) {
 // SaveGame is saveGame(scenarioId, gamePlayers): one PlayedGame row, then one PlayedGameScore per
 // logged-in CEO. Java filtered the players whose ExternalUser was set (a company with no owner is
 // "Pas de CEO") and dropped a user id that no longer resolves; both filters are kept.
+//
+// DEVIATION FROM JAVA, WHICH IS ALSO A FIX: Java's JPA transaction covered the game row and its score
+// rows together, and its rollback on a failure was silent. The store has no ambient transaction, so the
+// write goes through Store.SavePlayedGame, and a failure is logged instead of swallowed - a game that
+// never reached the leaderboard is otherwise invisible in production.
+//
+// The restart check below is the same fix's other half: a gameserver whose restart never landed keeps
+// playing the game that was already saved, and re-ending it every ten game years would add a row per
+// cycle for a game nobody played.
 func (s *Service) SaveGame(scenarioID int64, gamePlayers []robotmodel.GamePlayer) {
 	type scored struct {
 		userID     int64
@@ -424,33 +593,97 @@ func (s *Service) SaveGame(scenarioID int64, gamePlayers []robotmodel.GamePlayer
 		})
 	}
 
+	s.writes.Add(1)
+	defer s.writes.Done()
+
 	s.mu.Lock()
 	begin, ok := s.startDate[scenarioID]
+	previous, hasPrevious := s.lastStamp[scenarioID]
 	s.mu.Unlock()
 	if !ok {
 		begin = time.Now()
 	}
 
-	game, err := s.store.CreatePlayedGame(scenarioID, begin, time.Now())
-	if err != nil {
-		return // Java rolled the transaction back and logged nothing else
+	name := scenarioName(scenarioID)
+	current, hasCurrent := s.liveStamp(scenarioID)
+	if !hasCurrent {
+		robotLog.Warn("Scenario " + name + ": no game state to check the restart against")
+	} else if hasPrevious && sameGame(current, previous) {
+		robotLog.Warn("Scenario " + name + ": gameserver never restarted (same map seed " +
+			util.FormatInt(current.mapSeed) + ", clock at " + gameDateText(current.currentDate) +
+			", previous game saved at " + gameDateText(previous.currentDate) +
+			"), leaderboard row not written")
+		return
 	}
+
+	scores := make([]queries.GameScore, 0, len(kept))
 	for _, row := range kept {
-		if err := s.store.CreatePlayedGameScore(game.ID, row.userID, row.accomplish, row.duration); err != nil {
-			return
-		}
+		scores = append(scores, queries.GameScore{
+			UserID:        row.userID,
+			Achievement:   row.accomplish,
+			PresenceRatio: row.duration,
+		})
 	}
+
+	game, err := s.store.SavePlayedGame(scenarioID, begin, time.Now(), scores)
+	if err != nil {
+		robotLog.Error("Scenario " + name + ": PlayedGame not written: " + err.Error())
+		return
+	}
+	if hasCurrent {
+		s.mu.Lock()
+		s.lastStamp[scenarioID] = current
+		s.mu.Unlock()
+	}
+	robotLog.Info("Scenario " + name + ": PlayedGame " + util.FormatInt(game.ID) + " saved (" +
+		begin.Format(time.RFC3339) + " -> " + game.End.Format(time.RFC3339) + "), " +
+		util.FormatInt(int64(len(scores))) + " score row(s)" + gameClockSuffix(current, hasCurrent))
+}
+
+// gameClockSuffix names the game's clock in the save line when a game state describes it.
+func gameClockSuffix(current gameStamp, hasCurrent bool) string {
+	if !hasCurrent {
+		return ""
+	}
+	return ", game clock " + gameDateText(current.currentDate)
+}
+
+// gameDateText is the ingame day counter as the /openttd box prints it, so a log line names the game
+// the same way the page does.
+func gameDateText(day int64) string {
+	c := util.DayToCalendar(day)
+	return util.FormatDateLongUK(c)
 }
 
 // EndGame is endGame(scenarioId): restart the connection, shut it down if the restart left it running,
 // start a fresh one, and record the date the new game began.
+//
+// DEVIATION FROM JAVA, WHICH IS ALSO THE FIX FOR PRODUCTION: Java queues the rcon "restart" and closes
+// the connection in the same breath, so whether the gameserver ever reads the command is a race with its
+// sender thread. Here the queue is drained first (Supervisor.AwaitCommandSent, and NetworkAdmin.shutdown
+// joins the sender before closing the socket), so the command reaches the server. The check afterwards
+// says whether the gameserver actually restarted.
 func (s *Service) EndGame(scenarioID int64) {
 	sup := s.supervisor
 	if sup == nil {
+		robotLog.Warn("Scenario " + scenarioName(scenarioID) + ": no supervisor, game not ended")
 		return
 	}
+	name := scenarioName(scenarioID)
+	ended, hasEnded := s.liveStamp(scenarioID)
+	if hasEnded {
+		robotLog.Info("Scenario " + name + ": game over at " + gameDateText(ended.currentDate) +
+			", restarting port " + portOf(scenarioID))
+	}
+
 	if sup.IsRunning(scenarioID) {
 		sup.Restart(scenarioID)
+		if sup.AwaitCommandSent(scenarioID, restartFlushTimeout) {
+			robotLog.Info("Scenario " + name + ": rcon \"restart\" written on port " + portOf(scenarioID))
+		} else {
+			robotLog.Error("Scenario " + name + ": rcon \"restart\" still queued after " +
+				restartFlushTimeout.String() + " on port " + portOf(scenarioID) + ", the gameserver will not restart")
+		}
 	}
 	if sup.IsRunning(scenarioID) {
 		sup.Shutdown(scenarioID)
@@ -459,8 +692,44 @@ func (s *Service) EndGame(scenarioID int64) {
 		sup.Startup(scenarioID)
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.startDate[scenarioID] = time.Now()
+	s.mu.Unlock()
+
+	if hasEnded {
+		next, restarted := s.awaitNewGame(scenarioID, ended)
+		if restarted {
+			robotLog.Info("Scenario " + name + ": gameserver restarted, clock back to " +
+				gameDateText(next.currentDate) + ", map seed " + util.FormatInt(next.mapSeed))
+		} else {
+			robotLog.Warn("Scenario " + name + ": still the game at " + gameDateText(ended.currentDate) +
+				" (map seed " + util.FormatInt(ended.mapSeed) + ") after " +
+				restartCheckTimeout.String() + " on port " + portOf(scenarioID) +
+				", the gameserver did not restart; saveGame() will skip its next game")
+		}
+	}
+}
+
+// awaitNewGame waits for the reconnected robot to describe a different game than `before`: a welcome
+// packet with a new map seed, or a clock back at the scenario's start. false is the verdict that the
+// gameserver ignored the restart, and the stamp it answered with is the one that line reports.
+func (s *Service) awaitNewGame(scenarioID int64, before gameStamp) (gameStamp, bool) {
+	var deadline = time.Now().Add(restartCheckTimeout)
+	var last gameStamp
+	var seen bool
+	for {
+		var current, ok = s.liveStamp(scenarioID)
+		if ok {
+			last = current
+			seen = true
+			if !sameGame(current, before) {
+				return current, true
+			}
+		}
+		if !time.Now().Before(deadline) {
+			return last, seen
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // StartingDate is the date saveGame() uses as the begin date of the next PlayedGame: the moment

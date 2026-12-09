@@ -38,6 +38,9 @@ const (
 	defaultAdminPortBase  = 3977
 	defaultAutostart      = false
 	defaultWatchdogSecs   = 30
+	// defaultLogLevel is empty: the vendored robot logger keeps its own INFO
+	// threshold unless the configuration names one.
+	defaultLogLevel       = empty
 	empty                 = ""
 )
 
@@ -76,6 +79,12 @@ type Config struct {
 	// has ended. 0 means no watchdog: the connections made at startup are kept by the library's own
 	// reconnect loop and a moderator's stop stays stopped.
 	WatchdogInterval time.Duration
+
+	// LogLevel is log.level: the threshold of the robot's logger (com.openttd/util) — "trace", "debug",
+	// "info", "warn", "error" or "off". It is a Go-only key (SB_LOG_LEVEL): Play configured log4j in
+	// application.conf instead of through a property. Empty keeps the library's own INFO default, so a
+	// config that carries only Play's keys logs as it did before.
+	LogLevel string
 
 	// DB is the connection string: Play's mysql://user:pass@host/database, or a Go DSN.
 	DB         string
@@ -162,6 +171,7 @@ func Load(path, frameworkID string) (Config, error) {
 		AdminPortBase:    defaultAdminPortBase,
 		Autostart:        defaultAutostart,
 		WatchdogInterval: defaultWatchdogSecs * time.Second,
+		LogLevel:         defaultLogLevel,
 	}
 	if frameworkID == "" {
 		c.FrameworkID = defaultFrameworkID
@@ -228,6 +238,8 @@ func (c *Config) apply(key, value string) {
 			}
 			c.WatchdogInterval = time.Duration(n) * time.Second
 		}
+	case "log.level":
+		c.LogLevel = value
 	case "db":
 		c.DB = value
 	case "db.pool.maxSize":

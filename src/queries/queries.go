@@ -359,24 +359,39 @@ func (s *Store) FirstScores(n int) ([]models.PlayedGameScore, error) {
 
 // ~~~~~~~~~~~~ leaderboard writes
 
-// CreatePlayedGame is OpenttdService.saveGame()'s new PlayedGame() with its scenario, begin and end.
-// The robot's game starting date is the begin date; a scenario that never ran one gets now().
-func (s *Store) CreatePlayedGame(scenarioID int64, begin, end time.Time) (*models.PlayedGame, error) {
-	game := models.PlayedGame{ScenarioID: scenarioID, Begin: begin, End: end}
-	if err := s.g.Create(&game).Error; err != nil {
-		return nil, err
-	}
-	return &game, nil
+// GameScore is one participant's row of the game saveGame() writes.
+type GameScore struct {
+	UserID        int64
+	Achievement   float64
+	PresenceRatio float64
 }
 
-// CreatePlayedGameScore is the per-participant row saveGame() writes. The column is the schema's own
-// typo, achivement.
-func (s *Store) CreatePlayedGameScore(gameID, userID int64, achievement, presenceRatio float64) error {
-	score := models.PlayedGameScore{
-		PlayedGameID:  gameID,
-		UserID:        userID,
-		Achivement:    achievement,
-		PresenceRatio: presenceRatio,
+// SavePlayedGame is OpenttdService.saveGame()'s transaction: the PlayedGame row and one PlayedGameScore
+// per participant, in one transaction. Play's JPA transaction rolled both back together when a write
+// failed, and the Go store has no ambient transaction, so this owns the boundary: a game row never
+// carries zero score rows. The robot's game starting date is the begin date; a scenario that never ran
+// one gets now() (see robot.Service.SaveGame). The column names are the legacy ones, achivement included.
+func (s *Store) SavePlayedGame(scenarioID int64, begin, end time.Time, scores []GameScore) (*models.PlayedGame, error) {
+	game := &models.PlayedGame{ScenarioID: scenarioID, Begin: begin, End: end}
+	err := s.g.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(game).Error; err != nil {
+			return err
+		}
+		for _, score := range scores {
+			row := models.PlayedGameScore{
+				PlayedGameID:  game.ID,
+				UserID:        score.UserID,
+				Achivement:    score.Achievement,
+				PresenceRatio: score.PresenceRatio,
+			}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return s.g.Create(&score).Error
+	return game, nil
 }

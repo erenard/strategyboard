@@ -62,6 +62,11 @@ func (s *NetworkAdminSender) Shutdown() { s.sender.Shutdown() }
 // IsRunning is the running flag the base loop tests.
 func (s *NetworkAdminSender) IsRunning() bool { return s.sender.IsRunning() }
 
+// IsDone is NetworkSender.isDone(): the sender thread has left, so its queue is
+// whatever it could not write. NetworkAdmin.shutdown() consults it to tell a
+// sender that finished draining from one stuck in a socket write.
+func (s *NetworkAdminSender) IsDone() bool { return s.sender.IsDone() }
+
 // AwaitStopped is the inherited Thread.join(timeoutMillis): wait for the sender
 // thread to stop. Java spells it join(long), next to this class's own
 // join(Configuration); the two overloads get separate names here.

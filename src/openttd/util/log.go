@@ -3,11 +3,18 @@
 // in log4j.xml; every call site passes an already concatenated message, so the
 // shim only needs levels and a name prefix. Output goes to stderr, like log4j's
 // default in the demos.
+//
+// DEVIATION FROM JAVA: every line carries a timestamp. log4j's pattern has one,
+// and production reads these lines from journald next to the gameserver's own
+// output, where the moment a game ended or restarted is the question the log
+// has to answer. The Java shim's lines had none.
 
 package util
 
 import "fmt"
 import "os"
+import "strings"
+import "time"
 
 type Level int
 
@@ -35,6 +42,28 @@ func SetLevel(level Level) {
 
 func GetThreshold() Level {
 	return threshold
+}
+
+// LevelOf is the level a configuration names: "trace", "debug", "info", "warn",
+// "error", "off", case insensitive. ok is false for anything else, so a
+// mistyped log.level keeps the threshold the process was started with instead of
+// silently turning the logging off.
+func LevelOf(name string) (level Level, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "trace":
+		return TRACE, true
+	case "debug":
+		return DEBUG, true
+	case "info":
+		return INFO, true
+	case "warn":
+		return WARN, true
+	case "error":
+		return ERROR, true
+	case "off":
+		return OFF, true
+	}
+	return INFO, false
 }
 
 type Logger struct {
@@ -86,7 +115,8 @@ func (l *Logger) Error(message string) {
 }
 
 func (l *Logger) write(level string, message string) {
-	fmt.Fprintln(output, level+" "+l.name+": "+message)
+	fmt.Fprintln(output, time.Now().Format("2006-01-02T15:04:05.000Z07:00")+
+		" "+level+" "+l.name+": "+message)
 }
 
 // SetOutput redirects the lines, which is how a test captures what the port

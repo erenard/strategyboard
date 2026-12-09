@@ -92,15 +92,32 @@ func (a *NetworkAdmin) Startup() {
 	go a.run()
 }
 
-// shutdown is shutdown: stop the client, quit and shut the sender down, close
-// the socket so a blocked receive() returns, wake the reconnect sleep, then
-// wait for the thread.
+// shutdown is shutdown: stop the client, quit and shut the sender down, wait
+// for it to write what it still has queued, close the socket so a blocked
+// receive() returns, wake the reconnect sleep, then wait for the thread.
+//
+// DEVIATION FROM JAVA, WHICH IS ALSO A FIX: Java interrupts the sender thread
+// and closes the socket in the same breath, so a command offered just before
+// shutdown() is sent only if the sender thread wins the race. The embedding
+// application queues the rcon "restart" and then closes the connection
+// (OpenttdService.endGame), so a lost queue means a gameserver that never
+// restarts. Joining the sender before closing the socket makes the last
+// command reach the server.
 func (a *NetworkAdmin) Shutdown() {
 	a.setRunning(false)
 	var send = a.GetSend()
 	if send != nil {
 		send.Quit()
 		send.Shutdown()
+	// Join the sender, then report only a sender that never finished: a queue
+	// left behind by an already torn-down connection (disconnect() asks again)
+	// is packets nobody will ever send, not a lost command.
+	send.AwaitStopped(RECONNECT_DELAY_MILLIS)
+	if !send.IsDone() {
+		adminLog.Warn("Sender stuck on port " + strconv.Itoa(a.configuration.AdminPort) +
+			" after " + strconv.Itoa(RECONNECT_DELAY_MILLIS) + "ms, " +
+			strconv.Itoa(send.GetQueue().Size()) + " packet(s) unwritten")
+	}
 	}
 	// receive() blocks this thread, so the socket has to be closed here.
 	var socket = a.getSocket()
@@ -135,6 +152,8 @@ func (a *NetworkAdmin) run() {
 		if !a.IsRunning() {
 			break
 		}
+		adminLog.Info("Reconnecting to port " + strconv.Itoa(a.configuration.AdminPort) + " in " +
+			strconv.Itoa(RECONNECT_DELAY_MILLIS/1000) + "s")
 		if !a.sleep() {
 			break
 		}
@@ -260,6 +279,14 @@ func (a *NetworkAdmin) handlePacket(packet *core.Packet) *NetworkException {
 		gameInfo.SetMapWidth(packet.ReadUint16())
 		gameInfo.SetMapHeight(packet.ReadUint16())
 		networkModel.SetGameInfo(gameInfo)
+		// INFO: the moment the robot is talking to a gameserver, and which game it
+		// thinks that server is running. This is the line that answers "did the
+		// restart happen?" - a welcome whose start date is the old game's means it
+		// did not.
+		adminLog.Info("Connected on port " + strconv.Itoa(a.configuration.AdminPort) + ": \"" +
+			gameInfo.GetServerName() + "\" (" + gameInfo.GetServerRevision() + "), game start " +
+			util.FormatDateLongUK(util.DayToCalendar(gameInfo.GetStartDate())) + ", map seed " +
+			strconv.FormatInt(gameInfo.GetMapSeed(), 10))
 	case constant.ADMIN_PACKET_SERVER_NEWGAME:
 		// Java's `break;`: nothing to do. Go's cases do not fall through, so
 		// SHUTDOWN below is unaffected by this empty body.

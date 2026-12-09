@@ -55,6 +55,11 @@ func (e *ExposeGameInfo) OnDateEvent(dateEvent *event.DateEvent) {
 			return
 		}
 		service.ExposeGame(e.scenarioId, game.GetGameInfo())
+		// Debug: the state is republished every game week, which is a line per
+		// week, not an event worth reading at INFO.
+		exposeGameInfoLog.Debug("Scenario " + util.FormatInt(e.scenarioId) + ": game state exposed at " +
+			util.FormatDateLongUK(now) + ", " + util.FormatInt(int64(len(game.GetCompanies()))) +
+			" companies")
 	}
 }
 
