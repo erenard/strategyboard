@@ -6,4 +6,5 @@ go 1.27
 // including the library's protocol suites. website/go.mod keeps `replace openttd-admin =>
 // ../openttd-admin`, so the app builds on its own without this workspace.
 use ./openttd-admin
+
 use ./website
