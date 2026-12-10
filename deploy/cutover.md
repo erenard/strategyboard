@@ -41,7 +41,9 @@ and the Go binary never opens it.
    watchdog tick reconnects Artic on its own, so pressing start again is not needed to restore the box. The
    forum urls answer the 404 page on purpose - `/forums`, `/messages/inbox` and `/attachments/1` name no
    controller this binary has - so confirming that 404 is part of the smoke, not a failure. `/healthz` answers
-   `ok robots=<live>/<configured> retrying=<n> goroutines=<m>`: with the five gameservers up and
+   `ok revision=<hash> modified=<bool> built=<commit time> robots=<live>/<configured> retrying=<n> goroutines=<m>`:
+   the revision beside the counters is the line that confirms the flip put the intended build behind nginx,
+   and `modified=true` means `make install` ran on an uncommitted tree. With the five gameservers up and
    `openttd.autostart=true` it reads `robots=5/5 retrying=0` before anybody has pressed anything; `robots=0/5
    retrying=5` means the ports are being reached but nothing answers, and `retrying=0` with `robots=0/5` means
    autostart is off.

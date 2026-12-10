@@ -100,7 +100,7 @@ Architectural boundaries worth respecting:
 
 - **HTTP in, HTML out.** Every request goes through one route table (`src/webserver`) and one
   pipeline (`src/web`); handlers return a `Result` (render, redirect, 403, 404, binary) that the
-  pipeline applies. There is no second entry point besides `/healthz`.
+  pipeline applies. There is no second entry point besides the Go-only `/healthz` probe.
 - **No DDL.** The binary never creates, alters or drops tables; `src/db` opens the legacy schema and
   hashes its column set (`SchemaFingerprint`) so an accidental migration shows up as a changed hash.
 - **The forum tables stay in the schema as orphaned data.** Nothing maps or reads `Forum`, `Category`,
@@ -159,8 +159,9 @@ resolved a request against the first matching route — that ordering is load-be
 `/admin`, the Secure actions (`/login`, `/logout`), the landing page `/` bound to
 `controllers.OpenttdIndex` and `/news` bound to `controllers.Index` (Play's home url moved, deviation
 D-5), static files (`/public`, `/images`,
-`/favicon.ico`, `/robots.txt`, `/public/stylesheets/crud.css`), the Go-only `/healthz` probe, the
-two legacy GETs that now answer 405 (`methodNotAllowed`), and the catch-all
+`/favicon.ico`, `/robots.txt`, `/public/stylesheets/crud.css`), the Go-only `/healthz` probe (its body
+names the build beside the robot counters), the two legacy GETs that now answer 405 (`methodNotAllowed`),
+and the catch-all
 `/{controller}` + `/{controller}/{action}` for every method Play's `*` routes accepted.
 
 **Technologies:** `labstack/echo/v4`, gorilla/csrf, Go stdlib `http.Server`
@@ -392,14 +393,15 @@ sourced `/home/eric/www/tools/env.sh`:
 ```
 make all        # gen + vet (both modules) + test (-p 1) + build
 make staging    # golden parity against www_staging
-make nginx-test # nginx -t + 24 proxy checks
+make nginx-test # nginx -t + 25 proxy checks
 make boot-test  # installed binary + gameserver on 4977
 make ladder     # dump restore + gameserver + robot round trip, dump restore again
 ```
 
 **Monitoring & logging:** journald through systemd (`SyslogIdentifier=strategyboard`), `/healthz`
-(`ok goroutines=<n>`) for nginx/liveness and for the goroutine-count assertions the gates make, GORM's
-slow-query logger (500 ms threshold) on stderr.
+(`ok revision=<hash> modified=<bool> built=<commit time> robots=<live>/<configured> retrying=<n>
+goroutines=<m>`) for nginx/liveness, for the goroutine-count assertions the gates make, and for naming the
+commit a deployed binary was built from, and GORM's slow-query logger (500 ms threshold) on stderr.
 
 ## 7. Security Considerations
 
@@ -424,6 +426,10 @@ because the `/admin` mount and the legacy Secure checks still name them.
 **CSRF:** gorilla/csrf on mutating requests. A TLS request needs an `Origin` or a same-origin `https`
 `Referer`; plain http is exempted explicitly (`csrf.PlaintextHTTPRequest`). Templates put the token in
 a hidden input, and `apptest.Post()` scrapes it — Play had no CSRF at all.
+
+**Public probe:** `/healthz` sits outside the Secure pipeline, so it answers anonymously and sets no
+session cookie. It reads no database; its build label publishes the commit the binary was built from
+(`vcs.revision`, plus its dirty flag and time), which is a build detail rather than a secret.
 
 **Transport:** TLS at nginx. `X-Forwarded-Proto` decides whether session, remember-me and CSRF cookies
 carry `Secure`. Static-file serving rejects paths that walk out of the embedded tree.

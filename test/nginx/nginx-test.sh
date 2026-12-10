@@ -108,6 +108,11 @@ check "users"         200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/u
 check "embedded css"  200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/public/stylesheets/app.css)" "the binary serves public/ from its embedded assets"
 check "embedded gif"  200 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/images/openttd/artic_on.gif)" "the /images/ route is served by the binary too"
 check "404 page"      404 "$(code -H "Host: $HOST" http://localhost:$HTTP_PORT/no/controller/here)"     "nginx must not swallow the app's 404 page"
+# /healthz names the build the upstream binary carries. Through the proxy the label must arrive unchanged,
+# and a hash rather than "unknown" says the binary in use was built from this repository: a binary installed
+# before the label existed answers /healthz without a revision, so this is also the check that the install
+# is current.
+check "healthz build" 1 "$(curl -sk -H "Host: $HOST" http://localhost:$HTTP_PORT/healthz | grep -c '^ok revision=[0-9a-f]\{40\}')" "the upstream binary must name its commit"
 
 # CSP: nginx's header, not the binary's - nothing in src/ sets one, so the policy in deploy/nginx.conf
 # is the only thing that decides whether the layout's two CDN stylesheets load. style-src must allow

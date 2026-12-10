@@ -54,7 +54,8 @@ that file exists, so a deployment config left in `/etc/` silently points dev at 
 Flags: `--conf <file>`, `--port <n>` (overrides `http.port`), `--framework-id test` (selects the
 `%test.*` keys). `SB_<KEY>` environment variables override any config key (dots become underscores);
 `SB_DB` must carry a whole `mysql://user:pass@host/name` URL, not just a database name. `/healthz`
-answers `ok goroutines=<n>`; SIGTERM shuts down gracefully.
+answers `ok revision=<hash> modified=<bool> built=<commit time> robots=<live>/<configured> retrying=<n>
+goroutines=<m>` (the commit Go recorded at build time); SIGTERM shuts down gracefully.
 
 Deployment: `sudo make install` puts the binary in `/usr/local/bin/strategyboard` and
 `deploy/strategyboard.service` in `/etc/systemd/system/`; then
@@ -68,7 +69,7 @@ file layout, the sandbox settings, and nginx (`deploy/nginx.conf` fronts :80/:44
     make staging    # Go alone against scratch db www_staging, diffed against committed test/golden/
     make ladder     # live integration: gameserver + robot round trip (test/integration/ladder.sh)
     make boot-test  # systemd unit behaviour without systemd (test/boot/boot-test.sh)
-    make nginx-test # deploy/nginx.conf + 20 proxy checks on derived unprivileged ports
+    make nginx-test # deploy/nginx.conf + 25 proxy checks on derived unprivileged ports
 
 `test/parity/README.md` explains what the comparator ignores and why: the goldens are Play's responses
 captured on 2026-11-29, re-baselined once by the forum removal (23 forum captures deleted, 21 replaced by

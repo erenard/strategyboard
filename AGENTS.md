@@ -55,7 +55,11 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   file exists, so a deployment config left in `/etc/` silently points the dev server at the staging
   database and staging admin ports. `/etc/strategyboard.conf` is deliberately absent on this box.
   Flags: `--conf`, `--port`, `--framework-id test` (selects the `%test.*` keys). `/healthz` answers
-  `ok goroutines=<n>`; SIGTERM shuts down gracefully.
+  `ok revision=<hash> modified=<bool> built=<commit time> robots=<live>/<configured> retrying=<n> goroutines=<m>`:
+  the build label after `ok` is the commit Go records in the binary's buildinfo at build time, so `make
+  build` names HEAD and an uncommitted tree says `modified=true`, while a binary built outside a repository
+  (and every test binary) answers `revision=unknown`. `goroutines=` stays the last field, which is what
+  boot-test.sh extracts with `${...##*goroutines=}`. SIGTERM shuts down gracefully.
 - **`SB_<KEY>` overrides must be full values.** `SB_DB` replaces the `db` key verbatim, so it must carry
   a whole `mysql://user:pass@host/name` URL; a bare database name fails at startup with `invalid DSN:
   missing the slash separating the database name`. The harness database knob is therefore `SB_SQL_DB`
@@ -74,7 +78,7 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   instead of waiting for a moderator's `/openttd/start` button; `openttd.watchdog.interval` (default 30s,
   0 = off) re-opens a connection whose listener loop ended. Play had neither. `/etc/strategyboard.conf`
   turns autostart on, where the five gameservers already listen; the dev config leaves it off, so a dev run
-  on this box retries no refused port. `/healthz` answers `ok robots=<live>/<configured> retrying=<n> goroutines=<m>`:
+  on this box retries no refused port. `/healthz` answers `ok revision=<hash> robots=<live>/<configured> retrying=<n> goroutines=<m>`:
   `<live>` is the gameservers that published a state (so their box is not "Server is down :("), `retrying` is
   the loops reaching for ports nothing answers.
 - `log.level` (Go-only, `SB_LOG_LEVEL`: "trace", "debug", "info", "warn", "error", "off") is the threshold
@@ -85,7 +89,7 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
 - nginx is installed here (1.30.7). **Privileged ports cannot be bound in this container**: root lives
   in a non-init user namespace, so `bind(:80)` answers EACCES even as root. `make nginx-test` runs
   `test/nginx/nginx-test.sh`, which derives a copy listening on :8090/:8443 (throwaway certificate) and
-  drives 24 checks through the proxy; binding :80/:443 is the host's job.
+  drives 25 checks through the proxy; binding :80/:443 is the host's job.
 - **The CSP is nginx's, not the binary's**: the app sends no security header at all, so `deploy/nginx.conf` is
   where `Content-Security-Policy` lives. It must list `cdn.jsdelivr.net` in `style-src` **and** `font-src`, or
   the layout's Bulma and Font Awesome stylesheets are refused in the browser (`font-src` falls back to
@@ -166,7 +170,10 @@ Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder 
   `/admin`, the static files, and the catch-all. Two urls break that mirroring: `/` runs
   `controllers.OpenttdIndex` (Play's home page was `Application.index()`), and the leaderboard page moved
   to `/news`, a url Play never had. `conf/messages` is likewise reference; the merged
-  message table is in `src/i18n/i18n.go` (Play merged framework, module and app messages).
+  message table is in `src/i18n/i18n.go` (Play merged framework, module and app messages). The Go-only
+  probe `/healthz` has no entry in conf/routes at all: it is a plain Echo route outside the Secure
+  pipeline, registered before the catch-all so it answers instead of the catch-all's 404 page, and its body
+  carries the build label beside the robot counters.
 - Security: role checks per route (`VIEWER`, `LOGGED`, `moderator`, `administrator`), collapsed by the
   forum removal to anonymous / logged in / `UserGroup.admin`: `VIEWER` passes for any resolved address
   (the anonymous bootstrap included), `LOGGED` needs a session user, `administrator` needs a group with

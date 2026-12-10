@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"path"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -261,13 +262,16 @@ func (s *Server) routes() {
 	})
 
 	// Go-only: systemd and nginx probe it. Play had nothing equivalent.
-	// Health probe for nginx and systemd. The goroutine count is there for the staging gate: the robot
+	// Health probe for nginx and systemd. The build label right after ok names the commit the process is
+	// running, so an operator can read which build a deployed binary carries off the same url nginx fronts,
+	// without a login or a database; it comes from the buildinfo Go embeds at build time (buildLabel), so
+	// the Makefile's -ldflags need no -X knob. The goroutine count is there for the staging gate: the robot
 	// opens one connection and a few listener goroutines per scenario, so a start/stop cycle must bring
 	// the number back to where it was (migration plan, Phase 5 step 3). robots=<live>/<configured> is what
 	// the automatic connection reports: <live> gameservers answered and published a state, so the boxes are
 	// not "Server is down :(". retrying=<n> counts the scenarios whose loop is running with nothing
-	// published - refused ports, retried every 5 s. Both sit before goroutines= so boot-test.sh's
-	// ${...##*goroutines=} extraction still reads the count.
+	// published - refused ports, retried every 5 s. All three sit before goroutines=, which stays the last
+	// field so boot-test.sh's ${...##*goroutines=} extraction still reads the count.
 	s.Echo.GET("/healthz", func(c echo.Context) error {
 		connections := s.App.Services.Robot.Connections()
 		live, retrying := 0, 0
@@ -279,8 +283,8 @@ func (s *Server) routes() {
 			}
 		}
 		return c.String(http.StatusOK,
-			fmt.Sprintf("ok robots=%d/%d retrying=%d goroutines=%d\n", live, len(connections), retrying,
-				runtime.NumGoroutine()))
+			fmt.Sprintf("ok %s robots=%d/%d retrying=%d goroutines=%d\n", buildLabel(), live, len(connections),
+				retrying, runtime.NumGoroutine()))
 	})
 
 	// Catch all: * /{controller} and * /{controller}/{action}.
@@ -288,6 +292,37 @@ func (s *Server) routes() {
 		s.Echo.Add(method, "/:controller", s.legacyHandler(false))
 		s.Echo.Add(method, "/:controller/:action", s.legacyHandler(true))
 	}
+}
+
+// ~~~~~~~~~~~~ build information
+//
+// buildLabel is the fragment /healthz carries after ok: the commit the running binary was built from, as
+// the Go linker records it in the buildinfo section it embeds - vcs.revision is the full hash of HEAD at
+// build time, vcs.modified whether the tree carried uncommitted changes, vcs.time when that commit was
+// made. The section survives the Makefile's -s -w. A binary built outside a repository carries no vcs
+// settings, and neither does a test binary, so the label reads revision=unknown rather than a blank hash.
+func buildLabel() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "revision=unknown"
+	}
+	var revision string
+	var modified bool
+	var commitTime string
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value == "true"
+		case "vcs.time":
+			commitTime = setting.Value
+		}
+	}
+	if revision == "" {
+		return "revision=unknown"
+	}
+	return fmt.Sprintf("revision=%s modified=%t built=%s", revision, modified, commitTime)
 }
 
 // ~~~~~~~~~~~~ static files

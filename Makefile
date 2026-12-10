@@ -50,9 +50,10 @@ gamescript:
 staging: build
 	bash test/parity/staging.sh
 
-# The nginx front-end: nginx -t on deploy/nginx.conf plus 20 checks driven through the proxy - pages, the
-# embedded assets, the app's 404 page, client_max_body_size, the redirect's host, the Secure flag over http
-# and TLS, and gorilla's Origin/Referer rule for TLS POSTs. Needs nginx installed; privileged ports cannot be
+# The nginx front-end: nginx -t on deploy/nginx.conf plus 25 checks driven through the proxy - pages, the
+# embedded assets, the app's 404 page, /healthz naming the upstream's build, client_max_body_size, the
+# redirect's host, the Secure flag over http and TLS, and gorilla's Origin/Referer rule for TLS POSTs.
+# Needs nginx installed; privileged ports cannot be
 # bound in this container, so the script derives a copy listening on :8090/:8443 (see its header).
 nginx-test:
 	bash test/nginx/nginx-test.sh

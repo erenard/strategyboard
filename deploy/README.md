@@ -46,8 +46,10 @@ Two settings that look right and are not:
 
 SIGTERM is handled - the robot's admin connections close first, then the HTTP server drains in-flight requests
 with a 10 s budget, so `systemctl stop` finishes long before `TimeoutStopSec` (20 s) and never reaches SIGKILL.
-`/healthz` answers `ok goroutines=<n>`, which is what the staging gate used to show that a start/stop cycle
-leaves no orphan connections.
+`/healthz` answers `ok revision=<hash> modified=<bool> built=<commit time> robots=<live>/<configured>
+retrying=<n> goroutines=<m>`: the goroutine count is what the staging gate used to show that a start/stop
+cycle leaves no orphan connections, and the build label names the commit the installed binary was built
+from.
 
     make boot-test      # process-level version of `systemctl start` + `systemctl stop`
     make nginx-test     # nginx -t plus the proxy checks, on derived unprivileged ports
@@ -74,7 +76,7 @@ with 403, and the app log names the reason (`referer not supplied`, `referer inv
 token. Plain http is exempted explicitly - `auth.Manager.Middleware` marks the request with
 `csrf.PlaintextHTTPRequest` only when the scheme really is cleartext.
 
-    bash test/nginx/nginx-test.sh   # nginx -t plus 24 checks through the proxy
+    bash test/nginx/nginx-test.sh   # nginx -t plus 25 checks through the proxy
 
 nginx is installed in this container (1.30.7), but privileged ports cannot be bound here: root lives in a
 non-init user namespace, so bind() to `:80` answers EACCES even as root and `nginx -t` on the canonical file fails
