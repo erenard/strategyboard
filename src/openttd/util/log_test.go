@@ -24,8 +24,10 @@ func capture(t *testing.T, level util.Level) string {
 	t.Cleanup(func() {
 		util.SetOutput(previous)
 		util.SetLevel(previousLevel)
-		file.Close()
-		os.Remove(file.Name())
+		// The capture is thrown away, so neither the close nor the removal has a
+		// caller to report a failure to.
+		_ = file.Close()
+		_ = os.Remove(file.Name())
 	})
 	return file.Name()
 }
@@ -94,8 +96,8 @@ func TestThresholdGatesTheLines(t *testing.T) {
 // such rather than answered as OFF, which would turn the logging off silently.
 func TestLevelOfParsesTheNames(t *testing.T) {
 	var cases = []struct {
-		name   string
-		level  util.Level
+		name     string
+		level    util.Level
 		accepted bool
 	}{
 		{"trace", util.TRACE, true},

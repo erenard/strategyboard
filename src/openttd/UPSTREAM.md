@@ -88,14 +88,17 @@ git -C /tmp/opencode/openttd-admin archive <commit> src/go src/squirrel openttd/
 go vet ./... && go test ./... && (cd src/openttd && go vet ./... && go test ./...)
 ```
 
-Vendored unit tests stay byte-for-byte with upstream; only the two live suites are relocated, plus the
-one comment below that names this repository's paths:
+Vendored unit tests stay byte-for-byte with upstream except where the suite needs moving: only the two
+live suites are relocated, plus the one comment below that names this repository's paths:
 
 - `test_utils.go`: the note about walking up from `src/openttd/admin` and `src/openttd/server`. Its
   candidate list needs no change — `openttd/` stays at the repo root, so the depth is the same.
 
 Other vendored comments still say `src/go` and `src/squirrel`: those are upstream's own paths, and they
-are left alone so the files stay byte-for-byte. The mapping is the one above.
+are left alone. The mapping is the one above.
+
+The tree is no longer byte-for-byte with upstream in one other way: `make lint` gates this module too,
+so it carries a formatting and style pass — see "Normalized by `make lint`" below.
 
 ## Edits made in this repository
 
@@ -120,6 +123,26 @@ The three tests that pin this repository's edits are new here, not upstream port
   arrives at the fake server, ahead of the QUIT packet, and the sender has left when shutdown returns.
 - `util/log_test.go` — every line carries a timestamp, the threshold gates the levels, and `LevelOf` reads
   the names `log.level` can hold.
+
+## Normalized by `make lint`
+
+`make lint` gates this module as well as the app (the Makefile runs it in `src/openttd` with
+`-c ../../.golangci.yml`, reading the repository's `.golangci.yml`). The tree therefore carries one
+style pass on top of the edits above. **A re-import has to re-run `make fmt && make lint`** rather than
+diff the tree against the clone. Nothing changes behaviour; the categories are:
+
+| Change | Where |
+|---|---|
+| An ignored error written explicitly (`_ = …`, `defer func() { _ = … }()`) rather than left unchecked | `network/core/socket.go`, `server/dedicated_server.go`, `server/fake_admin_server.go`, `server/fake_game_server.go`, `util/log.go`, and the test harnesses |
+| `for true {` → `for {`, and the unreachable `return nil` after those loops dropped | `gamescript/json.go`, `network/core/network_sender.go`, `admin/event/event_dispatcher.go` |
+| An `if`/`else if` chain on one value → a tagged switch | `robot/rule/{company_economy_objective,company_life_cycle,server_announcer,timer_objective}.go`, `network/admin/network_admin_test.go` |
+| `for id, _ := range` → `for id := range`, `s[a:len(s)]` → `s[a:]`, `strings.Index(…) != -1` → `strings.Contains`, an append loop → `append(dst, src…)`, an explicit type on a literal → inferred | `network/admin/network_model.go`, `network/core/packet_codec_test.go`, `util/format.go`, `robot/rule/timer_objective.go`, `robot/rule/robot_rule_test.go`, `test_utils.go` |
+| A zero initial value no branch ever reads dropped (`var x = 0.0` → `var x float64`) | `robot/rule/company_economy_objective.go`, `robot/rule/timer_objective.go` |
+| The UDP-port error text lowercased (`ST1005`) | `network/core/socket.go` — anything matching that sentence has to match the new text |
+| Dead code removed | `network/admin/network_event.go`'s `setClientEvent`, `setCompanyEvent` and `setGameScriptEvent` (no packet reader builds a `NetworkEvent` with those payloads — `NetworkAdmin` fills `NetworkAdminEvent`), and `robot/rule/abstract_rule.go`'s unused `ruleLog` logger, which leaves its `util` import unused too |
+
+The two live suites under `test/go/openttd/admin/` are linted by the app's own `make lint`, not by this
+module's run.
 
 If the upstream bumps `GameVersion`, the ports here must be re-checked: the packet ids, the
 frequency mask table and `tcp_game.go` are pinned to 15.3.

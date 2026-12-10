@@ -40,8 +40,8 @@ const (
 	defaultWatchdogSecs   = 30
 	// defaultLogLevel is empty: the vendored robot logger keeps its own INFO
 	// threshold unless the configuration names one.
-	defaultLogLevel       = empty
-	empty                 = ""
+	defaultLogLevel = empty
+	empty           = ""
 )
 
 // Config is everything the handlers and the robot supervisor need.

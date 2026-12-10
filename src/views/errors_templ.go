@@ -11,9 +11,7 @@ package views
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"strategyboard/src/web"
-)
+import "strategyboard/src/web"
 
 // ForbiddenBody is the paragraph of errors/403.html. Play's #{if connected} branch never runs: the page
 // is rendered by forbidden() with no render args, and "connected" is not a binding Play puts in scope,

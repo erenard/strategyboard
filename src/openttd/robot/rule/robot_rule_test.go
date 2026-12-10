@@ -80,9 +80,7 @@ func (s *FakeGameService) ExposeGame(scenarioId int64, gameState *netadmin.GameI
 
 func (s *FakeGameService) SaveGame(scenarioId int64, gamePlayers []robotmodel.GamePlayer) {
 	s.saveGameCalled = true
-	for _, player := range gamePlayers {
-		s.saved = append(s.saved, player)
-	}
+	s.saved = append(s.saved, gamePlayers...)
 }
 
 func (s *FakeGameService) EndGame(scenarioId int64) {

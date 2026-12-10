@@ -121,11 +121,11 @@ func FormatDouble(value float64) string {
 }
 
 func hasDot(value string) bool {
-	return strings.Index(value, ".") != -1
+	return strings.Contains(value, ".")
 }
 
 func hasExponent(value string) bool {
-	return strings.Index(value, "e") != -1 || strings.Index(value, "E") != -1
+	return strings.Contains(value, "e") || strings.Contains(value, "E")
 }
 
 // FormatInt is Long.toString: the plain decimal form the formatters start from.

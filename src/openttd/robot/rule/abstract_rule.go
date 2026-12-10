@@ -19,9 +19,6 @@ import "com.openttd/admin"
 import "com.openttd/admin/model"
 import netadmin "com.openttd/network/admin"
 import "com.openttd/admin/event"
-import "com.openttd/util"
-
-var ruleLog = util.GetLogger("AbstractRule")
 
 // AbstractRule is AbstractRule: the facade a rule talks to, the listener it
 // registered itself as, and the kinds it registered for.

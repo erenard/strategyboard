@@ -80,7 +80,7 @@ func NewUdpListener(host string, port int) (*Socket, int, error) {
 	var local = listener.LocalAddr()
 	var bound = local.(*net.UDPAddr)
 	if bound == nil {
-		return nil, 0, errors.New("Could not determine the bound UDP port")
+		return nil, 0, errors.New("could not determine the bound UDP port")
 	}
 	return &Socket{channel: listener, udp: listener}, bound.Port, nil
 }
@@ -218,6 +218,6 @@ func (s *Socket) Close() {
 	var channel = s.channel
 	s.closeLock.Unlock()
 	if channel != nil {
-		channel.Close()
+		_ = channel.Close()
 	}
 }

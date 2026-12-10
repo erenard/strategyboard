@@ -146,16 +146,17 @@ func (t *TimerObjective) OnChatEvent(chatEvent *event.ChatEvent) {
 		return
 	}
 	var command = strings.ToLower(strings.TrimSpace(message))
-	if command == "!goal" || command == "!g" {
+	switch command {
+	case "!goal", "!g":
 		// Rule #1.
 		t.showGoal(clientId)
-	} else if command == "!score" || command == "!cv" || command == "!cp" {
+	case "!score", "!cv", "!cp":
 		// Rule #2.
 		var game = t.gameOf(chatEvent.GetOpenttd())
 		if game != nil {
 			t.showScore(clientId, game)
 		}
-	} else if command == "$end" {
+	case "$end":
 		// Rule #3, admin only.
 		var user = t.externalUsers.GetExternalUser(clientId)
 		if user != nil && user.IsAdmin() {
@@ -210,7 +211,7 @@ func (t *TimerObjective) broadcastVictory(game *model.Game) {
 	if t.finalScores != nil {
 		var winner = true
 		for _, bean := range t.finalScores {
-			var line = ""
+			var line string
 			if bean.externalUser != nil {
 				if winner {
 					line = bean.externalUser.GetName() + " wins the game and get " +
@@ -363,10 +364,7 @@ func compareScoreBeans(bean ScoreBean, other ScoreBean) int {
 // reports in the same order stay in that order among equal scores; the port uses
 // SliceStable to keep that, then reverses the copy.
 func sortScoreBeans(beans []ScoreBean) []ScoreBean {
-	var sorted = []ScoreBean{}
-	for _, bean := range beans {
-		sorted = append(sorted, bean)
-	}
+	var sorted = append([]ScoreBean{}, beans...)
 	sort.SliceStable(sorted, func(i int, j int) bool {
 		return compareScoreBeans(sorted[i], sorted[j]) < 0
 	})

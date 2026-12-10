@@ -82,8 +82,9 @@ func NewDedicatedServer(searchPath string) (*DedicatedServer, error) {
 	go ReadConsole(server, outputRead)
 	go AwaitExit(process)
 	// The parent's copy of the write end has to go, or the reader never sees
-	// the end of the console output.
-	outputWrite.Close()
+	// the end of the console output. A failed close leaves the reader waiting,
+	// which is what the killed process ends anyway.
+	_ = outputWrite.Close()
 	return server, nil
 }
 
@@ -103,7 +104,9 @@ func ReadConsole(server *DedicatedServer, output *os.File) {
 			if text == "\n" {
 				continue
 			}
-			os.Stderr.WriteString(text)
+			// stderr is the console of the toolchain, and a write that fails there
+			// has no report to go to.
+			_, _ = os.Stderr.WriteString(text)
 		}
 		if err != nil {
 			break
@@ -116,7 +119,9 @@ func ReadConsole(server *DedicatedServer, output *os.File) {
 // os.Process.Wait may only be called once, so it happens here rather than in
 // Destroy().
 func AwaitExit(process *os.Process) {
-	process.Wait()
+	// The process state is the exit code of a helper server nobody inspects: the
+	// reaping itself is the point.
+	_, _ = process.Wait()
 }
 
 // Destroy is destroy(): stop reading the console and take the server down.
@@ -129,7 +134,9 @@ func AwaitExit(process *os.Process) {
 func (s *DedicatedServer) Destroy() {
 	s.setRunning(false)
 	if s.process != nil {
-		s.process.Kill()
+		// A process already gone is the state Destroy() wants, so an error here is
+		// not a failure of the shutdown.
+		_ = s.process.Kill()
 	}
 	var waited = 0
 	for (waited < DESTROY_TIMEOUT_MILLIS) && (!s.IsStopped()) {
@@ -175,7 +182,9 @@ func CheckAdminPort() bool {
 	if err != nil {
 		return true
 	}
-	listener.Close()
+	// The probe only asks whether the port is free: closing the listener it just
+	// bound cannot fail usefully.
+	_ = listener.Close()
 	return false
 }
 
@@ -187,7 +196,9 @@ func CanConnectAdminPort() bool {
 	if err != nil {
 		return false
 	}
-	conn.Close()
+	// The dial was only the handshake Java performs to test the port; the socket
+	// carries nothing.
+	_ = conn.Close()
 	return true
 }
 

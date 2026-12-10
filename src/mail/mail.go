@@ -111,7 +111,9 @@ func (s SMTP) Send(ctx context.Context, msg Message) error {
 	if err != nil {
 		return fmt.Errorf("mail: handshake: %w", err)
 	}
-	defer client.Close()
+	// The client is left after the message is handed over; a failed close is a
+	// broken connection, which the caller learns from the next write.
+	defer func() { _ = client.Close() }()
 
 	if s.User != "" {
 		if err := client.Auth(smtp.PlainAuth(s.User, s.User, s.Password, s.Host)); err != nil {

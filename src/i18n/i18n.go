@@ -133,7 +133,7 @@ var recursive = regexp.MustCompile(`&\{(.*?)\}`)
 // conversions ("%2$d"), Go's does not, and the validation messages all use them: Error.message() puts
 // the field name at args[0] and the check's variables after it, so "%2$d" is the first variable.
 // Go's formatter therefore rewrites the pattern into plain conversions and reorders the arguments.
-var formatSpec = regexp.MustCompile("%((\\d+)\\$)?([-#+ 0,(]+)?(\\d+)?([.]\\d+)?([bBhHsScCdoxXeEfgGaAtT])")
+var formatSpec = regexp.MustCompile(`%((\d+)\$)?([-#+ 0,(]+)?(\d+)?([.]\d+)?([bBhHsScCdoxXeEfgGaAtT])`)
 
 // Get returns the message for a key, or the key itself when there is none (Play's behaviour), with
 // &{…} references resolved like Messages.get() does.

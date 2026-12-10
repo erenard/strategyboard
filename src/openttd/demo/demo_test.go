@@ -62,12 +62,14 @@ func NewLogCapture() *LogCapture {
 	return capture
 }
 
-// Close puts the log shim back the way it was and drops the file.
+// Close puts the log shim back the way it was and drops the file. The capture is
+// being thrown away, so neither the close nor the removal has a caller to report
+// a failure to.
 func (c *LogCapture) Close() {
-	c.file.Close()
+	_ = c.file.Close()
 	util.SetOutput(c.previous)
 	util.SetLevel(c.previousThreshold)
-	os.Remove(c.path)
+	_ = os.Remove(c.path)
 }
 
 // Text is everything logged so far.

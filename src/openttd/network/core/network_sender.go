@@ -52,7 +52,7 @@ func (q *PacketQueue) Offer(packet *Packet) {
 // or the queue was closed by NetworkSender.shutdown().
 func (q *PacketQueue) Poll(timeoutMillis int) *Packet {
 	var deadline = time.Now().Add(time.Duration(timeoutMillis) * time.Millisecond)
-	for true {
+	for {
 		q.lock.Lock()
 		if len(q.items) > 0 {
 			var packet = q.items[0]
@@ -71,7 +71,6 @@ func (q *PacketQueue) Poll(timeoutMillis int) *Packet {
 		}
 		time.Sleep(POLL_INTERVAL_MILLIS * time.Millisecond)
 	}
-	return nil
 }
 
 // Size is queue.size(), which the tests use to see that nothing was queued.
@@ -101,7 +100,7 @@ type NetworkSender struct {
 	running   bool
 	// done is what Join waits for: Run's loop has exited, i.e. Java's
 	// !thread.isAlive().
-	done         bool
+	done bool
 	// quitWritten records that the QUIT packet has gone to the wire. Java's loop
 	// exits on it, so nothing offered after it is ever sent; the drain below
 	// honours the same rule, because a packet queued after the quit is not

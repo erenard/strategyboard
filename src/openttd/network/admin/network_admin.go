@@ -109,15 +109,15 @@ func (a *NetworkAdmin) Shutdown() {
 	if send != nil {
 		send.Quit()
 		send.Shutdown()
-	// Join the sender, then report only a sender that never finished: a queue
-	// left behind by an already torn-down connection (disconnect() asks again)
-	// is packets nobody will ever send, not a lost command.
-	send.AwaitStopped(RECONNECT_DELAY_MILLIS)
-	if !send.IsDone() {
-		adminLog.Warn("Sender stuck on port " + strconv.Itoa(a.configuration.AdminPort) +
-			" after " + strconv.Itoa(RECONNECT_DELAY_MILLIS) + "ms, " +
-			strconv.Itoa(send.GetQueue().Size()) + " packet(s) unwritten")
-	}
+		// Join the sender, then report only a sender that never finished: a queue
+		// left behind by an already torn-down connection (disconnect() asks again)
+		// is packets nobody will ever send, not a lost command.
+		send.AwaitStopped(RECONNECT_DELAY_MILLIS)
+		if !send.IsDone() {
+			adminLog.Warn("Sender stuck on port " + strconv.Itoa(a.configuration.AdminPort) +
+				" after " + strconv.Itoa(RECONNECT_DELAY_MILLIS) + "ms, " +
+				strconv.Itoa(send.GetQueue().Size()) + " packet(s) unwritten")
+		}
 	}
 	// receive() blocks this thread, so the socket has to be closed here.
 	var socket = a.getSocket()

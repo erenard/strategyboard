@@ -1,9 +1,7 @@
 // The pages of Application and Html5: the home page leaderboard, and the three HTML5 demos.
 package views
 
-import (
-	"strategyboard/src/web"
-)
+import "strategyboard/src/web"
 
 // HomePage is Application.index(), served at /news. #{pagination page:page ?: 1, size:10 /} hardcodes
 // 10, so with the configured app.pageSize (10) it never renders a nav — Play's behaviour, kept. The
@@ -38,13 +36,14 @@ templ Html5IndexPage(rc *web.Ctx) {
 
 templ Html5IndexBody() {
 	<div class="notification is-info">
-You need a <a href="http://en.wikipedia.org/wiki/WebGL#Implementation">recent browser</a> to visualize these pages, as well as up-to-date video drivers.<br/>
-Google Chrome shows the best performances.
-</div>
+		You need a <a href="http://en.wikipedia.org/wiki/WebGL#Implementation">recent browser</a> to visualize these pages, as well as up-to-date video drivers.
+		<br/>
+		Google Chrome shows the best performances.
+	</div>
 	<div class="media">
 		<div class="media-left">
 			<a href="/html5/life">
-				<img src="/public/html5/life.png" alt="canvas" width="133" height="100">
+				<img src="/public/html5/life.png" alt="canvas" width="133" height="100"/>
 			</a>
 		</div>
 		<div class="media-content">
@@ -55,7 +54,7 @@ Google Chrome shows the best performances.
 	<div class="media">
 		<div class="media-left">
 			<a href="/html5/mandelbrot">
-				<img src="/public/html5/mandelbrot.png" alt="webgl" width="133" height="100">
+				<img src="/public/html5/mandelbrot.png" alt="webgl" width="133" height="100"/>
 			</a>
 		</div>
 		<div class="media-content">

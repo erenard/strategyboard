@@ -7,8 +7,6 @@
 package controllers
 
 import (
-	"time"
-
 	"strategyboard/src/captcha"
 	"strategyboard/src/views"
 	"strategyboard/src/web"
@@ -63,7 +61,3 @@ func Html5Life(ctx *web.Ctx) error {
 func Html5Mandelbrot(ctx *web.Ctx) error {
 	return web.Render(views.Html5MandelbrotPage(ctx))
 }
-
-// captchaTTL is the "10mn" of Cache.set(id, code, "10mn"). The captcha package keeps its own entries
-// for that long, so the value only documents the parity.
-const captchaTTL = 10 * time.Minute

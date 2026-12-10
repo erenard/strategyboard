@@ -22,7 +22,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -45,17 +44,6 @@ func names[T named](rows []T) string {
 	for _, row := range rows {
 		out = append(out, row.String())
 	}
-	return "[" + strings.Join(out, ", ") + "]"
-}
-
-// sortedNames is names() of a query Play wrote without an order by, where the row order is whatever
-// MariaDB returns. The suites only pin the set of labels, so they are compared in sorted order.
-func sortedNames[T named](rows []T) string {
-	out := make([]string, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, row.String())
-	}
-	sort.Strings(out)
 	return "[" + strings.Join(out, ", ") + "]"
 }
 

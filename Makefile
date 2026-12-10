@@ -3,20 +3,48 @@
 # On this box the Go toolchain comes from tools/env.sh, so:
 #   . /home/eric/www/tools/env.sh && make all
 
-GO      ?= go
-TEMPL   ?= github.com/a-h/templ/cmd/templ@v0.3.1118
-ENV     ?= /home/eric/www/tools/env.sh
-BIN     ?= bin/strategyboard
-LDFLAGS := -s -w
+GO       ?= go
+TEMPL    ?= github.com/a-h/templ/cmd/templ@v0.3.1118
+# Not LINT: GNU make ships a built-in LINT (the C linter of the implicit rules), and ?= leaves a
+# built-in in place, so the package would never reach the recipe.
+LINTPKG  ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+ENV      ?= /home/eric/www/tools/env.sh
+BIN      ?= bin/strategyboard
+LDFLAGS  := -s -w
 
-.PHONY: all gen vet test build gamescript staging ladder install nginx-test boot-test clean
+.PHONY: all gen fmt lint vet test build gamescript staging ladder install nginx-test boot-test clean
 
-all: gen vet test build
+all: gen lint vet test build
 
 # templ's code generator: each *.templ becomes a *_templ.go. The generated files are committed, so
 # building the binary never needs the generator; only view edits do.
 gen:
 	$(GO) run $(TEMPL) generate
+
+# Format the tree in place: gofmt over every Go file, and templ fmt over src/views/*.templ. gofmt walks
+# directories instead of package patterns, so one sweep reaches the nested src/openttd module too. The
+# generated *_templ.go files come out of the generator gofmt-clean, so this never touches them.
+#
+# templ fmt re-indents template text and normalises attribute spacing, but the bytes it renders are the
+# bytes it rendered before: `make fmt` then `make gen` leaves test/golden/ untouched, which is what the
+# staging gate checks.
+fmt:
+	gofmt -w .
+	$(GO) run $(TEMPL) fmt .
+
+# Check the tree without changing it: gofmt's list of unformatted files, then golangci-lint's standard
+# set (errcheck, govet, ineffassign, staticcheck, unused) on both modules — the rules and why they are
+# that set are in .golangci.yml. gofmt -l is a file walk, so it covers both modules in one sweep;
+# golangci-lint is package driven, and ./... never enters the nested src/openttd module, so that one
+# runs twice with the same config file.
+#
+# LINTPKG is fetched rather than installed, the way TEMPL is: nothing lands in PATH, and the version is
+# pinned here. First run downloads it into GOPATH (tools/gopath), later ones are local.
+lint:
+	@unformatted=$$(gofmt -l .); \
+	if [ -n "$$unformatted" ]; then echo "not gofmt'd:"; echo "$$unformatted"; exit 1; fi
+	$(GO) run $(LINTPKG) run ./...
+	cd src/openttd && $(GO) run $(LINTPKG) run -c ../../.golangci.yml ./...
 
 vet:
 	$(GO) vet ./...

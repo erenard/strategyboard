@@ -52,7 +52,7 @@ func captureServer(t *testing.T) (*httptest.Server, func() *resendRequest, func(
 		last, lastHeader = &body, r.Header
 		keys = append(keys, r.Header.Get("Idempotency-Key"))
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}`))
+		_, _ = w.Write([]byte(`{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}`))
 	}))
 	t.Cleanup(server.Close)
 	return server, func() *resendRequest { return last }, func(name string) string { return lastHeader.Get(name) }, func() []string { return keys }
@@ -128,7 +128,7 @@ func TestResendSendsTheBearerCredentialAndOneIdempotencyKeyPerRequest(t *testing
 func TestResendReportsAFailedAnswer(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(`{"statusCode":400,"message":"no verified domain"}`))
+		_, _ = w.Write([]byte(`{"statusCode":400,"message":"no verified domain"}`))
 	}))
 	t.Cleanup(server.Close)
 

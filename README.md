@@ -40,8 +40,12 @@ Then, from `strategyboard/`:
     make test       # go test -p 1 ./... and the same in src/openttd; needs MariaDB running
     make gen        # regenerate *_templ.go from src/views/*.templ — only needed after view
                     # edits; the generated files are committed, so build never runs the generator
+    make fmt        # gofmt -w over every Go file (the nested src/openttd included, gofmt walks
+                    # directories) and templ fmt over src/views/*.templ
+    make lint       # gofmt -l, then golangci-lint's standard set on both modules — rules in
+                    # .golangci.yml, the linter fetched by `go run` the way gen fetches templ
     make vet        # go vet on both modules (the vendored library is nested, so ./... alone misses it)
-    make all        # gen + vet + test + build
+    make all        # gen + lint + vet + test + build
 
 # Start
 

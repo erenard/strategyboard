@@ -93,7 +93,9 @@ func namedChoices(table string) func(*gorm.DB) ([]views.CrudChoice, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
+		// The loop below consumes every row, so Close's error is the read error rows.Err()
+		// already reports; the close itself is what releases the connection.
+		defer func() { _ = rows.Close() }()
 		out := []views.CrudChoice{}
 		for rows.Next() {
 			var id int64

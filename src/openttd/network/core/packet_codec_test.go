@@ -203,8 +203,9 @@ func TestPacketFraming(t *testing.T) {
 	var first = datePacket.ToBytes()
 	var second = pongPacket.ToBytes()
 
-	// Half of the first packet only: receive() must not report it yet.
-	serverSide.Write(first[0 : len(first)/2])
+	// Half of the first packet only: receive() must not report it yet. The write is
+	// a loopback to the client, so a failure would surface as a receive error.
+	_, _ = serverSide.Write(first[0 : len(first)/2])
 	var partial, partialError = client.Receive()
 	if partialError != nil {
 		t.Errorf("receive: %s", core.Message(partialError))
@@ -218,9 +219,9 @@ func TestPacketFraming(t *testing.T) {
 	// read is not guaranteed to deliver both writes, so keep receiving until
 	// the framing has produced both packets.
 	var rest = make([]byte, 0)
-	rest = append(rest, first[len(first)/2:len(first)]...)
+	rest = append(rest, first[len(first)/2:]...)
 	rest = append(rest, second...)
-	serverSide.Write(rest)
+	_, _ = serverSide.Write(rest)
 	var packets = partial
 	var attempts = 0
 	for len(packets) < 2 && attempts < 10 {
@@ -251,6 +252,7 @@ func TestPacketFraming(t *testing.T) {
 	}
 
 	client.Close()
-	serverSide.Close()
-	listener.Close()
+	// The loopback is finished with; nothing reads a close error here.
+	_ = serverSide.Close()
+	_ = listener.Close()
 }

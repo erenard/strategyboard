@@ -75,7 +75,9 @@ func NewFakeAdminServer() (*FakeAdminServer, error) {
 	}
 	var bound, boundError = net.ResolveTCPAddr("tcp", listener.Addr().String())
 	if boundError != nil {
-		listener.Close()
+		// Nothing is listening yet and the error is the answer, so the listener
+		// the constructor is abandoning needs no report.
+		_ = listener.Close()
 		return nil, boundError
 	}
 	var server = &FakeAdminServer{listener: listener, port: bound.Port, running: true}
@@ -235,7 +237,9 @@ func (s *FakeAdminServer) AwaitClientDisconnect(timeoutSeconds int) {
 func (s *FakeAdminServer) Disconnect() {
 	s.connectionLock.Lock()
 	if s.connection != nil {
-		s.connection.Close()
+		// A connection the client already dropped is the state Disconnect() wants;
+		// Java's close() swallows the IOException the same way.
+		_ = s.connection.Close()
 		s.connection = nil
 	}
 	s.connectionLock.Unlock()
@@ -356,5 +360,7 @@ func (s *FakeAdminServer) Packets(packetType constant.PacketAdminType) []*Receiv
 func (s *FakeAdminServer) Close() {
 	s.running = false
 	s.Disconnect()
-	s.listener.Close()
+	// The blocked Accept() ends with this, and the harness has no place to report
+	// a failed close.
+	_ = s.listener.Close()
 }

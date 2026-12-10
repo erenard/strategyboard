@@ -92,7 +92,7 @@ func (s *Seed) alias(t *testing.T, table, name string) int64 {
 // each model type in turn.
 func insert(t *testing.T, g *gorm.DB, row any, alias string, into map[string]int64) int64 {
 	t.Helper()
-	if reflect.ValueOf(row).Kind() != reflect.Ptr {
+	if reflect.ValueOf(row).Kind() != reflect.Pointer {
 		t.Fatalf("dbtest: insert %s(%s): pass a pointer, GORM writes the primary key into the row", alias, reflect.TypeOf(row).Name())
 	}
 	if err := g.Create(row).Error; err != nil {

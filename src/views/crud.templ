@@ -96,7 +96,7 @@ templ crudIndexBody(p CrudIndexData) {
 						<td>
 							<a href={ row.ListHref }>@Text(row.TypeName)</a>
 						</td>
-						<td class="crudNew" >
+						<td class="crudNew">
 							@crudPageLink(row.BlankHref, Msg("crud.index.add", row.ModelName))
 						</td>
 					</tr>
@@ -140,7 +140,7 @@ templ crudSearch(p CrudListData) {
 		<input type="text" name="search" value={ p.Search }/> <input type="submit" value={ i18n.Get("crud.search") }/>
 		if p.Search != "" {
 			(
-				@crudPageLink(p.ListHref, Msg("crud.list.totalSize", p.Total))
+			@crudPageLink(p.ListHref, Msg("crud.list.totalSize", p.Total))
 			)
 		}
 	</form>
@@ -204,7 +204,7 @@ templ crudPagination(p CrudListData) {
 		<p class="crudPages">
 			if p.Page > 1 {
 				<span class="previous">
-					@crudPageLink(crudHref(p.ListHref, crudParam{"page", strconv.Itoa(p.Page-1)}, crudParam{"search", p.Search}, crudParam{"orderBy", p.OrderBy}, crudParam{"order", p.Order}), Msg("crud.pagination.previous"))
+					@crudPageLink(crudHref(p.ListHref, crudParam{"page", strconv.Itoa(p.Page - 1)}, crudParam{"search", p.Search}, crudParam{"orderBy", p.OrderBy}, crudParam{"order", p.Order}), Msg("crud.pagination.previous"))
 				</span>
 			}
 			if w.Start > 1 {
@@ -228,7 +228,7 @@ templ crudPagination(p CrudListData) {
 			}
 			if p.Page < w.NbPages {
 				<span class="next">
-					@crudPageLink(crudHref(p.ListHref, crudParam{"page", strconv.Itoa(p.Page+1)}, crudParam{"search", p.Search}, crudParam{"orderBy", p.OrderBy}, crudParam{"order", p.Order}), Msg("crud.pagination.next"))
+					@crudPageLink(crudHref(p.ListHref, crudParam{"page", strconv.Itoa(p.Page + 1)}, crudParam{"search", p.Search}, crudParam{"orderBy", p.OrderBy}, crudParam{"order", p.Order}), Msg("crud.pagination.next"))
 				</span>
 			}
 		</p>

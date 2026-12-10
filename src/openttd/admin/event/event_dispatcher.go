@@ -53,7 +53,7 @@ func (q *EventQueue) Offer(dispatched Event) {
 // wait ran out or the queue was closed by shutdown().
 func (q *EventQueue) Poll(timeoutMillis int) Event {
 	var deadline = time.Now().Add(time.Duration(timeoutMillis) * time.Millisecond)
-	for true {
+	for {
 		q.lock.Lock()
 		if len(q.items) > 0 {
 			var dispatched = q.items[0]
@@ -72,7 +72,6 @@ func (q *EventQueue) Poll(timeoutMillis int) Event {
 		}
 		time.Sleep(DISPATCH_POLL_INTERVAL_MILLIS * time.Millisecond)
 	}
-	return nil
 }
 
 // Clear is queue.clear(): startup() and shutdown() both drop what is queued, so

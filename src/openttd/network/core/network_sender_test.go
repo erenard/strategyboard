@@ -70,7 +70,8 @@ func newLoopback(t *testing.T) *loopback {
 
 	var socket, dialError = core.NewTcpSocket("localhost", port)
 	if dialError != nil {
-		listener.Close()
+		// The listener the helper is abandoning: t.Fatalf is the report.
+		_ = listener.Close()
 		t.Fatalf("cannot connect: %s", dialError)
 	}
 	return &loopback{socket: socket, listener: listener, collected: collected}
@@ -104,7 +105,7 @@ func AwaitStoppedAndClose(t *testing.T, sender *core.NetworkSender, l *loopback)
 // caller after the sender has left.
 func TestQueuedPacketIsWrittenAfterShutdown(t *testing.T) {
 	var l = newLoopback(t)
-	defer l.listener.Close()
+	defer func() { _ = l.listener.Close() }()
 
 	var sender = core.NewNetworkSender(l.socket, isQuit, func(packet *core.Packet) {})
 	sender.Startup()
@@ -130,7 +131,7 @@ func TestQueuedPacketIsWrittenAfterShutdown(t *testing.T) {
 // that wrote it drains nothing further, and a drain that reaches it stops there.
 func TestQuitIsTheLastPacket(t *testing.T) {
 	var l = newLoopback(t)
-	defer l.listener.Close()
+	defer func() { _ = l.listener.Close() }()
 
 	var sender = core.NewNetworkSender(l.socket, isQuit, func(packet *core.Packet) {})
 	sender.Startup()
@@ -158,7 +159,7 @@ func TestQuitIsTheLastPacket(t *testing.T) {
 // net.Conn is a live value after Close, so the flag in Socket is what keeps parity.
 func TestSocketIsNotOpenAfterClose(t *testing.T) {
 	var l = newLoopback(t)
-	defer l.listener.Close()
+	defer func() { _ = l.listener.Close() }()
 
 	if !l.socket.IsOpen() {
 		t.Errorf("a connected socket reports itself closed")

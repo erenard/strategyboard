@@ -69,7 +69,7 @@ func (p *Properties) GetProperty(key string) string {
 // src/openttd/server as well as from the repo root itself. The two live-server
 // suites chdir to the repo root (test/go/openttd/admin/main_test.go).
 func ReadSecrets() (*Properties, error) {
-	var candidates []string = []string{
+	var candidates = []string{
 		"openttd/secrets.cfg",
 		"../openttd/secrets.cfg",
 		"../../openttd/secrets.cfg",
@@ -129,5 +129,5 @@ func splitProperty(line string) (string, string) {
 	for (index < len(line)) && (line[index] == byte(' ') || line[index] == byte('\t')) {
 		index++
 	}
-	return key, strings.TrimSpace(line[index:len(line)])
+	return key, strings.TrimSpace(line[index:])
 }

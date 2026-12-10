@@ -11,9 +11,7 @@ package views
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"strategyboard/src/web"
-)
+import "strategyboard/src/web"
 
 // HomePage is Application.index(), served at /news. #{pagination page:page ?: 1, size:10 /} hardcodes
 // 10, so with the configured app.pageSize (10) it never renders a nav — Play's behaviour, kept. The

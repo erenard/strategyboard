@@ -56,7 +56,7 @@ func (m *NetworkModel) RetreiveCompany(companyId int) *Company {
 // RetreiveCompanies is retreiveCompanies: the values, sorted by id.
 func (m *NetworkModel) RetreiveCompanies() []*Company {
 	var list []int
-	for id, _ := range m.companies {
+	for id := range m.companies {
 		list = append(list, id)
 	}
 	sortInts(list)
@@ -89,7 +89,7 @@ func (m *NetworkModel) RetreiveClient(clientId int) *Client {
 // RetreiveClients is retreiveClients: the values, sorted by id.
 func (m *NetworkModel) RetreiveClients() []*Client {
 	var list []int
-	for id, _ := range m.clients {
+	for id := range m.clients {
 		list = append(list, id)
 	}
 	sortInts(list)

@@ -48,8 +48,24 @@ code evolves.
 ## Commands
 
 Always from `strategyboard/` in a shell that sourced `tools/env.sh`. The ladder is
-`make all` (gen vet test build) → `make staging` → `make nginx-test` → `make boot-test` → `make ladder`.
+`make all` (gen lint vet test build) → `make staging` → `make nginx-test` → `make boot-test` → `make ladder`.
 
+- **`make lint` checks the tree, `make fmt` fixes it.** `lint` is `gofmt -l` plus golangci-lint's
+  standard set (errcheck, govet, ineffassign, staticcheck, unused) on both modules; the rules and why
+  the set stays narrow are in `.golangci.yml`, which needs its `!.golangci.yml` exception in `.gitignore`
+  (the repo ignores every dotfile). `fmt` is `gofmt -w` over every Go file and `templ fmt` over
+  `src/views/*.templ`. Two things to keep in mind:
+  - gofmt and `templ fmt` walk directories, so one run covers the nested `src/openttd` module, but
+    golangci-lint is package driven and needs the second run there, with `-c ../../.golangci.yml` so
+    the two ladders cannot drift.
+  - The linter is fetched with `go run $(LINTPKG)` (pinned in the Makefile, cached under
+    `tools/gopath`), never installed — same pattern as `TEMPL`. The variable is `LINTPKG`, not `LINT`:
+    GNU make defines a built-in `LINT` for the C implicit rules, and `?=` leaves a built-in in place.
+  - An ignored error is written as `_ = …` or `defer func() { _ = … }()`, not `//nolint`: errcheck
+    accepts the blank assignment, and the comment says why the failure is not actionable.
+  - `templ fmt` re-indents template text and normalises attribute spacing, but what it renders is what
+    it rendered before: `make fmt && make gen` leaves `test/golden/` byte-identical (checked by
+    `make staging`).
 - Dev launch: `SB_CONFIG=conf/strategyboard.conf bin/strategyboard --port 9001`.
   **`SB_CONFIG` must be set**: without it `defaultConfPath()` uses `/etc/strategyboard.conf` when that
   file exists, so a deployment config left in `/etc/` silently points the dev server at the staging

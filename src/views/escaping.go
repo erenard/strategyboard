@@ -43,12 +43,6 @@ func escape(s string) string {
 	return out.String()
 }
 
-// nl2br is JavaExtensions.nl2br(Object): escape first, then turn every newline into <br/>. The
-// templates call it on post and message bodies and mark the result raw.
-func nl2br(s string) templ.Component {
-	return templ.Raw(strings.ReplaceAll(escape(s), "\n", "<br/>"))
-}
-
 // entities maps a rune to its HTML 4.0 entity reference.
 var entities = map[rune]string{
 	34:   "&quot;",

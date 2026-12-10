@@ -69,10 +69,11 @@ func TestHandshakeSendsProtocolThenWelcome(t *testing.T) {
 	if connError != nil {
 		t.Fatalf("connect: %s", core.Message(connError))
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
-	// The client announces itself, then the harness answers.
-	conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_JOIN).WriteString("Strategyboard").ToBytes())
+	// The client announces itself, then the harness answers. A write that fails
+	// is reported by the packet read below.
+	_, _ = conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_JOIN).WriteString("Strategyboard").ToBytes())
 	fake.Handshake()
 
 	var protocol, protocolError = readPacket(conn)
@@ -147,9 +148,9 @@ func TestAnswersPing(t *testing.T) {
 	if connError != nil {
 		t.Fatalf("connect: %s", core.Message(connError))
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
-	conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_PING).WriteUint32(uint32(42)).ToBytes())
+	_, _ = conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_PING).WriteUint32(uint32(42)).ToBytes())
 
 	var pong, pongError = readPacket(conn)
 	if pongError != nil {
@@ -179,9 +180,9 @@ func TestRecordsClientPackets(t *testing.T) {
 	if connError != nil {
 		t.Fatalf("connect: %s", core.Message(connError))
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
-	conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_RCON).WriteUint32(uint32(1)).WriteString("pause").ToBytes())
+	_, _ = conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_RCON).WriteUint32(uint32(1)).WriteString("pause").ToBytes())
 
 	var join = fake.AwaitPacket(constant.ADMIN_PACKET_ADMIN_RCON, 5)
 	if join == nil {
@@ -203,7 +204,7 @@ func TestRecordsClientPackets(t *testing.T) {
 
 	// The harness also reads back the packets it sends itself, exactly as the
 	// Java one does, so the packets it scripts show up in received().
-	conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_QUIT).ToBytes())
+	_, _ = conn.Write(server.New(constant.ADMIN_PACKET_ADMIN_QUIT).ToBytes())
 	fake.AwaitPacket(constant.ADMIN_PACKET_ADMIN_QUIT, 5)
 	if len(fake.Packets(constant.ADMIN_PACKET_ADMIN_QUIT)) != 1 {
 		t.Errorf("expected one QUIT packet, got %d", len(fake.Packets(constant.ADMIN_PACKET_ADMIN_QUIT)))

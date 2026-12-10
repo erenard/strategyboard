@@ -68,16 +68,16 @@ project_dir/
 │                                   #   cutover.md, README.md
 ├── openttd/                        # gameserver rig: openttd.cfg + secrets.cfg are tracked; game/ (the built
 │                                   #   gamescript tar), savegames and server logs are generated and ignored
-├── Makefile                        # the only build interface: gen, vet, test, build, gamescript, the 4 gates
+├── Makefile                        # the only build interface: gen, fmt, lint, vet, test, build, gamescript, the 4 gates
 ├── go.mod, go.sum                  # module `strategyboard`, replace com.openttd => ./src/openttd
-├── README.md, AGENTS.md, ARCHITECTURE.md, .gitignore
+├── README.md, AGENTS.md, ARCHITECTURE.md, .gitignore, .golangci.yml
 └── upload/                         # the legacy attachment directory (/home/eric/www/upload): untracked,
                                     #   and nothing reads it now that the forum feature is gone
 ```
 
 Two module boundaries matter: the root module is `strategyboard`; `src/openttd/` is a **nested**
-module (`com.openttd`), so `./...` from the root never enters it — `make vet` and `make test` run a
-second ladder inside that directory.
+module (`com.openttd`), so `./...` from the root never enters it — `make lint`, `make vet` and
+`make test` run a second ladder inside that directory.
 
 ## 2. High-Level System Diagram
 
@@ -391,7 +391,7 @@ SIGKILL, and no connection or tick survives the process.
 sourced `/home/eric/www/tools/env.sh`:
 
 ```
-make all        # gen + vet (both modules) + test (-p 1) + build
+make all        # gen + lint (both modules) + vet (both modules) + test (-p 1) + build
 make staging    # golden parity against www_staging
 make nginx-test # nginx -t + 25 proxy checks
 make boot-test  # installed binary + gameserver on 4977
@@ -473,12 +473,15 @@ no database), live robot ladder in `test/go/integration/robot` (`SB_LADDER=1`), 
 `test/go/openttd/admin` (skip without a gameserver on 3977, pass with one). `make test` runs
 `go test -p 1 ./...` plus the nested module.
 
-**Code quality:** `gofmt` (must be clean), `go vet` on both modules, `templ generate` after view
+**Code quality:** `make fmt` (gofmt over every Go file, `templ fmt` over `src/views/*.templ`) and
+`make lint` (gofmt's own check plus golangci-lint's standard set — errcheck, govet, ineffassign,
+staticcheck, unused — on both modules, rules in `.golangci.yml`, the linter fetched by `go run` and
+pinned in the Makefile), `go vet` on both modules, `templ generate` after view
 edits (generated files are committed, so `make build` never runs the generator), the golden parity
 diff as the behavioural quality gate. Python is stdlib-only (`golden-diff.py`, `make_tar.py`).
 
 **Rules that must not be broken:** never edit a golden to make a test pass; `-p 1` stays required; the
-nested module needs its own vet/test run; `src/assets/public/` must stay beside `src/assets/embed.go`
+nested module needs its own lint/vet/test run; `src/assets/public/` must stay beside `src/assets/embed.go`
 (`go:embed` cannot reach upward).
 
 ## 9. Future Considerations / Roadmap

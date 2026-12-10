@@ -53,10 +53,11 @@ func (a *ServerAnnouncer) OnChatEvent(chatEvent *event.ChatEvent) {
 		return
 	}
 	var command = strings.ToLower(strings.TrimSpace(message))
-	if command == "!rules" || command == "!r" {
+	switch command {
+	case "!rules", "!r":
 		// Rule #1.
 		a.showRules(clientId)
-	} else if command == "!help" || command == "!h" {
+	case "!help", "!h":
 		// Rule #2.
 		a.showHelp(clientId)
 	}

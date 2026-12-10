@@ -128,10 +128,7 @@ func awaitTrue(t *testing.T, condition func() bool, timeoutSeconds int, descript
 
 // awaitSizeTrue is TestUtils.awaitSize: count() must reach size.
 func awaitSizeTrue(t *testing.T, count func() int, size int, timeoutSeconds int, description string) bool {
-	if !awaitTrue(t, func() bool { return count() >= size }, timeoutSeconds, description) {
-		return false
-	}
-	return true
+	return awaitTrue(t, func() bool { return count() >= size }, timeoutSeconds, description)
 }
 
 // matchesPattern is Java's String.matches() on a whole string. regexp.MatchString
@@ -165,12 +162,6 @@ func (l *facadeListener) OnRConEndEvent(rConEndEvent *event.RConEndEvent) {
 
 func (l *facadeListener) OnGameScriptEvent(gameScriptEvent *event.GameScriptEvent) {
 	l.gameScripts = append(l.gameScripts, gameScriptEvent)
-}
-
-func (l *facadeListener) clear() {
-	l.pongs = []*event.PongEvent{}
-	l.rConEnds = []*event.RConEndEvent{}
-	l.gameScripts = []*event.GameScriptEvent{}
 }
 
 // TestPingPong is testPingPong(): ADMIN_PACKET_ADMIN_PING answers with a PONG.

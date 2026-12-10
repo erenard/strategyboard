@@ -27,9 +27,6 @@ import (
 	"strategyboard/test/go/apptest"
 )
 
-const forbiddenHeader = "<div class=\"block\"> <h1 class=\"title is-3\">Forbidden</h1> " +
-	"<p class=\"subtitle is-6\">You don't have the permission to access this page.</p> </div>"
-
 const errorTitle = "<title>Application error</title>"
 
 const loginParagraph = "<p> Please <a href=\"/login\">login</a>. </p>"

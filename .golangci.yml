@@ -1,0 +1,18 @@
+# golangci-lint's settings for `make lint` — see the Makefile. Version 2 of the schema.
+#
+# The two modules are linted from their own directories (src/openttd is a nested module, so ./... from
+# here never enters it), and both read this file: src/openttd is passed `-c ../.golangci.yml` so the two
+# ladders cannot drift apart.
+version: "2"
+
+linters:
+  # golangci-lint's own standard set: errcheck, govet, ineffassign, staticcheck, unused. Nothing
+  # stricter is enabled on purpose — com.openttd is a vendored Java port (see src/openttd/UPSTREAM.md),
+  # and a wider set rewrites upstream code instead of reporting on it.
+  default: standard
+
+issues:
+  # Report the whole list. The caps carried from v1 (50 per linter, 5 per rule) hide the tail of a
+  # dirty tree, which is exactly the part a re-import needs to see.
+  max-issues-per-linter: 0
+  max-same-issues: 0

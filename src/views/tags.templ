@@ -61,9 +61,11 @@ templ MiniOpenTTDStatus(status *ServerStatus) {
 				<tr><td>Companies</td><td>@Int(int64(status.Companies))</td></tr>
 				<tr><td>Clients</td><td>@Int(int64(status.Clients))</td></tr>
 			} else {
-				<tr><td colspan="2">
-					Server is down :(
-				</td></tr>
+				<tr>
+					<td colspan="2">
+						Server is down :(
+					</td>
+				</tr>
 			}
 		</table>
 	</div>

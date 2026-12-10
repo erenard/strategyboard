@@ -173,9 +173,9 @@ func (h *adminListener) close() {
 	h.conn = nil
 	h.mu.Unlock()
 	if conn != nil {
-		conn.Close()
+		_ = conn.Close()
 	}
-	h.listener.Close()
+	_ = h.listener.Close()
 }
 
 // fiveServers binds the five ports base + 100*i and points RobotConfiguration at that base for the test.

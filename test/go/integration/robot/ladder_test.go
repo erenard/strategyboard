@@ -71,7 +71,9 @@ func listening(port string) bool {
 	if err != nil {
 		return false
 	}
-	conn.Close()
+	// The dial was only a probe: the answer is that the port accepts, and the
+	// handshake socket carries nothing.
+	_ = conn.Close()
 	return true
 }
 

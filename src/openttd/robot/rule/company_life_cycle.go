@@ -62,7 +62,8 @@ func (c *CompanyLifeCycle) OnCompanyEvent(companyEvent *event.CompanyEvent) {
 	var companyId = companyEvent.GetCompanyId()
 	var action = companyEvent.GetAction()
 	var game = c.gameOf(companyEvent.GetOpenttd())
-	if action == event.ACTION_CREATE {
+	switch action {
+	case event.ACTION_CREATE:
 		if c.applyRules(companyId, game) {
 			// Find the company owner: the first client of the new company, if
 			// that client is logged in.
@@ -82,7 +83,7 @@ func (c *CompanyLifeCycle) OnCompanyEvent(companyEvent *event.CompanyEvent) {
 		} else {
 			c.deleteCompany(game, companyId)
 		}
-	} else if action == event.ACTION_DELETE {
+	case event.ACTION_DELETE:
 		// Keep the local model up to date. Java's DELETE case has no break, but
 		// there is no default case to fall into, so nothing else happens.
 		c.externalUsers.RemoveOwnerOf(companyId)
@@ -191,7 +192,8 @@ func (c *CompanyLifeCycle) OnChatEvent(chatEvent *event.ChatEvent) {
 		return
 	}
 	var command = strings.ToLower(strings.TrimSpace(message))
-	if command == "!resetme" {
+	switch command {
+	case "!resetme":
 		// Rule #3.
 		var client = game.GetClient(clientId)
 		if client != nil {
@@ -200,10 +202,10 @@ func (c *CompanyLifeCycle) OnChatEvent(chatEvent *event.ChatEvent) {
 				c.deleteCompany(game, companyId)
 			}
 		}
-	} else if command == "!info" {
+	case "!info":
 		// Rule #5.
 		c.showInfo(game, clientId)
-	} else {
+	default:
 		var user = c.externalUsers.GetExternalUser(clientId)
 		if user != nil && user.IsAdmin() {
 			if command == "$companies" || command == "$cps" {

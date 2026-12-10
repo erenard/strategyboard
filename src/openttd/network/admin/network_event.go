@@ -27,15 +27,10 @@ func NewNetworkEvent(packetServerType constant.PacketServerType) *NetworkEvent {
 }
 
 // The setXEvent helpers, package private in Java. Each one ignores its
-// packetServerType argument, exactly as Java does.
-func (e *NetworkEvent) setClientEvent(packetServerType constant.PacketServerType, clientId int64) {
-	e.clientId = clientId
-}
-
-func (e *NetworkEvent) setCompanyEvent(packetServerType constant.PacketServerType, company int) {
-	e.company = company
-}
-
+// packetServerType argument, exactly as Java does. Java's setClientEvent,
+// setCompanyEvent and setGameScriptEvent have no counterpart here: no packet
+// reader in this tree builds a NetworkEvent with those payloads (NetworkAdmin
+// fills NetworkAdminEvent instead), so `make lint` reports them as dead code.
 func (e *NetworkEvent) setRConEvent(packetServerType constant.PacketServerType, color int, message string) {
 	e.color = color
 	e.message = message
@@ -48,10 +43,6 @@ func (e *NetworkEvent) setDateEvent(packetServerType constant.PacketServerType, 
 func (e *NetworkEvent) setChatEvent(packetServerType constant.PacketServerType, clientId int64, message string) {
 	e.clientId = clientId
 	e.message = message
-}
-
-func (e *NetworkEvent) setGameScriptEvent(packetServerType constant.PacketServerType, json string) {
-	e.message = json
 }
 
 func (e *NetworkEvent) setConsoleEvent(origin string, message string) {

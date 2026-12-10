@@ -116,7 +116,7 @@ func RawFields(text string) map[string]string {
 	}
 	var fields = map[string]string{}
 	i = i + 1
-	for true {
+	for {
 		for i < n && isSpace(text[i]) {
 			i = i + 1
 		}
@@ -181,7 +181,7 @@ func JsonListItems(text string) []string {
 	}
 	var items []string
 	i = i + 1
-	for true {
+	for {
 		for i < n && isSpace(text[i]) {
 			i = i + 1
 		}

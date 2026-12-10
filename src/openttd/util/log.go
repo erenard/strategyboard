@@ -115,7 +115,9 @@ func (l *Logger) Error(message string) {
 }
 
 func (l *Logger) write(level string, message string) {
-	fmt.Fprintln(output, time.Now().Format("2006-01-02T15:04:05.000Z07:00")+
+	// Logging never fails the caller: output is a file the tests redirect, and a
+	// write that cannot land is a broken log, not a broken game.
+	_, _ = fmt.Fprintln(output, time.Now().Format("2006-01-02T15:04:05.000Z07:00")+
 		" "+level+" "+l.name+": "+message)
 }
 

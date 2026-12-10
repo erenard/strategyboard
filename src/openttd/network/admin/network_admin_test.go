@@ -656,9 +656,10 @@ func TestSessionEndingPackets(t *testing.T) {
 			return
 		}
 		var packet = server.New(packetTypes[i])
-		if packetTypes[i] == constant.ADMIN_PACKET_SERVER_AUTH_REQUEST {
+		switch packetTypes[i] {
+		case constant.ADMIN_PACKET_SERVER_AUTH_REQUEST:
 			packet.WriteUint8(1).WriteBytes(newBytes(32)).WriteBytes(newBytes(24))
-		} else if packetTypes[i] == constant.ADMIN_PACKET_SERVER_ENABLE_ENCRYPTION {
+		case constant.ADMIN_PACKET_SERVER_ENABLE_ENCRYPTION:
 			packet.WriteBytes(newBytes(24))
 		}
 		a.send(packet)

@@ -96,9 +96,10 @@ func NewLogCapture(dir string) *LogCapture {
 	return capture
 }
 
-// Close puts the log shim back the way it was.
+// Close puts the log shim back the way it was. The capture is being thrown away,
+// so the close has no caller to report a failure to.
 func (c *LogCapture) Close() {
-	c.file.Close()
+	_ = c.file.Close()
 	util.SetOutput(c.previous)
 	util.SetLevel(c.previousThreshold)
 }

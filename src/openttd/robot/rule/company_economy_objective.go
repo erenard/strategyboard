@@ -151,7 +151,8 @@ func (e *CompanyEconomyObjective) OnCompanyEvent(companyEvent *event.CompanyEven
 	}
 	var companyId = companyEvent.GetCompanyId()
 	var action = companyEvent.GetAction()
-	if action == event.ACTION_UPDATE {
+	switch action {
+	case event.ACTION_UPDATE:
 		// Update scores.
 		var game = e.gameOf(companyEvent.GetOpenttd())
 		if game == nil {
@@ -163,14 +164,14 @@ func (e *CompanyEconomyObjective) OnCompanyEvent(companyEvent *event.CompanyEven
 			// there, so an update that arrives before the company does throws.
 			return
 		}
-		var progression = 0.0
+		var progression float64
 		if e.objectiveType == OBJECTIVE_PERFORMANCE {
 			progression = float64(company.GetLastPerformance()) / e.objectiveValue
 		} else {
 			progression = float64(company.GetLastValue()) / e.objectiveValue
 		}
 		e.progressByCompanyId[companyId] = progression
-	} else if action == event.ACTION_DELETE {
+	case event.ACTION_DELETE:
 		// Java's DELETE case has no break, but its default case is empty, so
 		// nothing else happens.
 		delete(e.scoreByCompanyId, companyId)
@@ -191,16 +192,17 @@ func (e *CompanyEconomyObjective) OnChatEvent(chatEvent *event.ChatEvent) {
 		return
 	}
 	var command = strings.ToLower(strings.TrimSpace(message))
-	if command == "!goal" || command == "!g" {
+	switch command {
+	case "!goal", "!g":
 		// Rule #1.
 		e.showGoal(clientId)
-	} else if command == "!score" || command == "!cv" || command == "!cp" {
+	case "!score", "!cv", "!cp":
 		// Rule #2.
 		var game = e.gameOf(chatEvent.GetOpenttd())
 		if game != nil {
 			e.showScore(clientId, game)
 		}
-	} else if command == "$score" {
+	case "$score":
 		// The admin's leaderboard dump: the GamePlayer rows, as the application
 		// would receive them.
 		var game = e.gameOf(chatEvent.GetOpenttd())
@@ -337,7 +339,7 @@ func (e *CompanyEconomyObjective) calculateScores(game *model.Game) []robotmodel
 			if duration > maxDuration {
 				maxDuration = duration
 			}
-			var accomplishment = 0.0
+			var accomplishment float64
 			if e.objectiveType == OBJECTIVE_PERFORMANCE {
 				accomplishment = float64(company.GetLastPerformance())
 			} else {

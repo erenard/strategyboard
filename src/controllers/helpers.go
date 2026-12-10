@@ -13,10 +13,8 @@ package controllers
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
-	"strategyboard/src/auth"
 	"strategyboard/src/models"
 	"strategyboard/src/queries"
 	"strategyboard/src/views"
@@ -44,20 +42,10 @@ func orNoRow(err error) error {
 	return err
 }
 
-// notFoundIfNull answers the 404 page for a nil row, nil when the row is there.
-func notFoundIfNull[T any](row *T, msg string) error {
-	if row == nil {
-		return web.NotFound(msg)
-	}
-	return nil
-}
-
 // ~~~~~~~~~~~~ urls
 //
 // Play reverse-routes nested calls and template links; Go has no reverse router, so the paths are
 // written here, matching the route table src/cmd/strategyboard/main.go installs.
-
-func userPath(id int64) string { return fmt.Sprintf("/users/%d", id) }
 
 func signupPath(uuid string) string { return "/signup/" + uuid }
 
@@ -127,19 +115,3 @@ func connectedOrBack(ctx *web.Ctx) (*models.User, error) {
 func welcomeLink(ctx *web.Ctx, uuid string) string {
 	return web.AbsoluteURL(ctx.Request, signupPath(uuid))
 }
-
-// rememberDuration is secure.rememberme.duration: Play parsed "30d" with Time.parseDuration; internal
-// config reads the same key as a number of days.
-func rememberDuration(ctx *web.Ctx) (days int) {
-	if ctx.App.Config.RememberMeDays > 0 {
-		return ctx.App.Config.RememberMeDays
-	}
-	return 30
-}
-
-// anonymousEmail is Profile.ANONYMOUS_EMAIL.
-func anonymousEmail(ctx *web.Ctx) string { return ctx.App.Config.AnonymousEmail }
-
-// authUUID is Codec.UUID(), and randomAlnum is org.apache.commons.lang.RandomStringUtils.random(4,
-// true, true): four characters drawn from [A-Za-z0-9].
-func authUUID() string { return auth.UUID() }

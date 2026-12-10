@@ -1,9 +1,7 @@
 // The pages no action renders: app/views/errors/403.html, 404.html, 500.html and the login page.
 package views
 
-import (
-	"strategyboard/src/web"
-)
+import "strategyboard/src/web"
 
 // ForbiddenBody is the paragraph of errors/403.html. Play's #{if connected} branch never runs: the page
 // is rendered by forbidden() with no render args, and "connected" is not a binding Play puts in scope,
@@ -18,8 +16,8 @@ templ ForbiddenBody() {
 // NotFoundBody is the paragraph of errors/404.html. @{Application.index} reverse-routes to /.
 templ NotFoundBody() {
 	<p>
-	Please go back to the <a href="/">home page</a>.
-</p>
+		Please go back to the <a href="/">home page</a>.
+	</p>
 }
 
 // ForbiddenPage is errors/403.html through main.html.
@@ -50,17 +48,16 @@ templ NotFoundPage(rc *web.Ctx) {
 templ InternalErrorPage(id string) {
 	// templ lowercases a literal <!DOCTYPE html>, Play's errors/500.html does not: Raw keeps the bytes.
 	@templ.Raw("<!DOCTYPE html>")
-
-<html>
-    <head>
-        <title>Application error</title>
-        <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-    </head>
-    <body>
-        <h1>Oops, an error occured</h1>
-        <p>
-            This exception has been logged with id <strong>@Text(id)</strong>.
-        </p>
-    </body>
-</html>
+	<html>
+		<head>
+			<title>Application error</title>
+			<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+		</head>
+		<body>
+			<h1>Oops, an error occured</h1>
+			<p>
+				This exception has been logged with id <strong>@Text(id)</strong>.
+			</p>
+		</body>
+	</html>
 }

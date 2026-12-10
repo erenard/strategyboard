@@ -102,7 +102,9 @@ func (r Resend) Send(ctx context.Context, msg Message) error {
 	if err != nil {
 		return fmt.Errorf("mail: resend: %w", err)
 	}
-	defer resp.Body.Close()
+	// The answer is read below; a failed close of an already read body is nothing
+	// the caller can act on.
+	defer func() { _ = resp.Body.Close() }()
 
 	answer, err := io.ReadAll(io.LimitReader(resp.Body, resendAnswerLimit))
 	if err != nil {

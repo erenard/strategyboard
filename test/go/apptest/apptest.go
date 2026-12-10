@@ -235,7 +235,8 @@ func (h *Harness) round(req *http.Request, path string) *Response {
 	if err != nil {
 		h.t.Fatalf("apptest: %s: %v", path, err)
 	}
-	defer resp.Body.Close()
+	// The body is read below; a close that fails on a drained body is noise.
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		h.t.Fatalf("apptest: %s: read body: %v", path, err)

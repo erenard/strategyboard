@@ -85,7 +85,8 @@ func SchemaFingerprint(ctx context.Context, g *gorm.DB) (string, error) {
 	}
 	h := sha256.New()
 	for _, column := range columns {
-		fmt.Fprintf(h, "%s\n", column)
+		// The hash of a schema is the answer, not the write: sha256 never fails.
+		_, _ = fmt.Fprintf(h, "%s\n", column)
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }

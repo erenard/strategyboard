@@ -51,7 +51,9 @@ func (h *Handler) listRows(entity *Entity, search string, fields []string, order
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
+	// The loop below consumes every row, so Close's error is the read error rows.Err()
+	// already reports; the close itself is what releases the connection.
+	defer func() { _ = rows.Close() }()
 
 	out := []views.CrudRow{}
 	for rows.Next() {
@@ -179,7 +181,9 @@ func (h *Handler) find(entity *Entity, id int64) (*Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	// One row is read below, so Close's error is the read error rows.Err() already
+	// reports; the close itself is what releases the connection.
+	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			return nil, err

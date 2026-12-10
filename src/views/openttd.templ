@@ -97,7 +97,7 @@ templ statusColumn(header string, status *ServerStatus) {
 templ bestGamesPanel(p OpenttdData, image, alt, label string, rows []BestGameRow) {
 	<div class="message">
 		<div class="message-header">
-			<p>Best games on <img src={ image } alt={ alt } class="train_icon"> @Text(label)</p>
+			<p>Best games on <img src={ image } alt={ alt } class="train_icon"/> @Text(label)</p>
 		</div>
 		@ShowBestGames(p.Ctx, rows)
 	</div>
@@ -140,7 +140,8 @@ templ ScoresBody(p ScoresData) {
 				<tbody>
 					for _, score := range p.Scores {
 						<tr>
-							<td>@Int(score.Index)
+							<td>
+								@Int(score.Index)
 							</td>
 							<td>
 								<a href={ userHref(score.Player.ID) }>@Text(score.Player.Name)</a>

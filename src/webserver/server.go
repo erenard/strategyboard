@@ -68,7 +68,9 @@ func New(cfg config.Config, g *gorm.DB, services web.Services) *Server {
 	var app *web.App
 	manager := auth.New(cfg, func(w http.ResponseWriter, r *http.Request, message string) {
 		log.Printf("strategyboard: csrf: %s %s: %s", r.Method, r.URL.Path, message)
-		web.RenderDirect(w, r, http.StatusForbidden, app.Pages.Forbidden(app.NewCtxFor(r, "")))
+		// The csrf failure is logged above; the page is the answer, and a render
+		// that cannot be written has no one left to read it.
+		_ = web.RenderDirect(w, r, http.StatusForbidden, app.Pages.Forbidden(app.NewCtxFor(r, "")))
 	})
 	app = web.New(cfg, g, manager, views.Pages{}, services)
 
@@ -337,7 +339,8 @@ func (s *Server) mountStaticDir(prefix, dir string) {
 		data, ok := embeddedFile(dir, name)
 		if !ok {
 			// Play fell through to the catch-all, whose controller lookup fails: 404, no cookies.
-			web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
+			// The write failing is the client hanging up, which nothing here can act on.
+			_ = web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
 				s.App.Pages.NotFound(s.App.NewCtxFor(c.Request(), "")))
 			return nil
 		}
@@ -350,7 +353,9 @@ func (s *Server) mountStaticExact(url, name string) {
 	s.Echo.GET(url, func(c echo.Context) error {
 		data, ok := embeddedFile("", name)
 		if !ok {
-			web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
+			// Same fall-through as mountStaticDir: the 404 page, no cookies, and a
+			// write the client may already have abandoned.
+			_ = web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
 				s.App.Pages.NotFound(s.App.NewCtxFor(c.Request(), "")))
 			return nil
 		}
@@ -429,7 +434,9 @@ func methodNotAllowed(allow string) echo.HandlerFunc {
 		}
 		c.Response().Header().Set("Content-Type", "text/plain; charset=utf-8")
 		c.Response().WriteHeader(http.StatusMethodNotAllowed)
-		fmt.Fprintf(c.Response(), "405 Method Not Allowed: %s does not mutate %s\n", c.Request().Method, c.Request().URL.Path)
+		// The body is the reason, and a response the client already left cannot be
+		// repaired.
+		_, _ = fmt.Fprintf(c.Response(), "405 Method Not Allowed: %s does not mutate %s\n", c.Request().Method, c.Request().URL.Path)
 		return nil
 	}
 }
@@ -457,18 +464,23 @@ func (s *Server) legacyHandler(withAction bool) echo.HandlerFunc {
 			}
 			if knownLegacyController(controller) {
 				log.Printf("strategyboard: legacy %s: template not found", controller)
-				web.RenderDirect(c.Response(), c.Request(), http.StatusInternalServerError,
+				// The status is on the wire already; a render the client cannot
+				// read has no one left to tell.
+				_ = web.RenderDirect(c.Response(), c.Request(), http.StatusInternalServerError,
 					s.App.Pages.InternalError(s.App.NewCtxFor(c.Request(), ""),
 						fmt.Errorf("TemplateNotFoundException: Template not found : %s/index.html", controller)))
 				return nil
 			}
-			web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
+			// A controller the table has no index action for is Play's NotFound,
+			// and a write the client abandoned is not a failure.
+			_ = web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
 				s.App.Pages.NotFound(s.App.NewCtxFor(c.Request(), "")))
 			return nil
 		}
 		entry, ok := s.legacy[controller+"."+c.Param("action")]
 		if !ok {
-			web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
+			// Play's NotFound, and a write the client abandoned is not a failure.
+			_ = web.RenderDirect(c.Response(), c.Request(), http.StatusNotFound,
 				s.App.Pages.NotFound(s.App.NewCtxFor(c.Request(), "")))
 			return nil
 		}
