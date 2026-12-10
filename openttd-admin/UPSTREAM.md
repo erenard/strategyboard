@@ -93,11 +93,13 @@ make all
 ```
 
 Vendored unit tests stay byte-for-byte with upstream except where the suite needs moving: only the two
-live suites are relocated, plus the one comment below that names this repository's paths:
+live suites are relocated, plus the two files below that name this repository's paths:
 
 - `test_utils.go`: the note about walking up from `openttd-admin/admin` and `openttd-admin/server`, and the
   candidate list, which names `gameserver/secrets.cfg`. The depth needs no change — `openttd-admin/test/admin`
   is as deep under the repository root as `src/openttd/admin` was.
+- `gamescript/admincmd/make_tar.py`: the `mv` destination, `../../../gameserver/game` — upstream moves the
+  tar into its own `openttd/game`, and the extra level is this tree's depth from `gamescript/admincmd`.
 
 Other vendored comments still say `src/go` and `src/squirrel`: those are upstream's own paths, and they
 are left alone. The mapping is the one above.
