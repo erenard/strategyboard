@@ -1,7 +1,7 @@
 # `openttd-admin` — imported OpenTTD admin/client library
 
-This tree is **not** strategyboard's own code. It is a vendored copy of the Go port of
-`../openttd-admin`, kept in-tree so the rewrite builds and tests without depending on a sibling
+This tree is **not** strategyboard's own code. It is a vendored copy of the Go port of the retired
+`openttd-admin` repository, kept in-tree so the rewrite builds and tests without depending on a sibling
 repository or on `openttd-admin.jar`.
 
 ## Provenance
@@ -11,14 +11,16 @@ repository or on `openttd-admin.jar`.
 - Imported from branch `go-port`, commit `43528b15cda1f8a57395ba491bd1fd9287bac7dc`
   ("Add goVet and goPackage, and a changelog for the go-port branch", 2026-11-28).
 - Method — `git archive` gives the tree at that commit with no history and no stray files. It emits
-  upstream's own paths (`src/go`, `src/squirrel`), so the pieces are placed by hand afterwards:
+  upstream's own paths (`src/go`, `src/squirrel`, `openttd/`), so the pieces are placed by hand afterwards:
   ```
   git clone git@github.com:erenard/openttd-admin.git /tmp/opencode/openttd-admin
   git -C /tmp/opencode/openttd-admin archive 43528b1 \
-      src/go src/squirrel gameserver/openttd.cfg gameserver/secrets.cfg \
+      src/go src/squirrel openttd/openttd.cfg openttd/secrets.cfg \
     | tar -x -C /tmp/opencode/openttd-admin-out
-  # src/go -> openttd-admin, src/squirrel -> openttd-admin/gamescript/admincmd, cfgs -> openttd/
+  # src/go -> openttd-admin, src/squirrel -> openttd-admin/gamescript/admincmd, cfgs -> gameserver/
   ```
+  Upstream declares `module com.openttd`, so the tree it emits is rewritten to `module openttd-admin`:
+  the import paths in the vendored files, and every `com.openttd/…` the app imports.
 - Protocol target: **OpenTTD 15.3** (`network/constant/GameVersion.OPENTTD`, mirrored by
   `libraryVersion` in the upstream `build.gradle`). See `CHANGELOG.md` for the port's history,
   the bugs it fixed against the Java original, and its deliberate deviations.
@@ -36,18 +38,19 @@ module ships as a whole); strategyboard does not use the client/game-connection 
 
 ## How it is referenced
 
-The repository has two modules. The root `go.mod` (module `strategyboard`) points at the vendored
-one:
+The repository is a monorepo of two packages, joined by the `go.work` at the repository root:
+`openttd-admin` here and `website` beside it. `website/go.mod` points at this package:
 
 ```
 require openttd-admin v0.0.0
-replace openttd-admin => ./openttd-admin
+replace openttd-admin => ../openttd-admin
 ```
 
-The module path is still `openttd-admin`, so moving the directory into `website/` needed no import rewrite
-inside the vendored files. `./...` from the root does **not** enter `openttd-admin` — a nested module is
-excluded from the parent's package pattern. The Makefile therefore runs both ladders (`go vet ./...`
-plus `go vet ./...` inside `openttd-admin`).
+The module path is `openttd-admin`, the package directory's own name, so the import paths inside the
+vendored files read `openttd-admin/network/admin` and so on — a re-import from upstream's
+`com.openttd` has to rewrite them. The workspace root is not a module, so a command run there names the
+packages (`go vet ./website/... ./openttd-admin/...`); the Makefile does exactly that, which is what
+keeps this package's protocol coverage in the ladder rather than silently dropped.
 
 Import aliasing matters: `openttd-admin/admin` is the facade, `openttd-admin/network/admin` is the data
 model, and both are named `admin` by default. Inject both services into
@@ -80,19 +83,21 @@ archive the wanted commit:
 
 ```
 git clone git@github.com:erenard/openttd-admin.git /tmp/opencode/openttd-admin
-git -C /tmp/opencode/openttd-admin archive <commit> src/go src/squirrel gameserver/openttd.cfg gameserver/secrets.cfg \
+git -C /tmp/opencode/openttd-admin archive <commit> src/go src/squirrel openttd/openttd.cfg openttd/secrets.cfg \
   | tar -x -C /tmp/opencode/openttd-admin-out
-# place the pieces: src/go -> openttd-admin, src/squirrel -> openttd-admin/gamescript/admincmd, cfgs -> openttd/
-# relocate the live suites: openttd-admin/admin/{integration,protocol_integration}_test.go -> openttd-admin/test/admin/
+# place the pieces: src/go -> openttd-admin, src/squirrel -> openttd-admin/gamescript/admincmd, cfgs -> gameserver/
+# rewrite the module path: com.openttd -> openttd-admin, in this tree and in website/'s imports
+# relocate the live suites: admin/{integration,protocol_integration}_test.go -> openttd-admin/test/admin/
 . /home/eric/www/tools/env.sh
-go vet ./... && go test ./... && (cd openttd-admin && go vet ./... && go test ./...)
+make all
 ```
 
 Vendored unit tests stay byte-for-byte with upstream except where the suite needs moving: only the two
 live suites are relocated, plus the one comment below that names this repository's paths:
 
-- `test_utils.go`: the note about walking up from `openttd-admin/admin` and `openttd-admin/server`. Its
-  candidate list needs no change — `openttd/` stays at the repo root, so the depth is the same.
+- `test_utils.go`: the note about walking up from `openttd-admin/admin` and `openttd-admin/server`, and the
+  candidate list, which names `gameserver/secrets.cfg`. The depth needs no change — `openttd-admin/test/admin`
+  is as deep under the repository root as `src/openttd/admin` was.
 
 Other vendored comments still say `src/go` and `src/squirrel`: those are upstream's own paths, and they
 are left alone. The mapping is the one above.
@@ -126,8 +131,8 @@ The three tests that pin this repository's edits are new here, not upstream port
 
 ## Normalized by `make lint`
 
-`make lint` gates this module as well as the app (the Makefile runs it in `openttd-admin` with
-`-c ../../.golangci.yml`, reading the repository's `.golangci.yml`). The tree therefore carries one
+`make lint` gates this package as well as the app (the Makefile runs it in `openttd-admin` with
+`-c ../.golangci.yml`, reading the repository's `.golangci.yml`). The tree therefore carries one
 style pass on top of the edits above. **A re-import has to re-run `make fmt && make lint`** rather than
 diff the tree against the clone. Nothing changes behaviour; the categories are:
 
@@ -141,8 +146,8 @@ diff the tree against the clone. Nothing changes behaviour; the categories are:
 | The UDP-port error text lowercased (`ST1005`) | `network/core/socket.go` — anything matching that sentence has to match the new text |
 | Dead code removed | `network/admin/network_event.go`'s `setClientEvent`, `setCompanyEvent` and `setGameScriptEvent` (no packet reader builds a `NetworkEvent` with those payloads — `NetworkAdmin` fills `NetworkAdminEvent`), and `robot/rule/abstract_rule.go`'s unused `ruleLog` logger, which leaves its `util` import unused too |
 
-The two live suites under `openttd-admin/test/admin/` are linted by the app's own `make lint`, not by this
-module's run.
+The two live suites under `openttd-admin/test/admin/` are inside this package, so this package's
+`make lint` run covers them — they were linted by the app's run when they sat under `test/go/`.
 
 If the upstream bumps `GameVersion`, the ports here must be re-checked: the packet ids, the
 frequency mask table and `tcp_game.go` are pinned to 15.3.

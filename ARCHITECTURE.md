@@ -7,7 +7,7 @@ contribute from day one without reading every file.
 The application is **one static Go binary**: an OpenTTD game leaderboard, the five server status boxes,
 member accounts and an `/admin` CRUD console, serving the MariaDB database the legacy Play Framework
 1.7.1 app used. Play is retired (commit `e121741`, branch `go-migration`); its final behaviour is pinned
-byte-for-byte by `test/golden/`, and the accepted deviations are recorded in
+byte-for-byte by `website/test/golden/`, and the accepted deviations are recorded in
 `/home/eric/.opencode/plan/MIGRATION_PLAN.md`. The forum feature (categories, forums, topics, posts,
 attachments, private messages) was removed on branch `forum-removal`: the routes, controllers, views,
 queries and admin entities are gone, while the legacy schema keeps its forum tables as orphaned data
@@ -16,14 +16,23 @@ queries and admin entities are gone, while the legacy schema keeps its forum tab
 
 ## 1. Project Structure
 
-One source root (`src/`), one test root (`test/`). Unit tests sit in-package beside the source they
-test; app-level suites, harnesses and gate scripts live under `test/`.
+Two packages, one repository: `website/` is the application, `openttd-admin/` is the vendored library, and
+the `go.work` at the root joins them. Unit tests sit in-package beside the source they test; each package's
+own suites live under its `test/`.
 
 ```
 project_dir/
-├── src/                            # all application code, one Go module (`strategyboard`)
+├── go.work                         # workspace: use ./website, use ./openttd-admin; the root is not a module
+├── openttd-admin/                  # package 1: VENDORED library, module `openttd-admin` (see openttd-admin/UPSTREAM.md)
+│   ├── admin/ network/{admin,client,constant,core}/ robot/{,model,rule,launcher}/ server/ gamescript/ util/ demo/
+│   │                               #   the admin protocol, the events, the rules, the fake servers
+│   ├── gamescript/admincmd/        # VENDORED AdminCmd gamescript (main/info/version.nut + make_tar.py)
+│   ├── test/admin/                 # the library's two live-server suites + TestMain chdir to repo root
+│   ├── UPSTREAM.md, CHANGELOG.md   # provenance, the edits a re-import must reapply
+│   └── go.mod                      # module openttd-admin, stdlib only
+├── website/                        # package 2: all application code, module `website`
 │   ├── cmd/strategyboard/main.go   # entry point: config, MariaDB, routes, robot, signals, shutdown
-│   ├── webserver/                  # Echo route table mirroring conf/routes, static mounts, catch-all
+│   ├── webserver/                  # Echo route table mirroring website/conf/routes, static mounts, catch-all
 │   ├── web/                        # request pipeline: Ctx, profile checks, flash,
 │   │                               #   validation, redirects, the 403/404/500 pages
 │   ├── controllers/                # one handler per legacy action (Application, Users,
@@ -43,41 +52,38 @@ project_dir/
 │   ├── cache/                      # TTL cache: the leaderboard pages Play cached
 │   ├── robot/                      # Supervisor (one admin connection per scenario) + the Service the rules call
 │   ├── assets/                     # embed.go (`go:embed all:public`) + public/ + crud.css
-│   ├── openttd/                    # VENDORED library, nested module `com.openttd` (see src/openttd/UPSTREAM.md)
-│   └── gamescript/                 # VENDORED AdminCmd gamescript (main/info/version.nut + make_tar.py)
-├── test/
-│   ├── go/                         # app-level suites and harnesses
-│   │   ├── suites/                 # 27 httptest suites (package suites_test), the ported Play suites
-│   │   ├── apptest/                # the FunctionalTest replacement: request + cookie jar + markup asserts
-│   │   ├── dbtest/                 # fixture loader + scratch database www_test + schema.sql
-│   │   ├── robot/                  # the automatic connection: StartupAll + the watchdog, five fake admin servers
-│   │   ├── integration/robot/      # the live robot ladder (opt-in, SB_LADDER=1)
-│   │   └── openttd/admin/          # the library's two live-server suites + TestMain chdir to repo root
-│   ├── golden/                     # the response oracle: 39 captures, Play's pages re-baselined once
-│   │                               #   by the forum removal, never edited to make a gate pass
-│   ├── parity/                     # staging.sh, capture-go.sh, golden-diff.py — the golden parity gate
-│   ├── nginx/                      # nginx-test.sh — proxy checks on derived unprivileged ports
-│   ├── boot/                       # boot-test.sh — the systemd unit's behaviour without systemd
-│   └── integration/                # ladder.sh — restores the dump, starts a gameserver, runs the robot ladder
-├── conf/
-│   ├── routes                      # legacy routing table, kept as REFERENCE (src/webserver mirrors its order)
-│   ├── messages                    # legacy message table, kept as REFERENCE (src/i18n holds the merged copy)
-│   ├── strategyboard.conf.example  # committed template for the config file
-│   └── strategyboard.conf          # the filled-in config: UNTRACKED (secret key + gameserver password)
-├── deploy/                         # deployment artifacts only: nginx.conf, strategyboard.service,
-│                                   #   cutover.md, README.md
-├── openttd/                        # gameserver rig: openttd.cfg + secrets.cfg are tracked; game/ (the built
-│                                   #   gamescript tar), savegames and server logs are generated and ignored
+│   ├── conf/                       # routes + messages, kept as REFERENCE; strategyboard.conf.example,
+│   │                               #   and the filled-in strategyboard.conf (UNTRACKED: secret key +
+│   │                               #   gameserver password)
+│   ├── deploy/                     # deployment artifacts only: nginx.conf, strategyboard.service,
+│   │                               #   cutover.md, README.md
+│   └── test/                       # the app's test root
+│       ├── suites/                 # 27 httptest suites (package suites_test), the ported Play suites
+│       ├── apptest/                # the FunctionalTest replacement: request + cookie jar + markup asserts
+│       ├── dbtest/                 # fixture loader + scratch database www_test + schema.sql
+│       ├── robot/                  # the automatic connection: StartupAll + the watchdog, five fake admin servers
+│       ├── integration/robot/      # the live robot ladder (opt-in, SB_LADDER=1)
+│       ├── golden/                 # the response oracle: 39 captures, Play's pages re-baselined once
+│       │                           #   by the forum removal, never edited to make a gate pass
+│       ├── parity/                 # staging.sh, capture-go.sh, golden-diff.py — the golden parity gate
+│       ├── nginx/                  # nginx-test.sh — proxy checks on derived unprivileged ports
+│       ├── boot/                   # boot-test.sh — the systemd unit's behaviour without systemd
+│       └── integration/            # ladder.sh — restores the dump, starts a gameserver, runs the robot ladder
+├── gameserver/                     # gameserver rig, not a package: openttd.cfg + secrets.cfg are tracked;
+│                                   #   game/ (the built gamescript tar), savegames and server logs are
+│                                   #   generated and ignored
 ├── Makefile                        # the only build interface: gen, fmt, lint, vet, test, build, gamescript, the 4 gates
-├── go.mod, go.sum                  # module `strategyboard`, replace com.openttd => ./src/openttd
+├── website/go.mod, website/go.sum  # module `website`, replace openttd-admin => ../openttd-admin
 ├── README.md, AGENTS.md, ARCHITECTURE.md, .gitignore, .golangci.yml
 └── upload/                         # the legacy attachment directory (/home/eric/www/upload): untracked,
                                     #   and nothing reads it now that the forum feature is gone
 ```
 
-Two module boundaries matter: the root module is `strategyboard`; `src/openttd/` is a **nested**
-module (`com.openttd`), so `./...` from the root never enters it — `make lint`, `make vet` and
-`make test` run a second ladder inside that directory.
+Two module boundaries matter: the packages are `website` and `openttd-admin`, joined by the `go.work` at the
+root, and that root is not itself a module — so `./...` resolves nothing there, and `make lint`, `make vet`
+and `make test` name both prefixes (lint additionally runs inside `openttd-admin` with `-c ../.golangci.yml`).
+`website/go.mod` also carries `replace openttd-admin => ../openttd-admin`, so the app builds on its own
+without the workspace.
 
 ## 2. High-Level System Diagram
 
@@ -89,7 +95,7 @@ module (`com.openttd`), so `./...` from the root never enters it — `make lint`
                                               │ ports base + 100*i (3977..4377 prod; 4977..5377 staging)
                                               ▼
                                      [5 OpenTTD dedicated servers]
-                                      └ AdminCmd gamescript (openttd/game/AdminCmd-v1.tar)
+                                      └ AdminCmd gamescript (gameserver/game/AdminCmd-v1.tar)
 
 Side effects: outbound SMTP (or the in-memory mock), and embedded static assets served from the binary —
 the app reads no directory of its own. No SPA, no queue, no CDN API: HTML is rendered server-side by
@@ -98,18 +104,18 @@ templ, and the robot runs in-process.
 
 Architectural boundaries worth respecting:
 
-- **HTTP in, HTML out.** Every request goes through one route table (`src/webserver`) and one
-  pipeline (`src/web`); handlers return a `Result` (render, redirect, 403, 404, binary) that the
+- **HTTP in, HTML out.** Every request goes through one route table (`website/webserver`) and one
+  pipeline (`website/web`); handlers return a `Result` (render, redirect, 403, 404, binary) that the
   pipeline applies. There is no second entry point besides the Go-only `/healthz` probe.
-- **No DDL.** The binary never creates, alters or drops tables; `src/db` opens the legacy schema and
+- **No DDL.** The binary never creates, alters or drops tables; `website/db` opens the legacy schema and
   hashes its column set (`SchemaFingerprint`) so an accidental migration shows up as a changed hash.
 - **The forum tables stay in the schema as orphaned data.** Nothing maps or reads `Forum`, `Category`,
   `Topic`, `Post`, `Attachment`, `Permission` or `Message`, but production keeps their rows and their
   foreign keys: a `User` still cannot be deleted while a legacy `Post`, `Attachment` or `Message` points
-  at it, and `src/crud` still clears a `UserGroup`'s `Permission` rows by hand. The scratch schema
-  (`test/go/dbtest/schema.sql`) keeps all 13 tables for the same reason.
+  at it, and `website/crud` still clears a `UserGroup`'s `Permission` rows by hand. The scratch schema
+  (`website/test/dbtest/schema.sql`) keeps all 13 tables for the same reason.
 - **The robot is in-process, not a sidecar** (decision D-12). Protocol and rule code lives in the
-  vendored library; `src/robot` is glue: the port table, the service implementations, the supervisor.
+  vendored library; `website/robot` is glue: the port table, the service implementations, the supervisor.
 - **The gameserver is a separate process.** The robot speaks the OpenTTD *admin* protocol over TCP; it
   never joins a game as a client.
 - **The connections open by themselves when the deployment says so.** `openttd.autostart=true` makes the
@@ -134,25 +140,25 @@ sidebar column beside a main column that stacks the games panels full width, wit
 wrapped two-up by `columns.is-multiline` (Bulma 1.0.4 has no `columns.is-vertical`, and below 768px a
 `.columns` container is a plain block, so everything stacks there). The parity gate never body-compares
 that page or the landing page, which runs the same action (`STAGING_DYNAMIC` in
-`test/parity/golden-diff.py`), and `OpenttdPageTest` pins its structure — including that `/` and
+`website/test/parity/golden-diff.py`), and `OpenttdPageTest` pins its structure — including that `/` and
 `/openttd` render identical markup. A few lines of inline vanilla JS (navigation burger) and inline canvas/WebGL pages
-(`/html5/life`, `/html5/mandelbrot`, served through the legacy catch-all — `conf/routes` never lists them
+(`/html5/life`, `/html5/mandelbrot`, served through the legacy catch-all — `website/conf/routes` never lists them
 explicitly) are kept verbatim. CSS/JS frameworks are CDN links, not vendored. The navbar carries News
 (`/news`), OpenTTD (`/openttd`), Scores, Members, HTML5 and the login/signup or profile items;
 `navbarClass` highlights by controller, so the landing page `/` highlights the OpenTTD item. The forum
 and message items are gone with the feature.
 
 **Technologies:** `a-h/templ` (generated `*_templ.go` committed; `make gen` regenerates), Bulma 1.0.4
-+ Font Awesome 7.3.1 via CDN, embedded assets in `src/assets/public/`.
++ Font Awesome 7.3.1 via CDN, embedded assets in `website/assets/public/`.
 
 **Deployment:** Served by the same binary; nginx fronts it and adds no assets of its own (embedded
 files have no mtime, so no `Last-Modified`/`ETag`).
 
 ### 3.2. HTTP service
 
-**Name:** Route table + static file mount (`src/webserver`)
+**Name:** Route table + static file mount (`website/webserver`)
 
-**Description:** Builds Echo's route table in the exact order `conf/routes` declares, because Play
+**Description:** Builds Echo's route table in the exact order `website/conf/routes` declares, because Play
 resolved a request against the first matching route — that ordering is load-bearing (e.g.
 `/scores/{period}` precedes `/scores/exportCSV`, so the export url renders a leaderboard page and
 `controllers.ExportScoresCSV` stays unreachable, deviation D-4). Registers the CRUD module mounted at
@@ -172,7 +178,7 @@ and the catch-all
 
 ### 3.3. Request pipeline
 
-**Name:** `src/web` — `App`, `Ctx`, `Result`, `Pages`
+**Name:** `website/web` — `App`, `Ctx`, `Result`, `Pages`
 
 **Description:** The counterpart of Play's `ActionInvoker` + `Profile.Security` interceptors. Resolves
 the session, the connected user, the profile check a route asks for (anonymous, logged in, or member of
@@ -184,11 +190,11 @@ redirects, or applies the 403/404/500 page. Also carries the shared services (`C
 nothing served a file download.
 
 **Technologies:** gorilla/sessions + gorilla/securecookie (signed cookie `strategyboard_session`),
-gorilla/csrf, `src/i18n`, `src/validation`, `src/queries`.
+gorilla/csrf, `website/i18n`, `website/validation`, `website/queries`.
 
 ### 3.4. Controllers
 
-**Name:** `src/controllers` — one function per legacy action
+**Name:** `website/controllers` — one function per legacy action
 
 **Description:** Application/user/scores/openttd/secure handlers, each declaring the profile its Play
 `@Check` asked for. Behaviours the goldens pin live here: the anonymous bootstrap, flash translation
@@ -200,7 +206,7 @@ visitor gets them with no address in the session.
 
 ### 3.5. Admin CRUD module
 
-**Name:** `src/crud` — generic `Handler` over entity metadata
+**Name:** `website/crud` — generic `Handler` over entity metadata
 
 **Description:** The Play CRUD module's replacement, mounted at `/admin`: 2 entities (`AdminUsers`,
 `AdminUserGroups`), list + chooser index + show/edit/create/delete, field metadata
@@ -211,12 +217,12 @@ hand** (`cascadeSteps`, one transaction), because the legacy schema has no `ON D
 chain left is `UserGroup`'s raw SQL `DELETE FROM Permission WHERE group_id = ?`, which keeps deleting a
 group from failing on rows of the retired feature.
 
-**Technologies:** GORM raw SQL for the cascades, templ views (`src/views/crud.templ`), `crud.css`
-embedded from `src/assets`.
+**Technologies:** GORM raw SQL for the cascades, templ views (`website/views/crud.templ`), `crud.css`
+embedded from `website/assets`.
 
 ### 3.6. OpenTTD robot
 
-**Name:** `src/robot` — `Supervisor` + `Service`
+**Name:** `website/robot` — `Supervisor` + `Service`
 
 **Description:** Holds one admin connection per scenario, keyed by scenario id (the five entries are
 Artic/Desertic/HighSpeed/Steam/Toyland, ids `{3,4,1,5,2}`, ports `base + 100*i`). Installs the service
@@ -239,21 +245,21 @@ flag Java's `isConnected()` reads) and whether a game state has been published o
 renders that as `robots=<live>/<configured> retrying=<n>`. `Stop` +
 `AwaitPendingWrites(5s)` close connections and finish an in-flight `saveGame()` before the process exits.
 
-**Technologies:** the vendored `com.openttd` packages (`admin`, `network/admin`, `network/core`,
+**Technologies:** the vendored `openttd-admin` packages (`admin`, `network/admin`, `network/core`,
 `robot`, `robot/rule`, `gamescript`, `server`), admin password from `openttd.password`.
 
 ### 3.7. Vendored library
 
-**Name:** `src/openttd` — module `com.openttd`
+**Name:** `openttd-admin` — module `openttd-admin`
 
 **Description:** A vendored Go port of `github.com/erenard/openttd-admin` (branch `go-port`), targeting
 OpenTTD **15.3**: admin protocol (packets, wire format, events), the game client layer, the rule set,
 the launcher, and the test harnesses (`FakeAdminServer` etc.). Stdlib only. Its module path is
 unchanged, so the tree moved without import rewrites. Its 20 unit tests stay in the package dirs they
 test (`network/admin/model_test.go` **must** stay in-tree: it is `package admin` and calls unexported
-setters); its two live-server suites are relocated to `test/go/openttd/admin/`, and that relocation is
-part of every re-import (`src/openttd/UPSTREAM.md`). Five edits are this repository's own, re-applied on
-every re-import and listed in `src/openttd/UPSTREAM.md`: `Socket.IsOpen()` answering false after
+setters); its two live-server suites are relocated to `openttd-admin/test/admin/`, and that relocation is
+part of every re-import (`openttd-admin/UPSTREAM.md`). Five edits are this repository's own, re-applied on
+every re-import and listed in `openttd-admin/UPSTREAM.md`: `Socket.IsOpen()` answering false after
 `Close()`, `NetworkSender.Run` draining its queue before the thread leaves, `NetworkAdmin.Shutdown`
 joining the sender before closing the socket, timestamped logger lines, and the game-event lines in
 `TimerObjective` and `ExposeGameInfo`. Together they are the reason a queued command — the rcon
@@ -261,22 +267,22 @@ joining the sender before closing the socket, timestamped logger lines, and the 
 
 ### 3.8. Gamescript
 
-**Name:** `src/gamescript` — `AdminCmd`
+**Name:** `openttd-admin/gamescript/admincmd` — `AdminCmd`
 
 **Description:** The Squirrel script the dedicated servers load so the robot can issue commands and
-read game state. `make gamescript` tars it into `openttd/game/AdminCmd-v1.tar`, which the gameserver
+read game state. `make gamescript` tars it into `gameserver/game/AdminCmd-v1.tar`, which the gameserver
 the live gates use picks up.
 
 ### 3.9. Supporting services
 
-**Name:** `src/mail`, `src/captcha`, `src/cache`, `src/i18n`, `src/config`, `src/db`, `src/models`,
-`src/queries`
+**Name:** `website/mail`, `website/captcha`, `website/cache`, `website/i18n`, `website/config`, `website/db`, `website/models`,
+`website/queries`
 
 **Description:**
 - `mail`: notifier bodies (welcome, forgotten password) written as format strings byte-for-byte behind one
   `Sender`; `mail.provider` picks the transport — `mock` keeps them in memory, `resend` posts to the Resend
   Email API, `smtp` talks to `mail.smtp`'s host:port.
-- `captcha`: generates the PNG `/captcha` answers; entries expire from a TTL cache (`src/cache`).
+- `captcha`: generates the PNG `/captcha` answers; entries expire from a TTL cache (`website/cache`).
 - `cache`: the leaderboard cache Play had (`playerScores_<period>_<page>`).
 - `i18n`: one merged message table — Play merged framework, module and app messages; key lookup is
   locked behaviour (D-3).
@@ -298,7 +304,7 @@ the live gates use picks up.
 the schema belongs to the legacy database and the production dump owns the data.
 
 **Key tables (13):** `User`, `UserGroup`, `Scenario`, `Game`, `PlayedGame` and `PlayedGameScore` are
-mapped by `src/models`. `Permission`, `Category`, `Forum`, `Topic`, `Post`, `Attachment` and `Message`
+mapped by `website/models`. `Permission`, `Category`, `Forum`, `Topic`, `Post`, `Attachment` and `Message`
 are no longer mapped, but the database still holds them and their foreign keys, and no DDL removes them.
 
 Notes that bite: `DATETIME` is stored to the second; `bit(1)` prints as a byte (`\0` false, `\x01`
@@ -309,18 +315,18 @@ true, a blank cell is *true*) — the mapped bit columns are `User.confirmed`, `
 
 ### 4.2. Scratch databases
 
-**Type:** MariaDB `www_test` (unit suites, loaded from `test/go/dbtest/schema.sql` + fixtures) and
+**Type:** MariaDB `www_test` (unit suites, loaded from `website/test/dbtest/schema.sql` + fixtures) and
 `www_staging` (the golden parity, boot and ladder gates, restored from the production dump)
 
 **Purpose:** Isolation for tests. `-p 1` in `make test` is required because `dbtest` and `suites`
 share `www_test` and `Reset` drops/recreates its tables. `schema.sql` still creates all 13 tables,
 forum ones included, unmapped: the legacy `Permission` cascade and the refused deletes the CRUD suites
 pin only exist while those tables do. Fixtures load no forum row; a suite that needs a legacy row writes
-it with raw SQL (`legacyPostBy`, `legacyPermissionFor` in `test/go/suites`).
+it with raw SQL (`legacyPostBy`, `legacyPermissionFor` in `website/test/suites`).
 
 ### 4.3. Filesystem — embedded assets only
 
-**Type:** `src/assets/public/` embedded into the binary by `go:embed`; `/home/eric/www/upload` is the
+**Type:** `website/assets/public/` embedded into the binary by `go:embed`; `/home/eric/www/upload` is the
 legacy attachment directory, untracked and no longer read
 
 **Purpose:** `/public/...` and `/images/...` are served from the embed (so there is no document root to
@@ -329,15 +335,15 @@ reads went with it, and `forum.attachments.path` is no longer a config key.
 
 ### 4.4. In-memory state
 
-**Type:** Process memory (`src/cache`, captcha entries, `mail.Mock`, robot connections)
+**Type:** Process memory (`website/cache`, captcha entries, `mail.Mock`, robot connections)
 
 **Purpose:** Leaderboard caching, captcha answers with TTL, outbound mail when `mail.provider=mock`, and
 the five admin connections plus their listener goroutines (which `/healthz` reports).
 
 ### 4.5. Test fixtures and oracle
 
-**Type:** Files — `test/golden/` (39 captured responses), `test/go/dbtest/schema.sql` +
-`fixtures.go`, `openttd/openttd.cfg` + `openttd/secrets.cfg`, `/home/eric/backup/mysql_dump-www-*.sql`
+**Type:** Files — `website/test/golden/` (39 captured responses), `website/test/dbtest/schema.sql` +
+`fixtures.go`, `gameserver/openttd.cfg` + `gameserver/secrets.cfg`, `/home/eric/backup/mysql_dump-www-*.sql`
 
 **Purpose:** The parity oracle and the deterministic fixtures the suites pin (ids restart at 1 per
 test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard windows replay exactly.
@@ -346,18 +352,18 @@ test, like Play's fixtures). The clock is pinned with `SB_NOW` so leaderboard wi
 
 | Service | Purpose | Integration method |
 | --- | --- | --- |
-| OpenTTD dedicated servers (5) | Game state, chat, leaderboard writes, start/stop | OpenTTD **admin** protocol over TCP (`base + 100` per scenario: 3977..4377 prod, 4977..5377 staging), password `openttd.password`, through `com.openttd`. `openttd.autostart=true` opens all five at process start; `openttd.watchdog.interval` re-opens a connection whose loop ended |
+| OpenTTD dedicated servers (5) | Game state, chat, leaderboard writes, start/stop | OpenTTD **admin** protocol over TCP (`base + 100` per scenario: 3977..4377 prod, 4977..5377 staging), password `openttd.password`, through `openttd-admin`. `openttd.autostart=true` opens all five at process start; `openttd.watchdog.interval` re-opens a connection whose loop ended |
 | AdminCmd gamescript | Command channel inside each game | gamescript events over the admin connection; tar built by `make gamescript` |
-| Resend Email API | Welcome and forgotten-password mail | `mail.provider`: `mock` (in-memory, dev/staging/gates), `smtp` (`mail.smtp`'s host:port), or `resend` — one HTTPS POST to `api.resend.com/emails` with `mail.api.key` as a Bearer credential and an `Idempotency-Key` per request (`deploy/mail.md`) |
+| Resend Email API | Welcome and forgotten-password mail | `mail.provider`: `mock` (in-memory, dev/staging/gates), `smtp` (`mail.smtp`'s host:port), or `resend` — one HTTPS POST to `api.resend.com/emails` with `mail.api.key` as a Bearer credential and an `Idempotency-Key` per request (`website/deploy/mail.md`) |
 | Bulma 1.0.4, Font Awesome 7.3.1 | CSS/icon framework | CDN links in templates (no vendored copies), so nginx's CSP must list `cdn.jsdelivr.net` in `style-src` and `font-src` |
-| nginx | TLS termination, proxying, body limit, security headers | `deploy/nginx.conf`; `X-Forwarded-Proto` drives the cookie `Secure` flag and gorilla/csrf's TLS rules; `Content-Security-Policy` is set here, not by the binary |
-| systemd | Process supervision | `deploy/strategyboard.service` (offline in this container — `test/boot/boot-test.sh` stands in for it) |
-| `github.com/erenard/openttd-admin` | Upstream of the vendored library | re-import by `git archive` (recipe in `src/openttd/UPSTREAM.md`), never edited in-tree |
+| nginx | TLS termination, proxying, body limit, security headers | `website/deploy/nginx.conf`; `X-Forwarded-Proto` drives the cookie `Secure` flag and gorilla/csrf's TLS rules; `Content-Security-Policy` is set here, not by the binary |
+| systemd | Process supervision | `website/deploy/strategyboard.service` (offline in this container — `website/test/boot/boot-test.sh` stands in for it) |
+| `github.com/erenard/openttd-admin` | Upstream of the vendored library | re-import by `git archive` (recipe in `openttd-admin/UPSTREAM.md`), never edited in-tree |
 
 ## 6. Deployment & Infrastructure
 
 **Where:** An OVH VPS running Debian 12, behind `www.strategyboard.net`. Its DNS zone lives at Gandi, where the
-Resend DKIM/SPF/DMARC records are published for `account.strategyboard.net`, the sending domain (`deploy/mail.md`).
+Resend DKIM/SPF/DMARC records are published for `account.strategyboard.net`, the sending domain (`website/deploy/mail.md`).
 Development happens on this box inside the distrobox container `www` (Fedora 45); privileged ports (:80/:443)
 cannot be bound there, so the nginx gate derives :8090/:8443 and binding the real ports is the host's job.
 
@@ -375,7 +381,7 @@ on 3977..4377; leaving it off restores Play's behaviour, where only a moderator'
 posts each mail to the Resend Email API from `noreply@account.strategyboard.net`. The api key is `mail.api.key`
 in `/etc/strategyboard.conf`, the same untracked 0600 file that carries the two secrets, so no credential lives
 elsewhere and no mail service runs on the host. A send is one request with a 5s budget and no retry inside
-`src/mail`; startup refuses `mail.provider=resend` without a key. `deploy/mail.md` covers the verified sending
+`website/mail`; startup refuses `mail.provider=resend` without a key. `website/deploy/mail.md` covers the verified sending
 domain, the quota and the failure mapping.
 
 **Runtime limits:** `Restart=always`, `TimeoutStopSec=20`, `MemoryMax=200M`, `ProtectSystem=strict`,
@@ -434,20 +440,20 @@ session cookie. It reads no database; its build label publishes the commit the b
 **Transport:** TLS at nginx. `X-Forwarded-Proto` decides whether session, remember-me and CSRF cookies
 carry `Secure`. Static-file serving rejects paths that walk out of the embedded tree.
 
-**Response headers:** The binary sends none of its own — `src/web` and `src/webserver` write only
+**Response headers:** The binary sends none of its own — `website/web` and `website/webserver` write only
 Content-Type, Location and Cache-Control — so the security headers are nginx's, in the host's server
-block recorded by `deploy/nginx.conf`. Its `Content-Security-Policy` is what decides whether the
+block recorded by `website/deploy/nginx.conf`. Its `Content-Security-Policy` is what decides whether the
 layout's Bulma and Font Awesome stylesheets load: `default-src 'self'` alone refuses them, and refuses
 Font Awesome's webfonts too, since `font-src` falls back to `default-src` when undeclared. `style-src`
 and `script-src` carry `'unsafe-inline'` because the burger toggle is an inline `<script>`
-(`src/views/layout.go`) and a status row carries a `style="float: left;"` attribute
-(`src/views/views.go`); images stay `'self'` — every icon is `/images/` from the embed and the captcha
-is `/captcha`. `test/nginx/nginx-test.sh` pins the header, its presence on the 404 page (`always`), and
+(`website/views/layout.go`) and a status row carries a `style="float: left;"` attribute
+(`website/views/views.go`); images stay `'self'` — every icon is `/images/` from the embed and the captcha
+is `/captcha`. `website/test/nginx/nginx-test.sh` pins the header, its presence on the 404 page (`always`), and
 the jsDelivr entry in both directives. Vendoring the frameworks would drop `'unsafe-inline'` and the
 third-party host, at the cost of re-capturing the goldens that pin the two CDN `<link>` lines.
 
 **Secrets:** `application.secret` and `openttd.password` live only in the untracked config file
-(0600); `conf/strategyboard.conf.example` is the committed template. systemd sandboxing keeps the
+(0600); `website/conf/strategyboard.conf.example` is the committed template. systemd sandboxing keeps the
 process read-only over the filesystem except `/home/` reads.
 
 ## 8. Development & Testing Environment
@@ -457,32 +463,33 @@ process read-only over the filesystem except `/home/` reads.
    build command.**
 2. `sudo tools/start-mariadb.sh` (no systemd in the container) — TCP 3306, databases `www`,
    `www_staging`, `www_test`, user `play`/`play`.
-3. `cp conf/strategyboard.conf.example conf/strategyboard.conf` and fill the two secrets.
+3. `cp website/conf/strategyboard.conf.example website/conf/strategyboard.conf` and fill the two secrets.
 4. No runtime directory: the app reads no file of its own (`/home/eric/www/upload` is the legacy
    attachment dir and nothing opens it).
-5. Dev launch: `SB_CONFIG=conf/strategyboard.conf bin/strategyboard --port 9001`
+5. Dev launch: `SB_CONFIG=website/conf/strategyboard.conf bin/strategyboard --port 9001`
    (`SB_CONFIG` must be set, or `/etc/strategyboard.conf` wins when it exists). The dev config leaves
    `openttd.autostart` off, because no gameserver runs on this box; `SB_OPENTTD_AUTOSTART=1` plus a
    gameserver on the base port makes the process connect on its own.
 
-**Testing frameworks:** Go's `go test`. Layout: in-package unit tests (`src/auth`, `src/captcha`,
-`src/i18n`, `src/config`, the vendored packages), app-level suites in `test/go/suites` driven through
-`apptest` (httptest + cookie jar + byte-level markup asserts against `test/golden/`), fixtures through
-`dbtest`, the automatic connection in `test/go/robot` (five fake admin servers on the consecutive ports,
-no database), live robot ladder in `test/go/integration/robot` (`SB_LADDER=1`), library live suites in
-`test/go/openttd/admin` (skip without a gameserver on 3977, pass with one). `make test` runs
-`go test -p 1 ./...` plus the nested module.
+**Testing frameworks:** Go's `go test`. Layout: in-package unit tests (`website/auth`, `website/captcha`,
+`website/i18n`, `website/config`, the vendored packages), app-level suites in `website/test/suites` driven through
+`apptest` (httptest + cookie jar + byte-level markup asserts against `website/test/golden/`), fixtures through
+`dbtest`, the automatic connection in `website/test/robot` (five fake admin servers on the consecutive ports,
+no database), live robot ladder in `website/test/integration/robot` (`SB_LADDER=1`), library live suites in
+`openttd-admin/test/admin` (skip without a gameserver on 3977, pass with one). `make test` runs
+`go test -p 1 ./website/... ./openttd-admin/...` — both prefixes, since the workspace root is not a module.
 
-**Code quality:** `make fmt` (gofmt over every Go file, `templ fmt` over `src/views/*.templ`) and
+**Code quality:** `make fmt` (gofmt over every Go file, `templ fmt` over `website/views/*.templ`) and
 `make lint` (gofmt's own check plus golangci-lint's standard set — errcheck, govet, ineffassign,
 staticcheck, unused — on both modules, rules in `.golangci.yml`, the linter fetched by `go run` and
 pinned in the Makefile), `go vet` on both modules, `templ generate` after view
 edits (generated files are committed, so `make build` never runs the generator), the golden parity
 diff as the behavioural quality gate. Python is stdlib-only (`golden-diff.py`, `make_tar.py`).
 
-**Rules that must not be broken:** never edit a golden to make a test pass; `-p 1` stays required; the
-nested module needs its own lint/vet/test run; `src/assets/public/` must stay beside `src/assets/embed.go`
-(`go:embed` cannot reach upward).
+**Rules that must not be broken:** never edit a golden to make a test pass; `-p 1` stays required; every
+lint/vet/test run names both packages (the workspace root resolves no `./...`, and skipping
+`openttd-admin` drops the protocol coverage); `website/assets/public/` must stay beside
+`website/assets/embed.go` (`go:embed` cannot reach upward).
 
 ## 9. Future Considerations / Roadmap
 
@@ -491,18 +498,18 @@ nested module needs its own lint/vet/test run; `src/assets/public/` must stay be
 - **Orphaned forum rows:** the dump's `Forum`, `Category`, `Topic`, `Post`, `Attachment`, `Permission`
   and `Message` rows are untouched data of a feature the app no longer serves. They are visible only as
   refused deletes: a `User` carrying a legacy `Post`, `Attachment` or `Message` cannot be removed from
-  `/admin/adminusers`. Dropping the tables would be a schema change, and `src/db` runs no DDL.
+  `/admin/adminusers`. Dropping the tables would be a schema change, and `website/db` runs no DDL.
 - **Unreachable handler:** `controllers.ExportScoresCSV` is dead code kept for parity (route order,
   D-4). It can be removed only together with the golden that pins the url's behaviour.
-- **Schema cascades:** the legacy schema has no `ON DELETE CASCADE`; `src/crud` replays the one chain
+- **Schema cascades:** the legacy schema has no `ON DELETE CASCADE`; `website/crud` replays the one chain
   that survives by hand (`UserGroup` → `Permission`). Adding real cascades would be a schema change and
   is out of scope until the dump is migrated.
 - **Systemd sandbox:** `DynamicUser=yes` becomes possible if the two secrets move out of the config
   file into `EnvironmentFile=/etc/strategyboard.env`.
-- **Vendored library:** re-imports are deliberate syncs (`src/openttd/UPSTREAM.md`), and the live-suite
+- **Vendored library:** re-imports are deliberate syncs (`openttd-admin/UPSTREAM.md`), and the live-suite
   relocation must be repeated each time. An OpenTTD upgrade changes `network/constant/GameVersion`, so
   packet ids, the frequency mask table and `tcp_game.go` must be re-checked against the new version.
-- **Cutover (Phase 6):** `deploy/cutover.md` is the ordered procedure — install, stop Play, start the
+- **Cutover (Phase 6):** `website/deploy/cutover.md` is the ordered procedure — install, stop Play, start the
   unit, move nginx's upstream, smoke the public hostname.
 
 ## 10. Project Identification
@@ -523,14 +530,14 @@ nested module needs its own lint/vet/test run; `src/assets/public/` must stay be
 | **Profile** | Play's role name a route's `@Check` asks for. Only `VIEWER` (anonymous allowed), `""` (LOGGED), `moderator` and `administrator` remain; `REPLYER` and `POSTER` went with the forum feature. |
 | **accessLevel** | The `Permission` row's level for a (group, category) pair: 1 view, 2 reply, 3 post, 4 moderate, 5 administrate. Retired — nothing reads the table; authorization is anonymous / logged in / `UserGroup.admin`. |
 | **Anonymous row** | User id 1 with an empty email. `anonymous.email` is put in the cookie on a `VIEWER` GET, which resolves to that row; production keeps the address empty, so an anonymous visitor reaches only the pages that allow `VIEWER`. |
-| **Golden** | A captured response in `test/golden/`, the oracle the parity gate diffs against. Play's bytes wherever the forum feature never touched the page; the Go binary's own capture where the removal re-baselined it. Never edited to make a gate pass. |
+| **Golden** | A captured response in `website/test/golden/`, the oracle the parity gate diffs against. Play's bytes wherever the forum feature never touched the page; the Go binary's own capture where the removal re-baselined it. Never edited to make a gate pass. |
 | **Deviation** | An accepted difference from Play's behaviour, recorded in MIGRATION_PLAN.md and printed by `golden-diff.py` (e.g. D-4 route order, D-2 GET→405, D-3 flash translation, D-12 in-process robot, D-15 session format). |
-| **Ladder** | The ordered gate sequence: `make all` → `staging` → `nginx-test` → `boot-test` → `ladder`. Also the robot's live integration test (`test/go/integration/robot`). |
+| **Ladder** | The ordered gate sequence: `make all` → `staging` → `nginx-test` → `boot-test` → `ladder`. Also the robot's live integration test (`website/test/integration/robot`). |
 | **Staging** | The gate run against `www_staging` on :8081 with gameservers on the parallel admin port set (4977..5377), so the Go robot never shares a port with Play's. |
 | **Scenario** | An OpenTTD game the robot tracks: ids `{3,4,1,5,2}` = Artic, Desertic, HighSpeed, Steam, Toyland. Ports are `openttd.adminport.base + 100*i`. |
 | **Admin connection** | The OpenTTD admin TCP connection the robot opens per scenario. Chat typed on it is relayed to admins as console text, **not** as a `ChatEvent` — so the rules cannot be driven from a live admin connection. |
 | **AdminCmd** | The vendored gamescript that lets the robot issue commands and read game state. |
-| **Supervisor** | `src/robot`: the map of scenario id → admin connection, with `Startup`/`Restart`/`Shutdown`/`Stop`, `AwaitPendingWrites`, and the automatic half — `StartupAll`/`Watchdog`. |
+| **Supervisor** | `website/robot`: the map of scenario id → admin connection, with `Startup`/`Restart`/`Shutdown`/`Stop`, `AwaitPendingWrites`, and the automatic half — `StartupAll`/`Watchdog`. |
 | **Autostart** | `openttd.autostart`: the process opens the five admin connections at startup instead of waiting for a moderator's start button. Off by default (Play never auto-started), on in `/etc/strategyboard.conf`. |
 | **Watchdog** | `openttd.watchdog.interval`: how often the supervisor re-opens an automatic connection whose listener loop has ended. 0 means no tick; the library's own loop still keeps a live server connected and retries a refused port every 5 s. |
 | **PlayedGame / PlayedGameScore** | One finished game and one score row per player — the leaderboard's data, written by `Service.SaveGame`. |
