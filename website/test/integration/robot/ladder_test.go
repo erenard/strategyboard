@@ -35,10 +35,10 @@ import (
 	"testing"
 	"time"
 
+	"gorm.io/gorm"
 	"openttd-admin/network/constant"
 	"openttd-admin/robot/model"
 	"openttd-admin/server"
-	"gorm.io/gorm"
 
 	"website/config"
 	"website/db"

@@ -23,8 +23,8 @@ package suites_test
 import (
 	"testing"
 
-	"website/views"
 	"website/test/apptest"
+	"website/views"
 )
 
 const errorTitle = "<title>Application error</title>"

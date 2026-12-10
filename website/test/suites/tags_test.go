@@ -33,13 +33,13 @@ import (
 	"testing"
 	"time"
 
-	"openttd-admin/util"
 	"gorm.io/gorm"
+	"openttd-admin/util"
 
 	"website/i18n"
 	"website/models"
-	"website/views"
 	"website/test/apptest"
+	"website/views"
 )
 
 // ~~~~~~~~~~~~ pluralize.html

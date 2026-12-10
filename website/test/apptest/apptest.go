@@ -42,10 +42,10 @@ import (
 	"website/mail"
 	"website/queries"
 	"website/robot"
+	"website/test/dbtest"
 	"website/validation"
 	"website/web"
 	"website/webserver"
-	"website/test/dbtest"
 )
 
 // Harness is one suite: the scratch database seeded with data.yml, the wired server, and the cookie jar.

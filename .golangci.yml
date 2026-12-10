@@ -1,13 +1,13 @@
 # golangci-lint's settings for `make lint` — see the Makefile. Version 2 of the schema.
 #
-# The two modules are linted from their own directories (src/openttd is a nested module, so ./... from
-# here never enters it), and both read this file: src/openttd is passed `-c ../.golangci.yml` so the two
-# ladders cannot drift apart.
+# The two packages are linted from their own directories (the workspace root is not a module, so ./...
+# resolves nothing there), and both read this file: openttd-admin is passed `-c ../.golangci.yml` so the
+# two ladders cannot drift apart.
 version: "2"
 
 linters:
   # golangci-lint's own standard set: errcheck, govet, ineffassign, staticcheck, unused. Nothing
-  # stricter is enabled on purpose — com.openttd is a vendored Java port (see src/openttd/UPSTREAM.md),
+  # stricter is enabled on purpose — openttd-admin is a vendored Java port (see openttd-admin/UPSTREAM.md),
   # and a wider set rewrites upstream code instead of reporting on it.
   default: standard
 

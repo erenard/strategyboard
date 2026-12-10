@@ -1,0 +1,9 @@
+go 1.27
+
+// The repository is a monorepo of two packages: openttd-admin (the vendored OpenTTD admin/client
+// library, stdlib only) and website (the application). The workspace root is not a module, so a
+// root-level command names the packages: `go test ./website/... ./openttd-admin/...` reaches both,
+// including the library's protocol suites. website/go.mod keeps `replace openttd-admin =>
+// ../openttd-admin`, so the app builds on its own without this workspace.
+use ./openttd-admin
+use ./website
