@@ -1,0 +1,266 @@
+status: 200
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Date: Sun, 29 Nov 2026 05:34:34 GMT
+Set-Cookie: PLAY_ERRORS=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_FLASH=; Max-Age=0; Expires=Sun, 29 Nov 2026 05:34:34 GMT; Path=/
+Set-Cookie: PLAY_SESSION=1460a247c6f6984eab4a138820a0b1deb5571525-username=golden%40example.com; Path=/
+Cache-Control: no-cache
+Content-Length: 9111
+
+
+--- body ---
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <title>AdminUsers</title>
+        <meta charset="utf-8" />
+        <link rel="stylesheet" media="screen" href="/public/stylesheets/crud.css" />
+    </head>
+    <body id="crud">
+
+        <div id="crudHeader">
+            <h1><a href="/admin/">Administration</a></h1>
+        </div>
+
+            <div id="crudBreadcrumb">
+                <ul>
+    <li><a href="/admin/">Home</a></li>
+            <li>&gt; <a href="/admin/adminusers">AdminUsers</a></li>
+            </ul>
+            </div>
+
+
+        <div id="crudContent">
+
+<div id="crudList" class="AdminUsers">
+
+    <h2 id="crudListTitle">AdminUsers</h2>
+
+    <div id="crudListSearch">
+        <form action="/admin/adminusers" method="get" accept-charset="utf-8" enctype="application/x-www-form-urlencoded" >
+        <input type="text" name="search" value="" /> <input type="submit" value="Search" />
+    
+</form>    </div>
+
+    <div id="crudListTable">
+        
+<table>
+    <thead>
+        <tr>
+                    <th>
+                <a class="crudSortedAsc" href="/admin/adminusers?order=DESC">
+                    AdminUsers
+                </a>
+            </th>
+                </tr>
+    </thead>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/1">Anonymous</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/2">Admin</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/5">Wakoo</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/8">test_user_1</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/9">Ed le fou</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/11">SouNourS</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/12">Johny</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/13">Premysl</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/14">Miskey</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/15">Perno</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/16">alek202</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/17">Catandra</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/18">st2009</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/19">Dressi</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/20">daneZ</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/21">DACHSER LOGISTICS</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/22">bernardi</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/23">Valmir</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/24">DeutscheBahn</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/25">siskdantes</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/26">Cow101</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/27">neospartan</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/28">lofty</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/29">Grizly</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/30">norman</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/31">agser</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/32">Keriksen</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/33">Gunner</a>
+                </td>
+                        </tr>
+        <tr class="odd">
+                                    <td>
+                    <a href="/admin/adminusers/34">xtreampb</a>
+                </td>
+                        </tr>
+        <tr class="even">
+                                    <td>
+                    <a href="/admin/adminusers/35">Fryse</a>
+                </td>
+                        </tr>
+    </table>
+    </div>
+
+    <div id="crudListPagination">
+        
+<p class="crudCount">
+    1559 AdminUsers
+</p>
+
+    <p class="crudPages">
+
+        
+        
+        
+                    <span class="page">
+                                    <strong>1</strong>
+                                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=2" >2</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=3" >3</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=4" >4</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=5" >5</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=6" >6</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=7" >7</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=8" >8</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=9" >9</a>                            </span>
+                    <span class="page">
+                                                    <a href="/admin/adminusers?page=10" >10</a>                            </span>
+        
+                    <span class="last">
+                <a href="/admin/adminusers?page=52" >Last »»</a>            </span>
+        
+                    <span class="next">
+                <a href="/admin/adminusers?page=2" >Next »</a>            </span>
+        
+    </p>
+    </div>
+
+    <p id="crudListAdd">
+        <a href="/admin/adminusers/new">Add User</a>
+    </p>
+
+</div>
+        </div>
+
+        <div id="crudFooter">
+            Generated by the Play CRUD module. <a href="https://www.playframework.com/documentation/1.1/crud">Learn how to customize it !</a>
+        </div>
+
+    </body>
+</html>

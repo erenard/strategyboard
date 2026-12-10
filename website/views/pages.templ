@@ -1,0 +1,106 @@
+// The pages of Application and Html5: the home page leaderboard, and the three HTML5 demos.
+package views
+
+import "website/web"
+
+// HomePage is Application.index(), served at /news. #{pagination page:page ?: 1, size:10 /} hardcodes
+// 10, so with the configured app.pageSize (10) it never renders a nav — Play's behaviour, kept. The
+// <title> stays News, which is what the navbar item labelled News carries.
+templ HomePage(p HomeData) {
+	@Layout(Page{Ctx: p.Ctx, Title: "News", Body: HomeBody(p)})
+}
+
+// HomeBody is the home page: the news column of index.html read the topics of the Home Page forum and is
+// gone with the forum feature, so only the leaderboard column and the pagination block remain.
+templ HomeBody(p HomeData) {
+	<div class="columns">
+		<div class="column is-full-mobile is-one-third-tablet is-one-quarter-desktop">
+			if p.Ctx.Connected != nil {
+				@IngameLogin(p.Ctx.Connected)
+			}
+			@MiniLeaderBoard(p.Scores)
+		</div>
+	</div>
+	@Pagination(p.Ctx, p.Page, 10)
+}
+
+// Html5IndexPage is Html5.index(). The screenshots are static files under /public/html5/.
+templ Html5IndexPage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "HTML5 and WebGL",
+		Subtitle: "Demos of these two amazing technologies",
+		Body:     Html5IndexBody(),
+	})
+}
+
+templ Html5IndexBody() {
+	<div class="notification is-info">
+		You need a <a href="http://en.wikipedia.org/wiki/WebGL#Implementation">recent browser</a> to visualize these pages, as well as up-to-date video drivers.
+		<br/>
+		Google Chrome shows the best performances.
+	</div>
+	<div class="media">
+		<div class="media-left">
+			<a href="/html5/life">
+				<img src="/public/html5/life.png" alt="canvas" width="133" height="100"/>
+			</a>
+		</div>
+		<div class="media-content">
+			<h3>Game of life</h3>
+			A conway's game of life using HTML5 canvas and javascript.
+		</div>
+	</div>
+	<div class="media">
+		<div class="media-left">
+			<a href="/html5/mandelbrot">
+				<img src="/public/html5/mandelbrot.png" alt="webgl" width="133" height="100"/>
+			</a>
+		</div>
+		<div class="media-content">
+			<h3>Mandelbrot fractal</h3>
+			A mandelbrot fractal rendering using WebGL's pixel shader. <a href="https://www.google.com/chrome">Google Chrome</a> is strongly recommended.
+		</div>
+	</div>
+}
+
+// Html5LifePage is Html5.life(): an iframe of erenard.github.io/life.js, styled fullscreen by the
+// inline style Play carried in the template.
+templ Html5LifePage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "Conway's game of life",
+		Subtitle: "Rendered with HTML5 canvas",
+		Body:     Html5LifeBody(),
+	})
+}
+
+templ Html5LifeBody() {
+	<style type="text/css">
+.container-fullscreen { flex: 1; padding-bottom: 15px; display: flex; }
+#lifeJs { width: 100%; flex: 1; border: none; }
+</style>
+	<div class="container-fullscreen">
+		<iframe id="lifeJs" src="https://erenard.github.io/life.js"></iframe>
+	</div>
+}
+
+// Html5MandelbrotPage is Html5.mandelbrot().
+templ Html5MandelbrotPage(rc *web.Ctx) {
+	@Layout(Page{
+		Ctx:      rc,
+		Title:    "Mandelbrot fractal",
+		Subtitle: "Rendered with WebGL shaders",
+		Body:     Html5MandelbrotBody(),
+	})
+}
+
+templ Html5MandelbrotBody() {
+	<style type="text/css">
+.container-fullscreen { flex: 1; padding-bottom: 15px; display: flex; }
+#mandelbrot { width: 100%; flex: 1; border: none; }
+</style>
+	<div class="container-fullscreen">
+		<iframe id="mandelbrot" src="https://erenard.github.io/mandelbrot"></iframe>
+	</div>
+}

@@ -1,0 +1,86 @@
+status: 200
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Content-Length: 1969
+Content-Type: text/css; charset=utf-8
+Date: Wed, 02 Dec 2026 21:10:44 GMT
+
+
+--- body ---
+/* Styles the app owns: the layout of main.html and the hooks Bootstrap never defined. Bulma,
+   loaded from the CDN in main.html, supplies the grid, the messages and cards, the forms, the
+   tables and the nav bar, so nothing here repeats them. theme-slate.css, loaded before this file,
+   carries the slate palette and the nav bar's border. */
+html, body {
+    height: 100%;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The single scrollable area between the nav bar and the end of the page. The Html5 demo pages
+   put a fullscreen iframe in it, so it grows as a flex column. */
+#content {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    padding-inline: 1rem;
+    padding-bottom: 1rem;
+}
+
+/* The header of main.html: #{set title} above #{set subtitle}. */
+#content > .block:first-child {
+    margin-top: 0.5rem;
+}
+
+/* The tables that carry no Bulma class: the CRUD list and index tables. */
+#content table:not(.table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+#content table:not(.table) th,
+#content table:not(.table) td {
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--bulma-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+/* The label cell and the muted cells of those tables. */
+.main {
+    width: 60%;
+}
+
+.infos {
+    color: var(--bulma-text-weak);
+    white-space: nowrap;
+}
+
+/* The "last page" link of tags/crud/pagination.html. */
+.last {
+    font-size: 0.85em;
+}
+
+/* The validation text of the Categories form, which no Bulma class carries. Same red as Bulma's
+   .help.is-danger, which reads the danger on-scheme colour. */
+.error {
+    color: var(--bulma-danger-on-scheme);
+    font-size: 0.85em;
+}
+
+/* The scenario icons of the OpenTTD panels. */
+.train_icon {
+    vertical-align: middle;
+}
+
+/* app/views/Html5/life.html and app/views/Html5/mandelbrot.html. */
+.container-fullscreen {
+    flex: 1;
+    padding-bottom: 15px;
+    display: flex;
+}
