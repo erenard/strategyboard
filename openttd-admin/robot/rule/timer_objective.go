@@ -280,12 +280,26 @@ func (t *TimerObjective) saveGame() []robotmodel.GamePlayer {
 	return gamePlayers
 }
 
-// endGame is endGame(): telling the application the game is over.
+// endGame is endGame(): putting the server back where broadcastVictory left it, then telling the
+// application the game is over.
+//
+// DEVIATION FROM JAVA: broadcastVictory unpinned the game with "setting min_active_clients 0" so the
+// victory weeks could run without players on the server. An rcon setting lives in the server's
+// _settings_client and survives the restart - OpenTTD only re-reads openttd.cfg when network.reload_cfg
+// is true (src/openttd.cpp:1023), and writes that file back on exit - so the 0 would be the next game's
+// value, and a game with min_active_clients 0 never pauses for lack of players (src/network/network.cpp:442).
+// Restored here, before the application queues the restart: the sender queue is FIFO and drains before
+// the socket closes, so the gameserver reads 1 before it regenerates the map. Nothing checks the sender:
+// this event was dispatched over a live connection, attempt() assigns the sender before the first packet
+// arrives, and disconnect() never nils it.
 func (t *TimerObjective) endGame() {
 	if t.externalGameService == nil {
 		timerObjectiveLog.Warn("ExternalGameService not received yet, game not ended.")
 		return
 	}
+	t.base.GetSend().Rcon("setting min_active_clients 1")
+	timerObjectiveLog.Info("Scenario " + util.FormatInt(t.scenarioId) +
+		": min_active_clients restored to 1 before the restart")
 	t.externalGameService.EndGame(t.scenarioId)
 }
 

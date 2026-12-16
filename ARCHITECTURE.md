@@ -233,9 +233,13 @@ rule is built, then registers the rules: `ExternalUsers`, `CompanyLifeCycle`,
 player, in a single transaction (`Store.SavePlayedGame`) and through the `writes` wait group — the
 leaderboard's only writer, and the reason `AwaitPendingWrites` has something to wait for. It refuses a
 game whose start date and map seed match the game already on the leaderboard, which is what a gameserver
-whose restart never landed would otherwise re-score every ten game years. `Service.EndGame` queues the
-rcon `restart`, waits for the sender's queue to drain, disconnects, reconnects and records the date the
-next game begins; it then logs whether the reconnected robot published an earlier clock.
+whose restart never landed would otherwise re-score every ten game years. `TimerObjective.endGame` queues
+`setting min_active_clients 1` first — the victory broadcast had set it to 0 so the weeks could run, and an
+rcon setting survives the restart — so the sender's queue, drained before the socket closes, writes the
+restore before the restart.
+`Service.EndGame` then queues the rcon `restart`, waits for the sender's queue to drain, disconnects,
+reconnects and records the date the next game begins; it then logs whether the reconnected robot published
+an earlier clock.
 `Startup`/`Restart`/`Shutdown` answer the `/openttd` buttons;
 `StartupAll` opens the five connections at once (`openttd.autostart`) and `Watchdog` re-opens a scenario
 whose listener loop has ended, which is the automatic connection's second half — the library's own loop
@@ -258,12 +262,13 @@ the launcher, and the test harnesses (`FakeAdminServer` etc.). Stdlib only. Its 
 unchanged, so the tree moved without import rewrites. Its 20 unit tests stay in the package dirs they
 test (`network/admin/model_test.go` **must** stay in-tree: it is `package admin` and calls unexported
 setters); its two live-server suites are relocated to `openttd-admin/test/admin/`, and that relocation is
-part of every re-import (`openttd-admin/UPSTREAM.md`). Five edits are this repository's own, re-applied on
+part of every re-import (`openttd-admin/UPSTREAM.md`). Six edits are this repository's own, re-applied on
 every re-import and listed in `openttd-admin/UPSTREAM.md`: `Socket.IsOpen()` answering false after
 `Close()`, `NetworkSender.Run` draining its queue before the thread leaves, `NetworkAdmin.Shutdown`
-joining the sender before closing the socket, timestamped logger lines, and the game-event lines in
-`TimerObjective` and `ExposeGameInfo`. Together they are the reason a queued command — the rcon
-`restart` — reaches the gameserver instead of dying in the queue.
+joining the sender before closing the socket, timestamped logger lines, the game-event lines in
+`TimerObjective` and `ExposeGameInfo`, and `TimerObjective.endGame` restoring `min_active_clients` to 1
+before the restart. Together they are the reason a queued command — the rcon `restart`, and the setting
+that precedes it — reaches the gameserver instead of dying in the queue.
 
 ### 3.8. Gamescript
 

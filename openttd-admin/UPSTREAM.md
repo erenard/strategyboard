@@ -109,7 +109,7 @@ so it carries a formatting and style pass — see "Normalized by `make lint`" be
 
 ## Edits made in this repository
 
-The tree is normally vendored untouched, but the five edits below are bug fixes and instrumentation
+The tree is normally vendored untouched, but the six edits below are bug fixes and instrumentation
 strategyboard needed in place. **A re-import has to reapply them**, and each one is commented at its call
 site with `DEVIATION FROM JAVA`:
 
@@ -121,8 +121,9 @@ site with `DEVIATION FROM JAVA`:
 | `network/admin/network_admin.go` | INFO lines for a welcome (server name, game start date, map seed) and for a reconnect | The welcome says whether a restart happened; production reads these lines from journald. |
 | `util/log.go` | every line carries an RFC3339 timestamp, and `LevelOf` parses a level name | log4j's pattern has a timestamp, and the moment a game ended or restarted is the question a log has to answer. `LevelOf` is what `log.level` (see `website/config`) feeds. |
 | `robot/rule/timer_objective.go`, `robot/rule/expose_game_info.go` | INFO lines for the deadline, the end of a game, the restart date, `$end`, and a debug line for the weekly state publication | The major game events, without burying the log in the once-a-week broadcasts. |
+| `robot/rule/timer_objective.go` | `endGame()` sends `setting min_active_clients 1` before handing the scenario to the application | `broadcastVictory` unpins the game with `min_active_clients 0` so the victory weeks run without players. An rcon setting lives in the server's `_settings_client`, survives the restart (OpenTTD re-reads `openttd.cfg` only when `network.reload_cfg` is true), and is written back to that file on exit, so the 0 would be the next game's value and a game set to 0 never pauses for lack of active clients. Queued before the application's `restart`, so the FIFO sender queue writes it first. |
 
-The three tests that pin this repository's edits are new here, not upstream ports:
+The four tests that pin this repository's edits are new here, not upstream ports:
 
 - `network/core/network_sender_test.go` — a packet offered after `shutdown()` still reaches the wire; QUIT
   stays the last packet; `Socket.IsOpen()` is false after `Close()`.
@@ -130,6 +131,9 @@ The three tests that pin this repository's edits are new here, not upstream port
   arrives at the fake server, ahead of the QUIT packet, and the sender has left when shutdown returns.
 - `util/log_test.go` — every line carries a timestamp, the threshold gates the levels, and `LevelOf` reads
   the names `log.level` can hold.
+- `robot/rule/robot_objective_test.go` — `TestEndStopsTheGame` pins the endgame restore: `setting
+  min_active_clients 1` reaches the fake gameserver once the victory month is over, and it is the only rcon
+  that phase sends.
 
 ## Normalized by `make lint`
 

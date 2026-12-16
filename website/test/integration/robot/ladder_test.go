@@ -367,14 +367,26 @@ func TestRoundTripThroughAdminPackets(t *testing.T) {
 		t.Errorf("score row carries accomplishment %v, expected the company performance 500", score.Achivement)
 	}
 
-	// endGame() runs a month later. It queues the rcon "restart" and then closes the connection, and the
-	// sender writes the queue before the socket goes (NetworkAdmin.shutdown joins the sender first), so
-	// the observable trace of a restart through this fake server is the rcon line, then the quit packet,
-	// then a second connection. What endGame must do is send, close, reconnect, and remember the date the
-	// next PlayedGame's begin column will carry.
+	// endGame() runs a month later. TimerObjective first queues the rcon that puts min_active_clients back
+	// to 1 — broadcastVictory had set it to 0 so the victory weeks could run, and an rcon setting survives
+	// the restart unless the server reloads its cfg, so the next game would otherwise never pause — then the
+	// application queues the "restart", and the sender writes the queue before the socket goes
+	// (NetworkAdmin.shutdown joins the sender first). The observable trace through this fake server is the
+	// two rcon lines in that order, then the quit packet, then a second connection. What endGame must do is
+	// restore, restart, close, reconnect, and remember the date the next PlayedGame's begin column will carry.
 	fake.Send(datePacket(DAY_1951 + 40))
-	await(t, "the rcon \"restart\" reaching the gameserver", 15*time.Second, func() bool {
-		return sentRconContains(fake, "restart")
+	await(t, `the rcon "setting min_active_clients 1" ahead of "restart"`, 15*time.Second, func() bool {
+		var commands = rconCommands(fake)
+		var restore, restart = -1, -1
+		for i, command := range commands {
+			if restore < 0 && strings.Contains(command, "setting min_active_clients 1") {
+				restore = i
+			}
+			if restart < 0 && strings.Contains(command, "restart") {
+				restart = i
+			}
+		}
+		return restore >= 0 && restart > restore
 	})
 	await(t, "the robot reconnecting after the restart", 15*time.Second, func() bool {
 		return fake.GetConnectionCount() >= 2

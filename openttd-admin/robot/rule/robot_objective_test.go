@@ -175,9 +175,20 @@ func TestEndStopsTheGame(t *testing.T) {
 	// A month after the date the game ended the server is told to end the game.
 	// broadcastVictory sets the restart date to "one month from now", so a date
 	// inside that month would still be a victory display rather than a restart.
+	var endRcon = CountRcon(harness)
 	SendDate(harness, DAY_1951+60)
 	openttd.Await(func() bool { return service.endGameCalled }, 10,
 		"the application to be told the game ended")
+	// The endgame puts min_active_clients back before handing the scenario to the
+	// application: the 0 broadcastVictory set would survive the restart (OpenTTD
+	// re-reads openttd.cfg only when network.reload_cfg is true), and the next game
+	// would never pause for lack of players. It is the only command that phase sends.
+	openttd.Await(func() bool { return HasRcon(harness, "setting min_active_clients 1") }, 10,
+		"the restore rcon reaching the gameserver")
+	if CountRcon(harness)-endRcon != 1 {
+		t.Errorf("the endgame sent %d rcon commands, expected the restore alone: %s",
+			CountRcon(harness)-endRcon, strings.Join(RconCommands(harness)[endRcon:], " | "))
+	}
 }
 
 // ---------------------------------------------------------------------------
